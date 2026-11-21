@@ -700,8 +700,8 @@ them; none is deleted.
   realistic shape without pretending to be real reference data. *Consequence:* see "Demo Identifier
   Scheme" above.
 - **R12. Dependency versions from the catalog.** Java services use
-  `catalog/dependency-version-targets.json` (Spring Boot 4.0.8, Jackson 3 BOM 3.1.5, Tomcat 11.0.26,
-  logback 1.6.3). *Why:* the generator's dependency gate enforces them. *Consequence:* cdm-service
+  `catalog/dependency-version-targets.json` (Spring Boot 4.0.8, Jackson 3 BOM 3.1.7, Jackson 2 BOM
+  2.21.7, Kotlin 2.4.21, Tomcat 11.0.26, logback 1.6.6). *Why:* the generator's dependency gate enforces them. *Consequence:* cdm-service
   upgrades with the rest of the services.
 - **R13. Guice 6.0.0 and two JSON mappers.** Guice is pinned to 6.0.0 because cdm-java 7.8.0 injects
   with `javax.inject` and Guice 7 silently leaves those fields null. CDM objects are written with

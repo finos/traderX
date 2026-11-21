@@ -1744,6 +1744,7 @@ if ((${#docker_entries[@]} > 0)) && [[ "${is_convergence}" != "true" ]]; then
     005) local_runtime_path="postgres-database-replacement/docker-compose.yml" ;;
     006) local_runtime_path="messaging-nats-replacement/docker-compose.yml" ;;
     008) local_runtime_path="pricing-awareness-market-data/docker-compose.yml" ;;
+    017) local_runtime_path="cdm-lifecycle-mapping/docker-compose.yml" ;;
     *) local_runtime_path="" ;;
   esac
   if [[ -n "${local_runtime_path}" ]]; then

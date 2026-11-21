@@ -5143,10 +5143,10 @@ index c98ad8b..f9a4fba 100644
        type: object
        required:
 diff --git a/reference-data/package.json b/reference-data/package.json
-index a78259d..2b8cb37 100644
+index de2a73b..e0fc518 100644
 --- a/reference-data/package.json
 +++ b/reference-data/package.json
-@@ -6,19 +6,22 @@
+@@ -6,20 +6,36 @@
    "scripts": {
      "build": "nest build",
      "start": "nest start",
@@ -5165,16 +5165,11 @@ index a78259d..2b8cb37 100644
    "devDependencies": {
      "@nestjs/cli": "^11.0.5",
 +    "@types/jest": "^30.0.0",
-     "@types/node": "^22.13.14",
+     "@types/node": "^22.20.5",
 +    "jest": "^30.2.0",
 +    "ts-jest": "^29.4.0",
      "ts-node": "^10.9.2",
      "typescript": "^5.8.2"
-   },
-@@ -26,5 +29,18 @@
-     "multer": "2.3.0",
-     "qs": "6.16.0",
-     "body-parser": "2.3.0"
 +  },
 +  "jest": {
 +    "testEnvironment": "node",
@@ -5956,10 +5951,10 @@ index 0000000..f8dcc21
 +  }
 +}
 diff --git a/web-front-end/angular/main/app/accounts/account.component.spec.ts b/web-front-end/angular/main/app/accounts/account.component.spec.ts
-index 0924eab..b816056 100644
+index b7aa630..c4cdc60 100644
 --- a/web-front-end/angular/main/app/accounts/account.component.spec.ts
 +++ b/web-front-end/angular/main/app/accounts/account.component.spec.ts
-@@ -1,7 +1,8 @@
+@@ -2,7 +2,8 @@ import { HttpClientTestingModule } from '@angular/common/http/testing';
  import { ComponentFixture, TestBed, waitForAsync, tick, fakeAsync } from '@angular/core/testing';
  import { AccountService } from 'main/app/service/account.service';
  import { AccountComponent } from './account.component';
@@ -5969,7 +5964,7 @@ index 0924eab..b816056 100644
  import { createAccount, sleep } from 'main/app/test-utils/utils';
  import { AgGridModule } from 'ag-grid-angular';
  import { ButtonCellRendererComponent } from './button-renderer.component';
-@@ -20,6 +21,10 @@ describe('Account tests', () => {
+@@ -21,6 +22,10 @@ describe('Account tests', () => {
            {
              provide: AccountService,
              useClass: MockAccountService
@@ -5980,7 +5975,7 @@ index 0924eab..b816056 100644
            }
          ],
          schemas: [CUSTOM_ELEMENTS_SCHEMA]
-@@ -44,6 +49,14 @@ describe('Account tests', () => {
+@@ -45,6 +50,14 @@ describe('Account tests', () => {
      expect(comp.onGridReady).toHaveBeenCalled();
    });
  
@@ -6033,10 +6028,10 @@ index 8a7c840..b6cd834 100644
  </div>
 diff --git a/web-front-end/angular/main/app/admin/order-admin.component.spec.ts b/web-front-end/angular/main/app/admin/order-admin.component.spec.ts
 new file mode 100644
-index 0000000..968863b
+index 0000000..b7d3f8a
 --- /dev/null
 +++ b/web-front-end/angular/main/app/admin/order-admin.component.spec.ts
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,66 @@
 +import { NO_ERRORS_SCHEMA } from '@angular/core';
 +import { TestBed } from '@angular/core/testing';
 +import { of } from 'rxjs';
@@ -6061,7 +6056,9 @@ index 0000000..968863b
 +        // ACCOUNT and SECURITY clipped to "ACCOU…"/"SECURI…" at 100.
 +        expect(byName('ACCOUNT').minWidth).toBeGreaterThanOrEqual(120);
 +        expect(byName('SECURITY').minWidth).toBeGreaterThanOrEqual(120);
-+        ['STRIKE', 'MARKET', 'DELTA', 'QTY', 'SIDE', 'CANCEL'].forEach((n) =>
++        // "LIMIT PRICE" is the widest numeric header (11 chars).
++        expect(byName('LIMIT PRICE').minWidth).toBeGreaterThanOrEqual(130);
++        ['LIMIT PRICE', 'MARKET', 'DELTA', 'QTY', 'SIDE', 'CANCEL'].forEach((n) =>
 +            expect(byName(n).minWidth).withContext(n).toBeGreaterThanOrEqual(80));
 +        ['CANCEL', 'FORCE FILL'].forEach((n) => {
 +            expect(byName(n).minWidth).withContext(n).toBeGreaterThanOrEqual(110);
@@ -6102,7 +6099,7 @@ index 0000000..968863b
 +    });
 +});
 diff --git a/web-front-end/angular/main/app/admin/order-admin.component.ts b/web-front-end/angular/main/app/admin/order-admin.component.ts
-index 49c1a47..d8fe7a2 100644
+index 1e8074d..5e72301 100644
 --- a/web-front-end/angular/main/app/admin/order-admin.component.ts
 +++ b/web-front-end/angular/main/app/admin/order-admin.component.ts
 @@ -29,13 +29,17 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
@@ -6139,9 +6136,9 @@ index 49c1a47..d8fe7a2 100644
 @@ -50,6 +56,8 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
          },
          {
-             headerName: 'STRIKE',
-+            headerTooltip: 'STRIKE',
-+            minWidth: 95,
+             headerName: 'LIMIT PRICE',
++            headerTooltip: 'LIMIT PRICE',
++            minWidth: 140,
              field: 'limitPrice',
              headerClass: 'ag-right-aligned-header',
              cellClass: 'ag-right-aligned-cell',
@@ -6160,7 +6157,7 @@ index 49c1a47..d8fe7a2 100644
              headerName: 'DELTA',
 +            headerTooltip: 'DELTA',
 +            minWidth: 90,
-             field: 'spreadToStrike',
+             field: 'spreadToLimit',
              headerClass: 'ag-right-aligned-header',
              cellClass: 'ag-right-aligned-cell',
              valueFormatter: ({ value }) => this.formatSignedCurrency(value),
