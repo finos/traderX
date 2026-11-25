@@ -6010,12 +6010,15 @@ index ac05b78..926ff20 100644
              headerName: 'Update',
              cellRenderer: 'btnCellRenderer',
 diff --git a/web-front-end/angular/main/app/admin/order-admin.component.html b/web-front-end/angular/main/app/admin/order-admin.component.html
-index 8a7c840..b6cd834 100644
+index 1f9fcd7..8298db6 100644
 --- a/web-front-end/angular/main/app/admin/order-admin.component.html
 +++ b/web-front-end/angular/main/app/admin/order-admin.component.html
-@@ -33,9 +33,11 @@
+@@ -31,11 +31,13 @@
+ 
+   <ag-grid-angular
      style="width: 100%; height: 520px;"
-     class="ag-theme-alpine"
+-    class="ag-theme-alpine"
++    class="ag-theme-alpine order-admin-grid"
      [columnDefs]="columnDefs"
 +    [defaultColDef]="defaultColDef"
      [rowData]="rows"
@@ -6026,12 +6029,26 @@ index 8a7c840..b6cd834 100644
 +    (gridSizeChanged)="fitColumns()">
    </ag-grid-angular>
  </div>
+diff --git a/web-front-end/angular/main/app/admin/order-admin.component.scss b/web-front-end/angular/main/app/admin/order-admin.component.scss
+index 43c9cf7..2341f21 100644
+--- a/web-front-end/angular/main/app/admin/order-admin.component.scss
++++ b/web-front-end/angular/main/app/admin/order-admin.component.scss
+@@ -1,3 +1,9 @@
+ .order-admin-container {
+   min-height: calc(100vh - 130px);
+ }
++
++// Denser cells (ag-Grid Alpine default is 18px per side) so the column minimums in
++// order-admin.component.ts fit a 1440px screen without horizontal scrolling.
++.order-admin-grid {
++  --ag-cell-horizontal-padding: 12px;
++}
 diff --git a/web-front-end/angular/main/app/admin/order-admin.component.spec.ts b/web-front-end/angular/main/app/admin/order-admin.component.spec.ts
 new file mode 100644
-index 0000000..b7d3f8a
+index 0000000..0418cc3
 --- /dev/null
 +++ b/web-front-end/angular/main/app/admin/order-admin.component.spec.ts
-@@ -0,0 +1,66 @@
+@@ -0,0 +1,74 @@
 +import { NO_ERRORS_SCHEMA } from '@angular/core';
 +import { TestBed } from '@angular/core/testing';
 +import { of } from 'rxjs';
@@ -6052,18 +6069,26 @@ index 0000000..b7d3f8a
 +        cols.forEach((c) => expect(c.minWidth).withContext(c.headerName!).toBeGreaterThan(0));
 +        const byName = (n: string) => cols.find((c) => c.headerName === n)!;
 +        expect(byName('ORDER ID').minWidth).toBeGreaterThanOrEqual(120);
-+        // Header text (13px bold Alpine) + ~40px padding/icon must fit at the column's minimum:
-+        // ACCOUNT and SECURITY clipped to "ACCOU…"/"SECURI…" at 100.
-+        expect(byName('ACCOUNT').minWidth).toBeGreaterThanOrEqual(120);
-+        expect(byName('SECURITY').minWidth).toBeGreaterThanOrEqual(120);
++        // Header text (13px bold Alpine) + 24px cell padding (12px a side, order-admin.component.scss)
++        // + sort/menu icon must fit at the column's minimum.
++        expect(byName('ACCOUNT').minWidth).toBeGreaterThanOrEqual(110);
++        expect(byName('SECURITY').minWidth).toBeGreaterThanOrEqual(110);
 +        // "LIMIT PRICE" is the widest numeric header (11 chars).
-+        expect(byName('LIMIT PRICE').minWidth).toBeGreaterThanOrEqual(130);
++        expect(byName('LIMIT PRICE').minWidth).toBeGreaterThanOrEqual(125);
++        // Bold live values must not be clipped: "$1,234.567" and "+$774.403" measure ~79px at
++        // 14px bold, so both columns keep >= 81px of text room after the 24px padding.
++        expect(byName('MARKET').minWidth).toBeGreaterThanOrEqual(105);
++        expect(byName('DELTA').minWidth).toBeGreaterThanOrEqual(105);
 +        ['LIMIT PRICE', 'MARKET', 'DELTA', 'QTY', 'SIDE', 'CANCEL'].forEach((n) =>
-+            expect(byName(n).minWidth).withContext(n).toBeGreaterThanOrEqual(80));
++            expect(byName(n).minWidth).withContext(n).toBeGreaterThanOrEqual(70));
 +        ['CANCEL', 'FORCE FILL'].forEach((n) => {
-+            expect(byName(n).minWidth).withContext(n).toBeGreaterThanOrEqual(110);
++            expect(byName(n).minWidth).withContext(n).toBeGreaterThanOrEqual(100);
 +            expect(byName(n).pinned).withContext(n).toBe('right');
 +        });
++        // At 1440px the grid is ~1390px wide (24px page padding a side): all minimums must fit,
++        // so a laptop-sized screen shows every column without horizontal scrolling.
++        const totalMin = cols.reduce((sum, c) => sum + (c.minWidth ?? 0), 0);
++        expect(totalMin).toBeLessThanOrEqual(1390);
 +        cols.forEach((c) => expect(c.headerTooltip).withContext(c.headerName!).toBe(c.headerName));
 +        expect(component.defaultColDef.resizable).toBeTrue();
 +    });
@@ -6099,7 +6124,7 @@ index 0000000..b7d3f8a
 +    });
 +});
 diff --git a/web-front-end/angular/main/app/admin/order-admin.component.ts b/web-front-end/angular/main/app/admin/order-admin.component.ts
-index 1e8074d..5e72301 100644
+index 1e8074d..e582d4f 100644
 --- a/web-front-end/angular/main/app/admin/order-admin.component.ts
 +++ b/web-front-end/angular/main/app/admin/order-admin.component.ts
 @@ -29,13 +29,17 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
@@ -6113,14 +6138,14 @@ index 1e8074d..5e72301 100644
 -        { headerName: 'ACCOUNT', field: 'accountId' },
 -        { headerName: 'SECURITY', field: 'security' },
 -        { headerName: 'SIDE', field: 'side' },
-+        { headerName: 'ORDER ID', headerTooltip: 'ORDER ID', minWidth: 140, field: 'orderId' },
-+        { headerName: 'ACCOUNT', headerTooltip: 'ACCOUNT', minWidth: 120, field: 'accountId' },
-+        { headerName: 'SECURITY', headerTooltip: 'SECURITY', minWidth: 125, field: 'security' },
-+        { headerName: 'SIDE', headerTooltip: 'SIDE', minWidth: 80, field: 'side' },
++        { headerName: 'ORDER ID', headerTooltip: 'ORDER ID', minWidth: 130, field: 'orderId' },
++        { headerName: 'ACCOUNT', headerTooltip: 'ACCOUNT', minWidth: 110, field: 'accountId' },
++        { headerName: 'SECURITY', headerTooltip: 'SECURITY', minWidth: 115, field: 'security' },
++        { headerName: 'SIDE', headerTooltip: 'SIDE', minWidth: 70, field: 'side' },
          {
              headerName: 'QTY',
 +            headerTooltip: 'QTY',
-+            minWidth: 80,
++            minWidth: 70,
              field: 'quantity',
              headerClass: 'ag-right-aligned-header',
              cellClass: 'ag-right-aligned-cell',
@@ -6129,7 +6154,7 @@ index 1e8074d..5e72301 100644
          {
              headerName: 'REMAINING',
 +            headerTooltip: 'REMAINING',
-+            minWidth: 120,
++            minWidth: 110,
              field: 'remainingQuantity',
              headerClass: 'ag-right-aligned-header',
              cellClass: 'ag-right-aligned-cell',
@@ -6138,7 +6163,7 @@ index 1e8074d..5e72301 100644
          {
              headerName: 'LIMIT PRICE',
 +            headerTooltip: 'LIMIT PRICE',
-+            minWidth: 140,
++            minWidth: 130,
              field: 'limitPrice',
              headerClass: 'ag-right-aligned-header',
              cellClass: 'ag-right-aligned-cell',
@@ -6147,7 +6172,7 @@ index 1e8074d..5e72301 100644
          {
              headerName: 'MARKET',
 +            headerTooltip: 'MARKET',
-+            minWidth: 100,
++            minWidth: 105,
              field: 'marketPrice',
              headerClass: 'ag-right-aligned-header',
              cellClass: 'ag-right-aligned-cell',
@@ -6156,7 +6181,7 @@ index 1e8074d..5e72301 100644
          {
              headerName: 'DELTA',
 +            headerTooltip: 'DELTA',
-+            minWidth: 90,
++            minWidth: 105,
              field: 'spreadToLimit',
              headerClass: 'ag-right-aligned-header',
              cellClass: 'ag-right-aligned-cell',
@@ -6165,13 +6190,13 @@ index 1e8074d..5e72301 100644
          },
 -        { headerName: 'STATUS', field: 'status' },
 -        { headerName: 'UPDATED', field: 'updatedAt', valueFormatter: ({ value }) => this.toRelativeTime(value) },
-+        { headerName: 'STATUS', headerTooltip: 'STATUS', minWidth: 110, field: 'status' },
-+        { headerName: 'UPDATED', headerTooltip: 'UPDATED', minWidth: 120, field: 'updatedAt', valueFormatter: ({ value }) => this.toRelativeTime(value) },
++        { headerName: 'STATUS', headerTooltip: 'STATUS', minWidth: 100, field: 'status' },
++        { headerName: 'UPDATED', headerTooltip: 'UPDATED', minWidth: 110, field: 'updatedAt', valueFormatter: ({ value }) => this.toRelativeTime(value) },
          {
              headerName: 'CANCEL',
 +            headerTooltip: 'CANCEL',
              colId: 'cancel',
-+            minWidth: 110,
++            minWidth: 100,
 +            pinned: 'right',
              cellRenderer: () => '<button class="btn btn-outline-danger btn-sm">Cancel</button>'
          },
@@ -6179,7 +6204,7 @@ index 1e8074d..5e72301 100644
              headerName: 'FORCE FILL',
 +            headerTooltip: 'FORCE FILL',
              colId: 'forceFill',
-+            minWidth: 120,
++            minWidth: 110,
 +            pinned: 'right',
              cellRenderer: () => '<button class="btn btn-outline-success btn-sm">Force Fill</button>'
          }
