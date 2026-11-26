@@ -6312,10 +6312,10 @@ index 0000000..faf7cfd
 +.cdm-table { font-size: 0.8rem; }
 diff --git a/web-front-end/angular/main/app/cdm/cdm-home.component.html b/web-front-end/angular/main/app/cdm/cdm-home.component.html
 new file mode 100644
-index 0000000..688c653
+index 0000000..1023e7d
 --- /dev/null
 +++ b/web-front-end/angular/main/app/cdm/cdm-home.component.html
-@@ -0,0 +1,206 @@
+@@ -0,0 +1,229 @@
 +<div class="cdm-view-container p-4">
 +  <div class="d-flex flex-wrap align-items-center gap-3 mb-1">
 +    <h4 class="mb-0">CDM lifecycle</h4>
@@ -6372,6 +6372,29 @@ index 0000000..688c653
 +    </div>
 +  </div>
 +  <div *ngIf="summaryError" class="alert alert-warning py-2 px-3">cdm-service validation summary is unavailable.</div>
++
++  <!-- recent lifecycle failures (service-wide): which record, at which stage, and why -->
++  <section class="mb-3 cdm-failures" *ngIf="summary?.failures?.recent?.length">
++    <h6 class="cdm-section-title text-danger">Lifecycle failures</h6>
++    <div class="text-muted small mb-1">
++      Recent TraderX events, across all accounts, that cdm-service could not map. Trading is not blocked;
++      each failure is kept for review.
++    </div>
++    <table class="table table-sm cdm-table">
++      <thead><tr><th>When</th><th>Record</th><th>Stage</th><th>Reason</th></tr></thead>
++      <tbody>
++        <tr *ngFor="let failure of summary!.failures.recent">
++          <td class="text-nowrap">{{ failure.failedAt | date:'yyyy-MM-dd HH:mm:ss':'UTC' }}</td>
++          <td>
++            <a *ngIf="failureLink(failure.cdmRef) as link; else plainRef" [routerLink]="link"><code>{{ failure.cdmRef }}</code></a>
++            <ng-template #plainRef><code>{{ failure.cdmRef }}</code></ng-template>
++          </td>
++          <td>{{ failure.stage }}</td>
++          <td>{{ failure.message }}</td>
++        </tr>
++      </tbody>
++    </table>
++  </section>
 +
 +  <div class="cdm-home-grid">
 +    <section>
@@ -6543,10 +6566,10 @@ index 0000000..ad6daf3
 +.cdm-home-servicing-select { width: auto; min-width: 9rem; }
 diff --git a/web-front-end/angular/main/app/cdm/cdm-home.component.spec.ts b/web-front-end/angular/main/app/cdm/cdm-home.component.spec.ts
 new file mode 100644
-index 0000000..b903442
+index 0000000..52e72f7
 --- /dev/null
 +++ b/web-front-end/angular/main/app/cdm/cdm-home.component.spec.ts
-@@ -0,0 +1,205 @@
+@@ -0,0 +1,248 @@
 +import { NO_ERRORS_SCHEMA } from '@angular/core';
 +import { ComponentFixture, TestBed } from '@angular/core/testing';
 +import { ActivatedRoute, convertToParamMap, provideRouter, Router, RouterModule } from '@angular/router';
@@ -6751,13 +6774,56 @@ index 0000000..b903442
 +        expect(text(badge)).toBe('NOT_QUALIFIED');
 +        expect(badge.getAttribute('title')).toContain('5 CDM object(s) validated');
 +    });
++
++    it('marks an order whose CDM mapping failed as FAILED, not pending, with the reason', () => {
++        const orderAdmin = TestBed.inject(OrderAdminService) as jasmine.SpyObj<OrderAdminService>;
++        orderAdmin.getOrders.and.returnValue(of([{ orderId: 'ord-9', updatedAt: '2026-10-29T10:00:00Z' } as any]));
++        cdm.orderLineage.and.returnValue(of({
++            status: 'ok',
++            data: {
++                status: 'pending', proposal: { versions: [] }, fills: [], cancel: null,
++                failures: [{ id: 1, cdmRef: 'cdm:order:ord-9', stage: 'order',
++                    message: 'IllegalArgumentException: unknown security: ZZZZ', failedAt: '2026-10-29T10:00:01Z' }]
++            } as any
++        }));
++
++        const root = render();
++
++        const badge = root.querySelector('.cdm-orders .cdm-badge')!;
++        expect(text(badge)).toBe('FAILED');
++        expect(badge.className).toContain('cdm-badge-invalid');
++        expect(badge.getAttribute('title')).toContain('unknown security: ZZZZ');
++        expect(text(root.querySelector('.cdm-orders tbody tr'))).toContain('not mapped');
++        expect(text(root.querySelector('.cdm-orders tbody tr'))).not.toContain('pending');
++    });
++
++    it('lists recent lifecycle failures with a link to the record and the reason', () => {
++        cdm.validationSummary.and.returnValue(of({
++            objects: { total: 0, byStatus: {}, byType: {} }, latest: { total: 0, byStatus: {} }, notValid: [],
++            failures: { total: 1, recent: [{ id: 1, cdmRef: 'cdm:order:ord-9', stage: 'order',
++                message: 'IllegalArgumentException: unknown security: ZZZZ', failedAt: '2026-10-29T10:00:01Z' }] },
++            pending: { trades: 0, cancels: 0 }
++        } as any));
++
++        const root = render();
++
++        const row = root.querySelector('.cdm-failures tbody tr')!;
++        expect(text(row)).toContain('order');
++        expect(text(row)).toContain('unknown security: ZZZZ');
++        expect(row.querySelector('a')?.getAttribute('href')).toBe('/cdm/order/ord-9');
++    });
++
++    it('shows no failures section when there are none', () => {
++        const root = render();
++        expect(root.querySelector('.cdm-failures')).toBeNull();
++    });
 +});
 diff --git a/web-front-end/angular/main/app/cdm/cdm-home.component.ts b/web-front-end/angular/main/app/cdm/cdm-home.component.ts
 new file mode 100644
-index 0000000..d8b6680
+index 0000000..fb6b724
 --- /dev/null
 +++ b/web-front-end/angular/main/app/cdm/cdm-home.component.ts
-@@ -0,0 +1,281 @@
+@@ -0,0 +1,292 @@
 +import { Component, OnDestroy, OnInit } from '@angular/core';
 +import { ActivatedRoute, Router } from '@angular/router';
 +import { from, of, Subscription } from 'rxjs';
@@ -6768,7 +6834,7 @@ index 0000000..d8b6680
 +import { AccountService } from '../service/account.service';
 +import { OrderAdminService } from '../service/order-admin.service';
 +import { PositionService } from '../service/position.service';
-+import { CdmPosition, CdmPositions, CdmRejection, CdmService, CdmValidation, CdmValidationSummary } from './cdm.service';
++import { CdmPosition, CdmPositions, CdmRejection, CdmService, CdmValidation, CdmValidationSummary, CdmLifecycleFailure } from './cdm.service';
 +import { badgeClass, cdmViewPath, partyView, PartyView, formatPrice, formatQuantity, isoTimeOrNull, worstValidation } from './cdm-presentation';
 +
 +/** Validation badge of one row: the worst result over the row's stored CDM objects. */
@@ -6993,8 +7059,7 @@ index 0000000..d8b6680
 +                        ]),
 +                        lineage.cancel?.validation ?? null
 +                    ];
-+                    const failures = lineage.failures?.length ?? 0;
-+                    return [orderId, this.badge(results, lineage.status, failures)];
++                    return [orderId, this.badge(results, lineage.status, lineage.failures ?? [])];
 +                }),
 +                catchError(() => of<[string, RowBadge]>([orderId, { status: 'error', lineageStatus: null, title: 'cdm-service error' }]))
 +            ), CdmHomeComponent.BADGE_CONCURRENCY)
@@ -7015,23 +7080,35 @@ index 0000000..d8b6680
 +                        lineage.producedBy?.proposed?.validation ?? null,
 +                        lineage.producedBy?.accepted?.validation ?? null
 +                    ];
-+                    return [tradeId, this.badge(results, lineage.producedBy?.kind ?? 'unknown', 0)];
++                    return [tradeId, this.badge(results, lineage.producedBy?.kind ?? 'unknown', [])];
 +                }),
 +                catchError(() => of<[string, RowBadge]>([tradeId, { status: 'error', lineageStatus: null, title: 'cdm-service error' }]))
 +            ), CdmHomeComponent.BADGE_CONCURRENCY)
 +        ).subscribe(([tradeId, badge]) => (this.tradeBadges = { ...this.tradeBadges, [tradeId]: badge })));
 +    }
 +
-+    private badge(results: (CdmValidation | null)[], lineageStatus: string | null, failures: number): RowBadge {
++    private badge(results: (CdmValidation | null)[], lineageStatus: string | null,
++                  failures: CdmLifecycleFailure[]): RowBadge {
 +        const worst = worstValidation(results);
 +        const count = results.filter(Boolean).length;
++        const failureText = failures.map((failure) => `${failure.stage}: ${failure.message}`).join('; ');
++        if (!worst && failures.length) {
++            // Nothing was mapped and nothing will be: the record is not "being built", it failed.
++            return { status: 'FAILED', lineageStatus: 'not mapped', title: `CDM mapping failed (${failureText})` };
++        }
 +        const messages = worst?.messages?.length ? `: ${worst.messages.join('; ')}` : '';
 +        return {
 +            status: worst?.status ?? 'unknown',
 +            lineageStatus,
 +            title: `${count} CDM object(s) validated, worst ${worst?.status ?? 'n/a'}${messages}`
-+                + (failures ? `; ${failures} lifecycle failure(s)` : '')
++                + (failures.length ? `; ${failures.length} lifecycle failure(s): ${failureText}` : '')
 +        };
++    }
++
++    /** Lineage page of a failure's record (cdm:order:<id> or cdm:trade:<id>), or null for other refs. */
++    failureLink(cdmRef: string | null | undefined): string[] | null {
++        const match = /^cdm:(order|trade):(.+)$/.exec(cdmRef ?? '');
++        return match ? cdmViewPath(match[1] as 'order' | 'trade', match[2], cdmRef) : null;
 +    }
 +
 +    private epoch(value: string | Date | undefined): number {
@@ -7041,10 +7118,10 @@ index 0000000..d8b6680
 +}
 diff --git a/web-front-end/angular/main/app/cdm/cdm-presentation.ts b/web-front-end/angular/main/app/cdm/cdm-presentation.ts
 new file mode 100644
-index 0000000..f046ab0
+index 0000000..e8a78ae
 --- /dev/null
 +++ b/web-front-end/angular/main/app/cdm/cdm-presentation.ts
-@@ -0,0 +1,271 @@
+@@ -0,0 +1,272 @@
 +import { CdmValidation } from './cdm.service';
 +
 +/**
@@ -7268,6 +7345,7 @@ index 0000000..f046ab0
 +        case 'VALID':
 +            return 'cdm-badge cdm-badge-valid';
 +        case 'INVALID':
++        case 'FAILED': // lifecycle mapping failed: nothing stored for the record
 +            return 'cdm-badge cdm-badge-invalid';
 +        case 'NOT_QUALIFIED':
 +            return 'cdm-badge cdm-badge-not-qualified';
@@ -9732,7 +9810,7 @@ index b9dc36b..a2766ff 100644
          return this.http.post<OrderRecord>(this.ordersUrl, order).pipe(
              catchError(this.handleError)
 diff --git a/web-front-end/angular/main/app/trade/order-blotter/order-blotter.component.ts b/web-front-end/angular/main/app/trade/order-blotter/order-blotter.component.ts
-index 074727e..f1fdbe8 100644
+index e95b6cc..647d0a0 100644
 --- a/web-front-end/angular/main/app/trade/order-blotter/order-blotter.component.ts
 +++ b/web-front-end/angular/main/app/trade/order-blotter/order-blotter.component.ts
 @@ -6,6 +6,8 @@ import { PriceTick } from 'main/app/model/trade.model';
@@ -9744,6 +9822,15 @@ index 074727e..f1fdbe8 100644
  
  type OrderRow = OrderRecord & {
    marketPrice?: number;
+@@ -33,7 +35,7 @@ export class OrderBlotterComponent implements OnChanges, OnDestroy {
+   private readonly marketPriceAsOfByTicker = new Map<string, number>();
+ 
+   private readonly baseColumns: ColDef<OrderRow>[] = [
+-    { headerName: 'ORDER ID', field: 'orderId' },
++    { headerName: 'ORDER ID', field: 'orderId', minWidth: 130 }, // ids such as ord-013-0009 stay whole beside the CDM column
+     { headerName: 'SECURITY', field: 'security' },
+     { headerName: 'SIDE', field: 'side' },
+     {
 @@ -78,6 +80,13 @@ export class OrderBlotterComponent implements OnChanges, OnDestroy {
        headerName: 'ACTION',
        colId: 'cancel',
