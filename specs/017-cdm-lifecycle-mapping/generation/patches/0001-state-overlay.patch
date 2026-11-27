@@ -7578,10 +7578,10 @@ index 0000000..e8a78ae
 +}
 diff --git a/web-front-end/angular/main/app/cdm/cdm-view.component.html b/web-front-end/angular/main/app/cdm/cdm-view.component.html
 new file mode 100644
-index 0000000..425e3d6
+index 0000000..b06c65e
 --- /dev/null
 +++ b/web-front-end/angular/main/app/cdm/cdm-view.component.html
-@@ -0,0 +1,398 @@
+@@ -0,0 +1,405 @@
 +<div class="cdm-view-container p-4">
 +  <div class="d-flex flex-wrap align-items-baseline gap-3 mb-1">
 +    <a class="small" routerLink="/cdm">&larr; CDM overview</a>
@@ -7896,7 +7896,14 @@ index 0000000..425e3d6
 +                <div class="cdm-kv"><span class="cdm-k">cdmRef</span><span class="cdm-v"><code>cdm:security:{{ sec.ticker || ticker }}</code></span></div>
 +              </div>
 +              <ng-template #noSecurity>
++                <div *ngIf="securityMissing; else securityStatus" class="security-missing">
++                  <div class="cdm-card-title">{{ ticker }}</div>
++                  <div class="small text-danger">Not in reference data: TraderX has no security master record for this ticker.</div>
++                  <div class="cdm-kv"><span class="cdm-k">EXCHANGE_CODE</span><span class="cdm-v"><code>{{ ticker }}</code><small class="text-muted ms-2">as requested on the order</small></span></div>
++                </div>
++                <ng-template #securityStatus>
 +                <div class="text-muted small">{{ securityError ? 'Security unavailable' : (ticker ? 'Loading security…' : 'No security in this lineage') }}</div>
++                </ng-template>
 +              </ng-template>
 +            </div>
 +          </div>
@@ -8724,10 +8731,10 @@ index 0000000..24990d9
 +});
 diff --git a/web-front-end/angular/main/app/cdm/cdm-view.component.ts b/web-front-end/angular/main/app/cdm/cdm-view.component.ts
 new file mode 100644
-index 0000000..1873e35
+index 0000000..72fc4e4
 --- /dev/null
 +++ b/web-front-end/angular/main/app/cdm/cdm-view.component.ts
-@@ -0,0 +1,713 @@
+@@ -0,0 +1,719 @@
 +import { Component, OnDestroy, OnInit } from '@angular/core';
 +import { ActivatedRoute, convertToParamMap, ParamMap } from '@angular/router';
 +import { HttpErrorResponse } from '@angular/common/http';
@@ -8911,6 +8918,8 @@ index 0000000..1873e35
 +    security: SecurityView | null = null;
 +    partyError = false;
 +    securityError = false;
++    /** The ticker has no security master record (404), e.g. an order rejected for an unknown security. */
++    securityMissing = false;
 +
 +    readonly badgeClass = badgeClass;
 +    readonly formatQuantity = formatQuantity;
@@ -9116,6 +9125,7 @@ index 0000000..1873e35
 +        this.security = null;
 +        this.partyError = false;
 +        this.securityError = false;
++        this.securityMissing = false;
 +    }
 +
 +    private cancelLoads(): void {
@@ -9395,9 +9405,12 @@ index 0000000..1873e35
 +            this.entities = (entities ?? []).map((entity) => partyView(entity)).filter((entity): entity is PartyView => entity != null);
 +        }));
 +        if (this.ticker) {
-+            this.refSubs.push(this.cdm.security(this.ticker).pipe(catchError(() => of(undefined))).subscribe((security) => {
++            this.refSubs.push(this.cdm.security(this.ticker).pipe(catchError((err) => {
++                this.securityMissing = err?.status === 404;
++                return of(undefined);
++            })).subscribe((security) => {
 +                this.security = securityView(security);
-+                this.securityError = security === undefined;
++                this.securityError = security === undefined && !this.securityMissing;
 +            }));
 +        }
 +    }
