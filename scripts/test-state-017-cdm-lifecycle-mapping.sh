@@ -16,6 +16,9 @@ set -euo pipefail
 #       the startup backfill rebuilds the same lineage shape and fill numbers (needs docker)
 #   (h) facing subsidiaries     three TraderX subsidiaries; account-service shows each account's;
 #                               switching it changes the dealer (Party1) of later trades only
+#   (i) unknown security/account an order for a ticker (ZZZZ) or account missing from reference data
+#                               is rejected by the matcher (400, with the reason); its CDM lineage is
+#                               proposed -> rejected with the venue's rejectedReason; no order exists
 #   (f) validation              nothing INVALID or NOT_QUALIFIED, no BusinessEvent rows, no failure rows
 #
 # Prerequisites: bash, curl, jq, and a running 017 stack
@@ -652,6 +655,54 @@ scenario_d() {
      and .proposal.versions[1].validation.status == "VALID"'
 }
 
+# --- (i) orders for an unknown security or account --------------------------------------------
+
+UNKNOWN_SECURITY_REJECTION_ID=""
+# reject_unknown LABEL ACCOUNT SECURITY REASON: the matcher rejects the order with REASON, no order
+# is created, and the rejection's CDM lineage is proposed -> rejected with REASON from the venue.
+reject_unknown() {
+  local label="$1" account="$2" security="$3" reason="$4" rejections before orders_before
+  rejections="${CDM}/cdm/rejections?accountId=${account}"
+  fetch GET "${rejections}"
+  before="$(jq_out "${BODY}" '.count // 0')"
+  fetch GET "${INGRESS_URL}/order-matcher/orders?status=all"
+  orders_before="$(jq_out "${BODY}" 'length')"
+  fetch POST "${INGRESS_URL}/order-matcher/orders" \
+    "$(jq -n -c --argjson a "${account}" --arg s "${security}" \
+      '{accountId: $a, security: $s, side: "Buy", quantity: 100, limitPrice: 10}')"
+  if [[ "${STATUS}" == "400" ]] && jq_true "${BODY}" '(.message // .error // .reason // "") | contains($r)' --arg r "${reason}"; then
+    pass "(i) ${label}: the matcher answers 400 \"${reason}\""
+  else
+    fail "(i) ${label}: the matcher answers 400 \"${reason}\"" "HTTP ${STATUS}: ${BODY}"
+  fi
+  expect "(i) ${label}: no order was created" "${INGRESS_URL}/order-matcher/orders?status=all" \
+    'length == $n' --argjson n "${orders_before:-null}"
+  expect "(i) ${label}: a rejection is listed with the reason" "${rejections}" \
+    '.count == ($before + 1) and (.rejections[-1] | .reason == $r and .quantity == 100)' \
+    --argjson before "${before:-0}" --arg r "${reason}" || return
+  local rejection_id
+  rejection_id="$(jq_out "${BODY}" '.rejections[-1].rejectionId' -r)"
+  echo "[info] (i) ${label}: rejectionId=${rejection_id}"
+  [[ "${security}" == "${UNKNOWN_TICKER}" ]] && UNKNOWN_SECURITY_REJECTION_ID="${rejection_id}"
+  expect_order "(i) ${label}: CDM lineage proposed -> rejected by the venue with the reason, every step VALID" \
+    "${rejection_id}" \
+    '.status == "rejected" and [.proposal.versions[].stepType] == ["proposed", "rejected"]
+     and ([.proposal.versions[].validation.status] | unique) == ["VALID"]
+     and .proposal.approval.approved == false and .proposal.approval.party == $venue
+     and .proposal.approval.rejectedReason == $r and .fills == [] and .failures == []' \
+    --arg r "${reason}"
+}
+
+UNKNOWN_TICKER="ZZZZ"
+UNKNOWN_ACCOUNT=999999
+scenario_i() {
+  echo "[check] (i) orders for a security or account missing from reference data are rejected"
+  reject_unknown "unknown security ${UNKNOWN_TICKER}" "${ACCOUNT_ID}" "${UNKNOWN_TICKER}" \
+    "Security ${UNKNOWN_TICKER} is not in reference data"
+  reject_unknown "unknown account ${UNKNOWN_ACCOUNT}" "${UNKNOWN_ACCOUNT}" "${TICKER}" \
+    "Account ${UNKNOWN_ACCOUNT} is not in reference data"
+}
+
 # --- (e) round trips ---------------------------------------------------------------------------
 
 # roundtrip LABEL ORIGINAL_JSON CDMREF DERIVE [PROJECTION_URL [PROJECTION_FILTER]]
@@ -864,15 +915,17 @@ cdm_service_up() {
 }
 
 scenario_g() {
-  # In 017 trade-service checks the security with reference-data, whose security master is
-  # cdm-service, so no trade can be submitted while cdm-service is down. A fill is therefore
-  # submitted while cdm-service is up but with trade-processor paused (the trade order waits in
-  # NATS), and booked once cdm-service is down: cdm-service misses the booked fill, as it would
-  # in a real outage. Everything about the order reaches CDM through the startup backfill:
-  #   outage 1: order placed (open order backfill);
+  # In 017 trade-service and the matcher check the security and account with reference data,
+  # whose master is cdm-service (Ruling R77), so no trade or order can be submitted while
+  # cdm-service is down. Orders are therefore placed while it is up, and a fill is submitted
+  # while it is up but with trade-processor paused (the trade order waits in NATS), and booked
+  # once cdm-service is down: cdm-service misses the booked fill, as it would in a real outage.
+  # What happens in the outages reaches CDM through the startup backfill:
+  #   outage 1: a new order is refused with 503, and nothing is created or rejected;
   #   then, trade-processor paused: two partial force-fills submitted;
   #   outage 2: the fills are booked (missed fill backfill), the order is cancelled (missed
-  #   cancel backfill), and a second order is placed and cancelled with no fills (R41).
+  #   cancel backfill), and a second order, placed before the outage, is cancelled with no
+  #   fills (R41).
   echo "[check] (g) cdm-service outage: order placed, filled twice and cancelled while cdm-service misses it"
   if [[ "${SKIP_OUTAGE}" == "1" ]]; then
     echo "[info] (g) skipped (TRADERX_CDM_SKIP_OUTAGE=1)"
@@ -898,19 +951,41 @@ scenario_g() {
   # From here on the stack is restored whatever happens.
   trap 'restore_stack; rm -rf "${WORK_DIR}"' EXIT
 
-  # Outage 1: the order is placed.
-  cdm_service_down "outage 1" || return
+  # The orders are placed while cdm-service is up: the matcher checks them with reference data.
   create_order 1000 "${limit}"
   order_id="${ORDER_ID}"
   if [[ -n "${order_id}" ]]; then
-    pass "(g) outage 1: order of 1000 accepted by the matcher: ${order_id}"
+    pass "(g) order of 1000 accepted by the matcher: ${order_id}"
   else
-    fail "(g) outage 1: order accepted by the matcher" "HTTP ${STATUS}: ${BODY}"
+    fail "(g) order of 1000 accepted by the matcher" "HTTP ${STATUS}: ${BODY}"
+    return
   fi
-  cdm_service_up "outage 1" || return
-  [[ -n "${order_id}" ]] || return
-  expect_order "(g) open order backfilled: proposal approved, no fills" "${order_id}" \
+  expect_order "(g) order recorded: proposal approved, no fills" "${order_id}" \
     ".status == \"accepted\" and .fills == [] and (${ORDER_APPROVED})" || return
+  create_order 250 "${limit}"
+  zero_id="${ORDER_ID}"
+  if [[ -n "${zero_id}" ]]; then
+    pass "(g) order of 250 accepted by the matcher: ${zero_id}"
+  else
+    fail "(g) order of 250 accepted by the matcher" "HTTP ${STATUS}: ${BODY}"
+  fi
+
+  # Outage 1: a new order cannot be checked with reference data, so it is refused, not rejected.
+  local open_before
+  fetch GET "${INGRESS_URL}/order-matcher/orders?status=all"
+  open_before="$(jq_out "${BODY}" 'length')"
+  cdm_service_down "outage 1" || return
+  fetch POST "${INGRESS_URL}/order-matcher/orders" \
+    "$(jq -n -c --argjson a "${ACCOUNT_ID}" --arg s "${TICKER}" --argjson l "${limit}" \
+      '{accountId: $a, security: $s, side: "Buy", quantity: 100, limitPrice: $l}')"
+  if [[ "${STATUS}" == "503" ]]; then
+    pass "(g) outage 1: a new order is refused with 503 (reference data cannot answer)"
+  else
+    fail "(g) outage 1: a new order is refused with 503 (reference data cannot answer)" "HTTP ${STATUS}: ${BODY}"
+  fi
+  expect "(g) outage 1: no order was created" "${INGRESS_URL}/order-matcher/orders?status=all" \
+    'length == $n' --argjson n "${open_before:-null}"
+  cdm_service_up "outage 1" || return
 
   # Two partial fills submitted with trade-processor paused, so they are not booked yet.
   local before
@@ -946,18 +1021,14 @@ scenario_g() {
   else
     fail "(g) outage 2: cancel: CANCELED, filledQuantity 500, canceledQuantity 500" "HTTP ${STATUS}: ${BODY}"
   fi
-  create_order 250 "${limit}"
-  zero_id="${ORDER_ID}"
   if [[ -n "${zero_id}" ]]; then
     fetch POST "${INGRESS_URL}/order-matcher/orders/${zero_id}/cancel"
     if [[ "${STATUS}" == "200" ]] && jq_true "${BODY}" '.status == "CANCELED" and .filledQuantity == 0'; then
-      pass "(g) outage 2: order of 250 placed and cancelled with no fills: ${zero_id}"
+      pass "(g) outage 2: order of 250 cancelled with no fills: ${zero_id}"
     else
       fail "(g) outage 2: order of 250 cancelled" "HTTP ${STATUS}: ${BODY}"
       zero_id=""
     fi
-  else
-    fail "(g) outage 2: order of 250 accepted by the matcher" "HTTP ${STATUS}: ${BODY}"
   fi
   cdm_service_up "outage 2" || return
   trap 'rm -rf "${WORK_DIR}"' EXIT
@@ -990,7 +1061,7 @@ scenario_g() {
   fi
   if [[ -n "${zero_id}" ]]; then
     OUTAGE_ZERO_FILL_ORDER_ID="${zero_id}"
-    expect_order "(g) order placed and cancelled in the outage: canceled, no fills, cancel Cancelled" "${zero_id}" \
+    expect_order "(g) order cancelled in the outage: canceled, no fills, cancel Cancelled" "${zero_id}" \
       ".status == \"canceled\" and .fills == [] and (${CANCELLED}) and .canceledQuantity == 250
        and .executedQuantity == 0 and (${VERSIONS_VALID_AND_CHAINED})"
     if [[ -n "${ZERO_FILL_CANCEL_ORDER_ID}" ]]; then
@@ -1120,7 +1191,8 @@ print_examples() {
   echo "[info] examples: direct trade=${DIRECT_TRADE_ID:-?} filled order=${FILLED_ORDER_ID:-?}" \
     "partial fill then cancel=${PARTIAL_CANCEL_ORDER_ID:-?} full force-fill=${FULL_FORCE_FILL_ORDER_ID:-?}" \
     "cancelled with no fills=${ZERO_FILL_CANCEL_ORDER_ID:-?} rejected request=${REJECTION_ID:-?}" \
-    "outage order=${OUTAGE_ORDER_ID:-?} outage zero-fill cancel=${OUTAGE_ZERO_FILL_ORDER_ID:-?}"
+    "outage order=${OUTAGE_ORDER_ID:-?} outage zero-fill cancel=${OUTAGE_ZERO_FILL_ORDER_ID:-?}" \
+    "unknown security rejected=${UNKNOWN_SECURITY_REJECTION_ID:-?}"
 }
 
 # Each scenario records its own [pass]/[fail] lines and carries on after a failure.
@@ -1130,6 +1202,7 @@ scenario_c || true
 scenario_c_force_fill || true
 scenario_c_zero_fill_cancel || true
 scenario_d || true
+scenario_i || true
 scenario_e || true
 scenario_g || true
 scenario_h || true

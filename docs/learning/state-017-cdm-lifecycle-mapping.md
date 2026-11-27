@@ -29,7 +29,7 @@ Entry route: **combined**. Bring the knowledge from every declared predecessor.
 - **Carry forward:** Limit orders, the demonstration matcher, partial fills, cancellation of the remainder, and every 009 API, NATS subject and screen, unchanged in shape.
 - **Why move:** State 009 has a realistic order-to-trade flow, but its records share no industry model, so nothing outside TraderX can interpret an order, a fill or a counterparty without TraderX-specific knowledge.
 - **Add or revise:** Add a cdm-service on FINOS CDM 7.8.0 that is authoritative for parties, people and securities and mirrors every order and trade event into validated CDM workflow steps and trade states, with a cdmRef on each existing record and a CDM tab in the UI.
-- **Evidence to collect:** Existing 009 screens and APIs keep working and gain a cdmRef that resolves to a valid CDM object. One order appears in CDM as a proposal approved by the venue, a separate workflow per fill each producing its own trade state, and a cancel that corrects the order without touching its fills. Lifecycle mirroring is asynchronous, so a CDM failure is recorded as a lifecycle failure instead of blocking a trade.
+- **Evidence to collect:** Existing 009 screens and APIs keep working and gain a cdmRef that resolves to a valid CDM object. One order appears in CDM as a proposal approved by the venue, a separate workflow per fill each producing its own trade state, and a cancel that corrects the order without touching its fills. An order or trade naming a security or account missing from the CDM-authoritative reference data is rejected before it exists; after that, lifecycle mirroring is asynchronous, so a cdm-service fault is recorded as a lifecycle failure instead of blocking a trade.
 - **Objectives:** `explain-adoption-boundary`, `trace-order-lineage`, `classify-gaps`
 
 | Before | After |
@@ -78,9 +78,9 @@ Supporting material: [cdm-mapping](/specs/cdm-lifecycle-mapping/contracts/cdm-ma
 
 Objectives: `explain-adoption-boundary`, `classify-gaps`.
 
-Submit an order for a ticker that is not in reference data (for example ZZZZ) through POST /order-matcher/orders, then check the order in the order blotter and the lifecycle failures on the CDM tab. As a reading exercise, use the mapping specification's semantic-gap section to predict what happens to a trade submitted while cdm-service is down.
+Submit an order for a ticker that is not in reference data (for example ZZZZ) through POST /order-matcher/orders, then look for it in the order blotter and in the Rejections list on the CDM tab, and open its lineage. As a reading exercise, use the mapping specification's semantic-gap section to predict what happens to a trade submitted while cdm-service is down.
 
-**Expected observation and meaning:** The matcher accepts the order as NEW, because 009 does not validate tickers; cdm-service cannot map an unknown security and records a lifecycle failure, while trading carries on. The reading exercise predicts that account, people and reference-data requests answer 503 and a trade submit fails, because those records are CDM-authoritative. This outage case is not exercised at runtime here.
+**Expected observation and meaning:** The matcher rejects the order with 400 and the reason Security ZZZZ is not in reference data, as trade-service rejects a trade for an unknown ticker, so no order appears in the order blotter or admin screen. The rejection is in CDM as a proposed then rejected workflow, the venue's approval false with that reason. Two kinds of dependency are at work: the check against reference data, whose master is CDM, happens before the order exists and can refuse it; mirroring the order's lifecycle into CDM happens afterwards and never blocks trading. The reading exercise predicts that account, people and reference-data requests answer 503 and a trade submit fails, because those records are CDM-authoritative. This outage case is not exercised at runtime here.
 
 Supporting material: [cdm-mapping](/specs/cdm-lifecycle-mapping/contracts/cdm-mapping) · [spec](/specs/cdm-lifecycle-mapping/spec).
 
@@ -96,7 +96,7 @@ Supporting material: [cdm-mapping](/specs/cdm-lifecycle-mapping/contracts/cdm-ma
 
 **Question (`classify-gaps`):** Take three gaps from the mapping specification. For each, say whether it is a TraderX improvement or a question for the CDM community, and what a further step on the adoption path, with CDM driving more of the lifecycle, would do about it.
 
-**Assessment guidance:** Good examples: unknown tickers not rejected and the cdm-service outage dependency are TraderX improvements; the missing parent-to-child instruction link, venue acceptance only as approval, and cancel of the remainder as a correction are CDM community questions. A strong answer explains that a further state could have the matcher emit CDM instructions and events directly, validate before acceptance, or extend to allocation and settlement, and states which of those trade-offs it cannot yet evaluate.
+**Assessment guidance:** Good examples: unknown tickers that 009 did not reject (closed in 017 by checking reference data in the matcher) and the cdm-service outage dependency are TraderX improvements; the missing parent-to-child instruction link, venue acceptance only as approval, and cancel of the remainder as a correction are CDM community questions. A strong answer explains that a further state could have the matcher emit CDM instructions and events directly, validate before acceptance, or extend to allocation and settlement, and states which of those trade-offs it cannot yet evaluate.
 
 ### Work with a learning partner
 
@@ -145,7 +145,7 @@ Use the [learning-partner protocol](/docs/learning/how-to-learn#learn-with-an-ag
 
 **Misconception to probe (not a fact):** Every mismatch between TraderX and CDM is a defect in CDM.
 
-**Evidence to ask the learner for:** Ask for the unknown-ticker order status and lifecycle failure, and the learner's classification of at least three gaps with a proposed next step for each.
+**Evidence to ask the learner for:** Ask for the unknown-ticker rejection and its reason in the CDM lineage, why it is rejected rather than accepted and flagged, and the learner's classification of at least three gaps with a proposed next step for each.
 
 ### Scope and limitations
 

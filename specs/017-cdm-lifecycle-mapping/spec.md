@@ -108,6 +108,13 @@ in `scripts/test-state-017-cdm-lifecycle-mapping.sh` (see `tests/smoke/README.md
   `WorkflowMapperTest.rejectedCarriesReason`, `.rejectedStepIsCdmRejected`,
   `.rejectedRequestWithUnknownValuesIsMappedAndReportedInvalid`,
   `LifecycleAdapterTest.rejectedOrderStoredUnderRejectionId`, scenario (d).
+  An order whose security or account is not in reference data SHALL be rejected the same way, with
+  the reason `Security <ticker> is not in reference data` or `Account <id> is not in reference data`,
+  and no order created; if reference data cannot answer, the create SHALL answer 503 and publish
+  nothing (Ruling R77). Tests:
+  `OrderMatcherServiceCdmLinkTest.orderForAnUnknownSecurityIsRejectedWithTheReasonAndNeverExists`,
+  `.orderForAnUnknownAccountIsRejectedWithTheReason`, `.orderThatCannotBeCheckedIsRefusedWith503AndNotRejected`,
+  `.orderWithKnownSecurityAndAccountIsCreated`, scenario (i).
 - FR-01710: A cancel SHALL produce a correction (`Correct`) of the order's latest proposal version with
   `workflowState` `Cancelled`, keeping the instruction and stating the cancelled remainder and the
   executed quantity, and leaving the fills untouched; the matcher's `CANCELED` event carries
@@ -377,14 +384,20 @@ Run by `scripts/test-state-017-cdm-lifecycle-mapping.sh` against a running stack
   object gives the original lossless fields; the account's `PortfolioState` is `VALID`.
 - **(f) Validation.** After the run, no stored CDM object is `INVALID` or `NOT_QUALIFIED`, no
   `BusinessEvent` is stored on its own, nothing is parked, and the run added no lifecycle failure rows.
-- **(g) Outage recovery.** Orders, fills and cancels that happen while cdm-service is down (fills booked
+- **(g) Outage recovery.** Fills and cancels that happen while cdm-service is down (fills booked
   through a paused trade-processor, Ruling R62) are backfilled at its next start into the same shape as
-  the live (c) and (c'') orders.
+  the live (c) and (c'') orders. A new order placed while it is down is refused with 503 and not
+  created, since its security and account cannot be checked (Ruling R77).
+- **(i) Unknown security or account.** When an order names a ticker (`ZZZZ`) or an account (999999)
+  that is not in reference data, then the matcher rejects it with 400 and the reason
+  (`Security ZZZZ is not in reference data`), no order is created, and the rejection's CDM lineage is
+  `proposed → rejected`, every step `VALID`, the venue's approval `approved: false` with that reason as
+  `rejectedReason` (Ruling R77).
 
 ## Success Criteria
 
 - SC-01701: Generation hook exists and is runnable (`pipeline/generate-state-017-cdm-lifecycle-mapping.sh`).
-- SC-01702: `scripts/test-state-017-cdm-lifecycle-mapping.sh` passes scenarios (a)–(g) on a fresh
+- SC-01702: `scripts/test-state-017-cdm-lifecycle-mapping.sh` passes scenarios (a)–(i) on a fresh
   stack.
 - SC-01703: Generated snapshot branch and tag strategy are defined in the state catalog
   (`code/generated-state-017-cdm-lifecycle-mapping`); publishing is deferred to the upstream PR

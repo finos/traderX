@@ -72,8 +72,8 @@ It prints a `[pass]`/`[fail]` line per assertion and exits non-zero on any failu
 order and trade ids to open in the CDM tab. What each scenario proves: `tests/smoke/README.md`. Scenario
 (g) uses the docker CLI to stop and start cdm-service and pause trade-processor (an outage the startup
 backfill must recover); `TRADERX_CDM_SKIP_OUTAGE=1` skips it. It can be rerun on the same stack; use
-`--reset-data` on start for a clean baseline. Orders for an unknown ticker or account are accepted by the matcher and recorded by
-cdm-service as lifecycle failures (visible in `/cdm-service/cdm/validation-summary`), not as rejections.
+`--reset-data` on start for a clean baseline. Orders for an unknown ticker or account are rejected by the matcher with the reason (scenario (i)),
+like a trade for an unknown ticker; the rejection is in CDM as a `proposed → rejected` workflow.
 
 The inherited 009 checks can run against the 017 stack too:
 

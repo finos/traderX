@@ -487,9 +487,9 @@ the value (`executionTypeMeaning`).
   function's output. The first build rejected this because the approval would sit on the proposal;
   on the rejected step it records who refused the request and why, in the same field the approved
   order uses, while CDM tools still read the step as rejected.
-- **What the matcher rejects:** a payload it cannot take (missing fields, quantity 0 or less). It does
-  not check reference data, so an order for an unknown ticker or account is accepted (`NEW`), and
-  cdm-service records a lifecycle failure for it instead of a CDM lineage (Ruling R56, gap G17).
+- **What the matcher rejects:** a payload it cannot take (missing fields, quantity 0 or less), and in
+  017 an order whose security or account is not in reference data (Ruling R77, gap G17 closed). Both
+  are rejections: 400, `/orders/rejected`, CDM `proposed → rejected` with the reason.
 
 **Cancel of the unfilled remainder (`CANCELED`): a correction with status `Cancelled` (Ruling R47).**
 
@@ -832,7 +832,7 @@ decision — why — the cost if it turns out wrong.
 - **R53. Direct trades live under `cdm:direct:<tradeId>`.** Proposed → accepted under the new ref kind, failures recorded under it, and `resolve cdm:direct` answers a CDM `Workflow` of the two steps built on read (validation header = worst stored step status) — *why:* `cdm:trade` then holds only the `TradeState` for every trade, and `Workflow` is the real CDM type for "these steps" — *cost if wrong:* a cdm-service lookup address that is not a CDM concept, and an unstored resolve answer without `X-CDM-Global-Key`.
 - **R54. `resolve cdm:order:<id>` returns the order's own latest version** (the cancel, else the latest proposal version), not the latest row under the ref — *why:* fill steps are stored under the order's ref and are not versions of the order (amendment section 7.1) — *cost if wrong:* callers that expected the latest row (the scenario script and docs were updated).
 - **R55. Fill numbers and labels are computed on read.** Booking order (trade time, then trade id); the fill whose running total first reaches the instruction quantity is "Full fill" (if fill 1) or "Final fill N", all others "Partial fill N"; a fill whose accepted step is not stored yet is shown with `accepted: null` and adds nothing to the totals — *why:* one numbering shared by the order and trade pages and identical after a rebuild — *cost if wrong:* an over-filled order (never produced by the matcher) shows "Partial fill" after its "Final fill", explained by `quantityWarning`.
-- **R56. Orders for an unknown ticker or account are not rejected in TraderX.** The matcher does not check reference data (inherited 009 behaviour); cdm-service records a lifecycle failure row instead of a CDM lineage; no `INVALID` rejected proposal exists for them, and scenario (f) requires zero `INVALID` and zero `NOT_QUALIFIED` objects — *why:* the review's premise of an `INVALID` rejected proposal for such orders did not hold in the running system — *cost if wrong:* those orders are visible only as failure rows; recorded as gap G17 and flagged to the owner (the matcher should validate ticker and account).
+- **R56. Orders for an unknown ticker or account are not rejected in TraderX.** *Superseded by R77.* The matcher does not check reference data (inherited 009 behaviour); cdm-service records a lifecycle failure row instead of a CDM lineage; no `INVALID` rejected proposal exists for them, and scenario (f) requires zero `INVALID` and zero `NOT_QUALIFIED` objects — *why:* the review's premise of an `INVALID` rejected proposal for such orders did not hold in the running system — *cost if wrong:* those orders are visible only as failure rows; recorded as gap G17 and flagged to the owner (the matcher should validate ticker and account).
 - **R57. No migration of first-build data.** The start script refuses a volume without the `produced_by_*` columns and asks for `--reset-data`; seed, live and backfill paths rebuild everything in the new shape — *why:* the amendment's non-goal; every path already produces the new shape — *cost if wrong:* a demo volume's history is lost on upgrade.
 - **R58. Code tasks did not touch the generated api-explorer and ingress OpenAPI copies.** API documentation for the new shapes lives in `contracts/cdm-mapping.md`, `contracts/contract-delta.md`, `quickstart.md` and this state's `contracts/cdm-service/openapi.yaml` (updated with the docs) — *why:* those generated copies are capture noise under the patch rules — *cost if wrong:* an API explorer built before the docs update lacks the new fields (minor).
 - **R59. The CDM order page is a tree.** Two top-level steps (order proposal, cancel); the proposal holds the approval badge, its versions and the fills; each fill shows its trade state inline and its proposed and accepted steps behind a toggle, open by default only when highlighted (`?fill=N`) or not `VALID`; the trade page leads with the `TradeState` and "Produced by" — *why:* containment shown as containment, not as a sequence (amendment anti-goal) — *cost if wrong:* a click to see a fill's steps.
@@ -888,4 +888,23 @@ decision — why — the cost if it turns out wrong.
   *why:* the dealer lookup took an `int` and a null account id threw, so such rejections were
   recorded only as lifecycle failures — *cost if wrong:* the rejection's dealer is the seed default
   (NYC) rather than unknown; the client party is already an "unknown" placeholder.
-
+- **R77. The matcher rejects an order whose security or account is not in reference data.** Found in
+  the learning review: an order for ZZZZ was accepted (`NEW`), stayed open forever (no price), could
+  only be cancelled (force-fill fails: trade-service refuses the ticker), and reached cdm-service,
+  which could not build a CDM order for a product its master lacks and logged a lifecycle failure.
+  The screens then had to explain an order that had no business existing. In 017 the matcher checks
+  `GET {reference-data}/stocks/{ticker}` and `GET {account-service}/account/{id}` before creating the
+  order, as trade-service does for a trade; a 404 is a rejection with the reason (`Security ZZZZ is
+  not in reference data`, `Account 999999 is not in reference data`) through the existing path: 400,
+  `/orders/rejected`, CDM `proposed → rejected` with the venue's `rejectedReason`, TraderX status
+  rejected. Any other answer, or none, is 503 with nothing published. No new status, flag or table
+  column: a bad order is a rejection, and lifecycle failures stay an operations log of cdm-service's
+  own faults — *why:* bad business data belongs at the door, with the same check the trade ticket
+  already makes and the CDM rejection workflow 017 already maps; reference data in 017 is the CDM
+  security master, so the check is against CDM. A cached copy in the matcher (which would keep orders
+  flowing in a cdm-service outage) was rejected: a second, stale copy of the master, more change to
+  a 009 component, and orders would behave differently from trades. Making cdm-service reject an
+  already accepted order was rejected: a new channel back to the matcher, and a rejection after the
+  venue's approval does not fit CDM's workflow rules — *cost if wrong:* orders, like trades, cannot be
+  placed while cdm-service is down; scenario (g) now places its orders before the outage and checks
+  that a new one is refused with 503, so the open-order backfill is covered by unit tests only.
