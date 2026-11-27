@@ -391,11 +391,16 @@ the request on `/orders/rejected` (rejection id `rej-<uuid>`). cdm-service store
 }
 ```
 
-**What the matcher rejects.** Only a payload it cannot take: missing fields, or a quantity of 0 or
-less (scenario (d) sends quantity 0; that proposal validates `VALID`). The matcher does not check
-reference data, so an order for an **unknown ticker or account is not rejected**: the matcher accepts
-it, and cdm-service cannot map it and records a lifecycle failure row instead (gap G17, Ruling R56).
-No rejected workflow exists for such an order.
+**What the matcher rejects.** A payload it cannot take: missing fields, or a quantity of 0 or less
+(scenario (d) sends quantity 0; that proposal validates `VALID`). And, in 017, an order whose
+**security or account is not in reference data** (Ruling R77, closing gap G17): the matcher checks
+both, as trade-service checks a trade's, and rejects with the reason (`Security ZZZZ is not in
+reference data`, `Account 999999 is not in reference data`). Both kinds take the same path: 400, a
+`RejectedOrder` on `/orders/rejected`, and a CDM `proposed → rejected` workflow whose venue approval
+carries the reason as `rejectedReason` (scenario (i)). The rejected proposal of an unknown security
+names it by its ticker only (an `EXCHANGE_CODE` identifier), since the master has no `Security` for
+it. If reference data cannot answer (its master is cdm-service), the order is refused with 503 and
+nothing is published: it was not rejected, it could not be checked.
 
 ### 2.5 Direct trade
 
@@ -728,8 +733,8 @@ Closed by changing TraderX, without any change to CDM.
 | # | Gap | What 017 does |
 |---|---|---|
 | G16 | **Fill proposals are reconstructed.** The TraderX matcher publishes booked trades only (section 1.2). | cdm-service creates each fill's proposal and acceptance together when the trade arrives, with the same timestamp. True to a central limit order book; on RFQ or block venues the two would be separate messages. |
-| G17 | **TraderX gap: orders for an unknown ticker or account are not rejected** (Ruling R56). The matcher does not check reference data (inherited from 009); it rejects only payloads it cannot take (missing fields, quantity 0 or less). | The matcher accepts such an order (`NEW`). cdm-service cannot map it (an unknown security is refused) and records a lifecycle failure row, so the order has no CDM lineage, only a failure. No `INVALID` rejected proposal is produced for it. The fix belongs in the matcher: validate ticker and account, and reject through `/orders/rejected`. |
-| G8 | **cdm-service down → trade submit fails** (Ruling R15). account and reference data are CDM-authoritative; trade-service validates the account and ticker against them. When cdm-service is down, account-service, people-service and reference-data answer 503, and trade-service (unchanged from 009) turns that into a 500 on `POST /trade/`. | Compose starts the dependants only once cdm-service is healthy, so this needs cdm-service to fail after start. No last-known-good cache. Order and trade lifecycle events are still never blocked by CDM: the adapter catches up from NATS and the startup backfill. |
+| G17 | **TraderX gap, closed in 017: orders for an unknown ticker or account were not rejected** (Rulings R56, R77). The 009 matcher does not check reference data; it rejects only payloads it cannot take. | The 017 matcher checks the security and account with reference data, as trade-service does, and rejects an unknown one through `/orders/rejected` with the reason. CDM records the usual `proposed → rejected` workflow, the venue's `rejectedReason` saying what is missing; no order exists, so nothing reaches the blotter or admin screen. Reference data unavailable → 503, so orders, like trades, need cdm-service (G8). |
+| G8 | **cdm-service down → trade and order submit fail** (Rulings R15, R77). account and reference data are CDM-authoritative; trade-service validates the account and ticker against them. When cdm-service is down, account-service, people-service and reference-data answer 503, and trade-service (unchanged from 009) turns that into a 500 on `POST /trade/`; the matcher answers 503 to `POST /orders` (R77). | Compose starts the dependants only once cdm-service is healthy, so this needs cdm-service to fail after start. No last-known-good cache. Order and trade lifecycle events are still never blocked by CDM: the adapter catches up from NATS and the startup backfill. |
 | G9 | **Seeded and missed data** (Rulings R26, R28, R31, R32, R41). The 009 seed inserts trades and positions by SQL, never on NATS, and its seeded `PARTIALLY_FILLED`/`FILLED` orders have no booked trades. Events published while cdm-service is down are not replayed by NATS (core NATS, no JetStream). | The matcher seeds only `NEW` orders in 017 (`ORDER_MATCHER_SEED_STATUSES=NEW`). At startup cdm-service runs four passes, each idempotent and retried until its source answers, with progress in `/cdm/validation-summary` `backfill`: (1) `trades` rows with no `orderid` and no CDM trade state become direct trades (`Cancelled` rows are skipped); (2) open matcher orders (`GET /orders?status=open`) with no approved proposal get the proposal and its approval; (3) `trades` rows with an `orderid` and no CDM trade state become fill workflows of their order, in booking order, with the order read back from the matcher if its proposal is missing; (4) canceled matcher orders (`GET /orders?status=canceled`) with no cancel get the `Cancelled` correction, built from the matcher's `filledQuantity`/`canceledQuantity`; an order created and canceled entirely during the outage first gets its proposal and approval from the same response. Every pass goes through the live paths, so the backfill stores the same objects as live events (`SeedTradeBackfillTest.backfillProducesSameDocumentsAsLive`). While running, a missed `NEW` is recovered when a fill or cancel for the order arrives (Ruling R26). **Not recovered:** a direct trade booked with state `Cancelled`; a rejected order request (`/orders/rejected`) published during the outage (the matcher keeps no record of it). Recovery runs at startup only: an outage of the NATS connection while cdm-service stays up is covered by the reconnect and the parked-event sweep, not by these passes. |
 | G6 | **`Settled` vs `EXECUTED`** (Rulings R35, R37). TraderX labels trades `Settled` without any settlement. | `positionState Executed`. The `Settled` label is not kept (section 6). |
 
@@ -778,8 +783,9 @@ chosen per kind of record:
 
 A firm following this path can stop here and still get value, or go further. Going further is where a
 next step would make different trade-offs: CDM objects produced on the trading path itself (the
-matcher emitting CDM instructions and business events, gap G16), validation against CDM before an
-order is accepted (G17), and resilience to a CDM outage (G8). New `cdm.*` subjects and `/cdm-service/`
+matcher emitting CDM instructions and business events, gap G16), validating the CDM objects
+themselves before an order is accepted (017 checks only that its security and account exist, G17),
+and resilience to a CDM outage (G8). New `cdm.*` subjects and `/cdm-service/`
 endpoints are opt-in, so nothing that existed in 009 has to read them.
 
 ### 13.1 Further CDM states

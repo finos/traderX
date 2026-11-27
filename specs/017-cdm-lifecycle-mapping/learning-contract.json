@@ -24,7 +24,7 @@
         "trace-order-lineage",
         "classify-gaps"
       ],
-      "evidence": "Existing 009 screens and APIs keep working and gain a cdmRef that resolves to a valid CDM object. One order appears in CDM as a proposal approved by the venue, a separate workflow per fill each producing its own trade state, and a cancel that corrects the order without touching its fills. Lifecycle mirroring is asynchronous, so a CDM failure is recorded as a lifecycle failure instead of blocking a trade."
+      "evidence": "Existing 009 screens and APIs keep working and gain a cdmRef that resolves to a valid CDM object. One order appears in CDM as a proposal approved by the venue, a separate workflow per fill each producing its own trade state, and a cancel that corrects the order without touching its fills. An order or trade naming a security or account missing from the CDM-authoritative reference data is rejected before it exists; after that, lifecycle mirroring is asynchronous, so a cdm-service fault is recorded as a lifecycle failure instead of blocking a trade."
     }
   ],
   "before": "Orders, fills, trades, accounts, traders and securities exist only as TraderX-specific JSON and database rows.",
@@ -79,8 +79,8 @@
         "classify-gaps"
       ],
       "availability": "available",
-      "action": "Submit an order for a ticker that is not in reference data (for example ZZZZ) through POST /order-matcher/orders, then check the order in the order blotter and the lifecycle failures on the CDM tab. As a reading exercise, use the mapping specification's semantic-gap section to predict what happens to a trade submitted while cdm-service is down.",
-      "expected": "The matcher accepts the order as NEW, because 009 does not validate tickers; cdm-service cannot map an unknown security and records a lifecycle failure, while trading carries on. The reading exercise predicts that account, people and reference-data requests answer 503 and a trade submit fails, because those records are CDM-authoritative. This outage case is not exercised at runtime here.",
+      "action": "Submit an order for a ticker that is not in reference data (for example ZZZZ) through POST /order-matcher/orders, then look for it in the order blotter and in the Rejections list on the CDM tab, and open its lineage. As a reading exercise, use the mapping specification's semantic-gap section to predict what happens to a trade submitted while cdm-service is down.",
+      "expected": "The matcher rejects the order with 400 and the reason Security ZZZZ is not in reference data, as trade-service rejects a trade for an unknown ticker, so no order appears in the order blotter or admin screen. The rejection is in CDM as a proposed then rejected workflow, the venue's approval false with that reason. Two kinds of dependency are at work: the check against reference data, whose master is CDM, happens before the order exists and can refuse it; mirroring the order's lifecycle into CDM happens afterwards and never blocks trading. The reading exercise predicts that account, people and reference-data requests answer 503 and a trade submit fails, because those records are CDM-authoritative. This outage case is not exercised at runtime here.",
       "references": [
         "/specs/cdm-lifecycle-mapping/contracts/cdm-mapping",
         "/specs/cdm-lifecycle-mapping/spec"
@@ -107,7 +107,7 @@
         "classify-gaps"
       ],
       "question": "Take three gaps from the mapping specification. For each, say whether it is a TraderX improvement or a question for the CDM community, and what a further step on the adoption path, with CDM driving more of the lifecycle, would do about it.",
-      "guidance": "Good examples: unknown tickers not rejected and the cdm-service outage dependency are TraderX improvements; the missing parent-to-child instruction link, venue acceptance only as approval, and cancel of the remainder as a correction are CDM community questions. A strong answer explains that a further state could have the matcher emit CDM instructions and events directly, validate before acceptance, or extend to allocation and settlement, and states which of those trade-offs it cannot yet evaluate."
+      "guidance": "Good examples: unknown tickers that 009 did not reject (closed in 017 by checking reference data in the matcher) and the cdm-service outage dependency are TraderX improvements; the missing parent-to-child instruction link, venue acceptance only as approval, and cancel of the remainder as a correction are CDM community questions. A strong answer explains that a further state could have the matcher emit CDM instructions and events directly, validate before acceptance, or extend to allocation and settlement, and states which of those trade-offs it cannot yet evaluate."
     }
   ],
   "limitations": [
@@ -155,7 +155,7 @@
         "For each gap, ask whose code would change to close it: TraderX services, the CDM model itself, or both."
       ],
       "misconception": "Every mismatch between TraderX and CDM is a defect in CDM.",
-      "evidenceToRequest": "Ask for the unknown-ticker order status and lifecycle failure, and the learner's classification of at least three gaps with a proposed next step for each."
+      "evidenceToRequest": "Ask for the unknown-ticker rejection and its reason in the CDM lineage, why it is rejected rather than accepted and flagged, and the learner's classification of at least three gaps with a proposed next step for each."
     }
   ]
 }
