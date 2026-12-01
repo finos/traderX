@@ -115,6 +115,11 @@ in `scripts/test-state-017-cdm-lifecycle-mapping.sh` (see `tests/smoke/README.md
   `OrderMatcherServiceCdmLinkTest.orderForAnUnknownSecurityIsRejectedWithTheReasonAndNeverExists`,
   `.orderForAnUnknownAccountIsRejectedWithTheReason`, `.orderThatCannotBeCheckedIsRefusedWith503AndNotRejected`,
   `.orderWithKnownSecurityAndAccountIsCreated`, scenario (i).
+  A market order (009 `orderType: MARKET`) SHALL be mapped as the same proposal with a quantity and
+  no price, its fill priced by the execution as any fill, and the lineage SHALL name the proposal's
+  price instruction (`Market`, or `Limit` with the limit price) (Ruling R78). Tests:
+  `LineageControllerTest.orderLineageNamesTheProposalsPriceInstruction`,
+  `OrderMatcherBehaviorTest` (009 market-order behaviour with the 017 matcher), scenario (j).
 - FR-01710: A cancel SHALL produce a correction (`Correct`) of the order's latest proposal version with
   `workflowState` `Cancelled`, keeping the instruction and stating the cancelled remainder and the
   executed quantity, and leaving the fills untouched; the matcher's `CANCELED` event carries
@@ -393,11 +398,15 @@ Run by `scripts/test-state-017-cdm-lifecycle-mapping.sh` against a running stack
   (`Security ZZZZ is not in reference data`), no order is created, and the rejection's CDM lineage is
   `proposed → rejected`, every step `VALID`, the venue's approval `approved: false` with that reason as
   `rejectedReason` (Ruling R77).
+- **(j) Market order.** When a market order for 100 IBM is placed, then the matcher fills it at once
+  at the market price, its CDM lineage is `filled` with one full fill at that price, the CDM proposal
+  carries no price and the lineage reads it as `Market`, every step is `VALID`, a force-fill of it is
+  refused with 400 (as in 009), and a market order for `ZZZZ` is rejected like a limit order (Ruling R78).
 
 ## Success Criteria
 
 - SC-01701: Generation hook exists and is runnable (`pipeline/generate-state-017-cdm-lifecycle-mapping.sh`).
-- SC-01702: `scripts/test-state-017-cdm-lifecycle-mapping.sh` passes scenarios (a)–(i) on a fresh
+- SC-01702: `scripts/test-state-017-cdm-lifecycle-mapping.sh` passes scenarios (a)–(j) on a fresh
   stack.
 - SC-01703: Generated snapshot branch and tag strategy are defined in the state catalog
   (`code/generated-state-017-cdm-lifecycle-mapping`); publishing is deferred to the upstream PR

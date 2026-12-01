@@ -74,6 +74,8 @@ order and trade ids to open in the CDM tab. What each scenario proves: `tests/sm
 backfill must recover); `TRADERX_CDM_SKIP_OUTAGE=1` skips it. It can be rerun on the same stack; use
 `--reset-data` on start for a clean baseline. Orders for an unknown ticker or account are rejected by the matcher with the reason (scenario (i)),
 like a trade for an unknown ticker; the rejection is in CDM as a `proposed → rejected` workflow.
+Market orders (from 009: choose Market on the order ticket) fill at once at the market price; their
+CDM proposal carries no price, and the CDM tab shows "Price: Market" on the order proposal (scenario (j)).
 
 The inherited 009 checks can run against the 017 stack too:
 

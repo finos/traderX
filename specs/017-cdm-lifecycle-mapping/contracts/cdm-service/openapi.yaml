@@ -606,6 +606,14 @@ components:
           properties:
             executionType: { $ref: '#/components/schemas/ExecutionType' }
             executionTypeMeaning: { type: string }
+            priceInstruction:
+              type: string
+              nullable: true
+              enum: [Limit, Market]
+              description: >
+                Read from the CDM proposal (Ruling R78). Limit when its priceQuantity carries a price,
+                Market when it carries a quantity only (a 009 market order).
+            limitPrice: { type: number, nullable: true, description: The instructed price; null on a market order }
             versions:
               type: array
               description: The order's own steps in write order (proposed, then approved or rejected)

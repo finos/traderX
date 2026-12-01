@@ -191,6 +191,15 @@ The proposal carries the order as an `ExecutionInstruction`. CDM has no limit-pr
 limit is the instruction's `AssetPrice`. The fills carry the real prices. `Min`/`Max` operator prices
 were rejected: they mean a formula on an observable, not "no worse than".
 
+A **market order** (009 `orderType: MARKET`, no limit price) is the same proposal with a
+`priceQuantity` that has a quantity and **no price** (Ruling R78): the absence of an instructed price
+is how CDM says "at the market". The matcher fills it at once, in full, at the cached market price (or
+on the next tick); that price is on the fill's execution and trade state, as for any fill. The lineage
+API reads the proposal back as `proposal.priceInstruction` `Market` (or `Limit`, with
+`proposal.limitPrice`), and the CDM tab shows it on the order proposal. No CDM field, enum or flag is
+added: an order type field would be a TraderX extension, and the instruction already says it. A
+rejected request with no price is not called `Market`, since it may be a limit order missing its price.
+
 When the matcher accepts the order, cdm-service stores the **same proposal again with the venue's
 approval** (Ruling R43). It is built by `Create_ProposedWorkflowStep` from the proposal's own inputs
 (timestamps, identifiers, `proposedEvent`, action `New`, no previous step) plus that function's
@@ -499,7 +508,7 @@ TraderX has no product, currency or settlement terms. These defaults are stated,
 | Settlement centres | required by CDM, no TraderX meaning | `securitySettlementCentre SecuritySettlementCentre`, `cashSettlementCentre CashSettlementCentre` (the `SettlementCentreRequired` condition demands both for a security underlier) |
 | Payer / receiver | seller delivers the shares | dealer = `Party1`, client (account) = `Party2`; client buys → payer `Party1`, receiver `Party2`; client sells → the reverse |
 | Quantity | shares, integer | `quantity` with `unit.financialUnit Share` |
-| Price | per share, 3 decimals, half-up | `PriceTypeEnum.AssetPrice`, `perUnitOf Share`, `priceExpression AbsoluteTerms`; on fills `derivedQuantity` = gross consideration in USD (checked by CDM's `PriceQuantityTriangulation`) |
+| Price | per share, 3 decimals, half-up; none on a market order's proposal (R78) | `PriceTypeEnum.AssetPrice`, `perUnitOf Share`, `priceExpression AbsoluteTerms`; on fills `derivedQuantity` = gross consideration in USD (checked by CDM's `PriceQuantityTriangulation`) |
 | Roles | client side, dealer opposite | `partyRoles`: `Buyer`/`Seller` from the client's side, the dealer the other; client `Client`; dealer `ExecutingEntity` and `BookingParty`; on orders and fills the matcher `ExecutionFacility` |
 | Execution details | the matcher as venue for orders and fills | `executionType OnVenue` for orders and fills, `OffFacility` for direct trades (section 6); `executionVenue` = `LegalEntity` "TraderX Matching Engine" on orders and fills only |
 | Identifiers | issuer `TraderX` | schemes `https://traderx.finos.org/order-id`, `.../trade-id`, `.../fill-id` (fill steps only, Ruling R42), `.../rejection-id` |

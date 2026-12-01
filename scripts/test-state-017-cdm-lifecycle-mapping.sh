@@ -19,6 +19,8 @@ set -euo pipefail
 #   (i) unknown security/account an order for a ticker (ZZZZ) or account missing from reference data
 #                               is rejected by the matcher (400, with the reason); its CDM lineage is
 #                               proposed -> rejected with the venue's rejectedReason; no order exists
+#   (j) market order            fills at once at the market price; the CDM proposal instructs no price
+#                               (lineage reads Market), the fill's trade carries it; force-fill refused
 #   (f) validation              nothing INVALID or NOT_QUALIFIED, no BusinessEvent rows, no failure rows
 #
 # Prerequisites: bash, curl, jq, and a running 017 stack
@@ -703,6 +705,62 @@ scenario_i() {
     "Account ${UNKNOWN_ACCOUNT} is not in reference data"
 }
 
+# --- (j) market order (Ruling R78) -------------------------------------------------------------
+
+MARKET_ORDER_ID=""
+scenario_j() {
+  # 009 fills a market order at once, in full, at the cached market price (or on the next tick).
+  # Its CDM proposal instructs a quantity and no price; the fill's trade carries the price.
+  echo "[check] (j) market order of 100 ${TICKER} fills at the market price; its CDM proposal has no price"
+  fetch POST "${INGRESS_URL}/order-matcher/orders" \
+    "$(jq -n -c --argjson a "${ACCOUNT_ID}" --arg s "${TICKER}" \
+      '{accountId: $a, security: $s, side: "Buy", quantity: 100, orderType: "MARKET"}')"
+  if [[ "${STATUS}" != "201" ]]; then
+    fail "(j) market order accepted by the matcher" "HTTP ${STATUS}: ${BODY}"
+    return
+  fi
+  MARKET_ORDER_ID="$(jq_out "${BODY}" '.orderId // empty' -r)"
+  pass "(j) market order accepted by the matcher (${MARKET_ORDER_ID}, orderType $(jq_out "${BODY}" '.orderType' -r))"
+  expect "(j) matcher reports FILLED with an execution price and no limit" \
+    "${INGRESS_URL}/order-matcher/orders/${MARKET_ORDER_ID}" \
+    '.status == "FILLED" and .filledQuantity == 100 and .limitPrice == null and .lastExecutionPrice > 0' || return
+  local executed
+  executed="$(jq_out "${BODY}" '.lastExecutionPrice')"
+  expect_order "(j) lineage: filled, one full fill of 100 at the execution price" "${MARKET_ORDER_ID}" \
+    '.status == "filled" and (.fills | length) == 1 and .fills[0].quantity == 100
+     and .fills[0].price == $p and .executedQuantity == 100 and .remainingQuantity == 0' \
+    --argjson p "${executed}" || return
+  expect_order "(j) proposal reads Market: no instructed price (PriceQuantity has a quantity only)" \
+    "${MARKET_ORDER_ID}" '.proposal.priceInstruction == "Market" and .proposal.limitPrice == null'
+  expect "(j) the CDM proposal itself carries no price" "${CDM}/cdm/resolve/cdm:order:${MARKET_ORDER_ID}" \
+    '[.proposedEvent.instruction[0].primitiveInstruction.execution.priceQuantity[] | (.price // []) | length] | add == 0'
+  expect_order "(j) order proposal approved by the venue" "${MARKET_ORDER_ID}" "${ORDER_APPROVED}"
+  expect_order "(j) order versions VALID and chained" "${MARKET_ORDER_ID}" "${VERSIONS_VALID_AND_CHAINED}"
+  expect_order "(j) the fill is a VALID proposed -> accepted workflow with its trade state, OnVenue" \
+    "${MARKET_ORDER_ID}" "${FILLS_VALID}"
+  expect_order "(j) no failures or pending events" "${MARKET_ORDER_ID}" "${NOTHING_FAILED_OR_PENDING}"
+  check_fill_trades "(j)" "${MARKET_ORDER_ID}"
+  if [[ -n "${FILLED_ORDER_ID}" ]]; then
+    expect_order "(j) a limit order's proposal reads Limit with its limit price" "${FILLED_ORDER_ID}" \
+      '.proposal.priceInstruction == "Limit" and .proposal.limitPrice > 0'
+  fi
+  fetch POST "${INGRESS_URL}/order-matcher/orders/${MARKET_ORDER_ID}/force-fill"
+  if [[ "${STATUS}" == "400" ]]; then
+    pass "(j) force-fill of a market order is refused (400), as in 009"
+  else
+    fail "(j) force-fill of a market order is refused (400), as in 009" "HTTP ${STATUS}: ${BODY}"
+  fi
+  fetch POST "${INGRESS_URL}/order-matcher/orders" \
+    "$(jq -n -c --argjson a "${ACCOUNT_ID}" --arg s "${UNKNOWN_TICKER}" \
+      '{accountId: $a, security: $s, side: "Buy", quantity: 100, orderType: "MARKET"}')"
+  if [[ "${STATUS}" == "400" ]] && jq_true "${BODY}" '(.message // .error // "") | contains($r)' \
+      --arg r "Security ${UNKNOWN_TICKER} is not in reference data"; then
+    pass "(j) a market order for ${UNKNOWN_TICKER} is rejected like a limit order (400, not in reference data)"
+  else
+    fail "(j) a market order for ${UNKNOWN_TICKER} is rejected (400, not in reference data)" "HTTP ${STATUS}: ${BODY}"
+  fi
+}
+
 # --- (e) round trips ---------------------------------------------------------------------------
 
 # roundtrip LABEL ORIGINAL_JSON CDMREF DERIVE [PROJECTION_URL [PROJECTION_FILTER]]
@@ -1192,7 +1250,7 @@ print_examples() {
     "partial fill then cancel=${PARTIAL_CANCEL_ORDER_ID:-?} full force-fill=${FULL_FORCE_FILL_ORDER_ID:-?}" \
     "cancelled with no fills=${ZERO_FILL_CANCEL_ORDER_ID:-?} rejected request=${REJECTION_ID:-?}" \
     "outage order=${OUTAGE_ORDER_ID:-?} outage zero-fill cancel=${OUTAGE_ZERO_FILL_ORDER_ID:-?}" \
-    "unknown security rejected=${UNKNOWN_SECURITY_REJECTION_ID:-?}"
+    "unknown security rejected=${UNKNOWN_SECURITY_REJECTION_ID:-?} market order=${MARKET_ORDER_ID:-?}"
 }
 
 # Each scenario records its own [pass]/[fail] lines and carries on after a failure.
@@ -1203,6 +1261,7 @@ scenario_c_force_fill || true
 scenario_c_zero_fill_cancel || true
 scenario_d || true
 scenario_i || true
+scenario_j || true
 scenario_e || true
 scenario_g || true
 scenario_h || true
