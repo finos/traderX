@@ -266,6 +266,22 @@ final class CdmApiSupport {
         .findFirst().orElse(null);
   }
 
+  /**
+   * The limit price an order proposal instructs, or null when it instructs none: a market order
+   * (Ruling R78), which CDM expresses as an execution instruction whose price/quantity has a
+   * quantity and no price; the price each fill executed at is on that fill's trade.
+   */
+  static BigDecimal limitPrice(WorkflowStep proposed) {
+    var instruction = WorkflowMapper.executionInstruction(proposed);
+    if (instruction == null || instruction.getPriceQuantity() == null) {
+      return null;
+    }
+    return instruction.getPriceQuantity().stream()
+        .map(pq -> price((PriceQuantity) pq))
+        .filter(Objects::nonNull)
+        .findFirst().orElse(null);
+  }
+
   /** The price of a price/quantity, or null. */
   static BigDecimal price(PriceQuantity pq) {
     return pq == null || pq.getPrice() == null || pq.getPrice().isEmpty()

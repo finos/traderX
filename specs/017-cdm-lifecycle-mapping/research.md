@@ -908,3 +908,14 @@ decision — why — the cost if it turns out wrong.
   venue's approval does not fit CDM's workflow rules — *cost if wrong:* orders, like trades, cannot be
   placed while cdm-service is down; scenario (g) now places its orders before the outage and checks
   that a new one is refused with 503, so the open-order backfill is covered by unit tests only.
+- **R78. A market order is a CDM proposal with no price.** Upstream 009 added market orders
+  (`orderType: MARKET`, no limit price; filled at once at the cached market price, or on the next tick;
+  force-fill refused). 017 maps one as the same `ExecutionInstruction` proposal whose `priceQuantity`
+  carries the quantity and no price, approved by the venue like any order; its fill is an ordinary fill
+  workflow priced by the execution. The lineage API derives `proposal.priceInstruction` (`Market` or
+  `Limit`) and `proposal.limitPrice` from the stored CDM proposal, not from the matcher, and the CDM tab
+  shows it. The 017 reference-data check (R77) applies to market orders too — *why:* CDM already
+  expresses "no instructed price" by leaving the price out, so no TraderX field or enum is needed, and
+  reading it from the CDM object keeps the screen honest to what was stored — *cost if wrong:* a
+  consumer that expects every proposal to carry a price must treat a missing one as market; a rejected
+  request with no price is not labelled `Market`, since it may be a limit order missing its price.

@@ -221,6 +221,26 @@ class LineageControllerTest {
   }
 
   @Test
+  void orderLineageNamesTheProposalsPriceInstruction() throws Exception {
+    // Ruling R78: a limit order's proposal carries its limit price; a market order's carries
+    // none, and the lineage reads that absence back as Market. Both proposals are valid CDM.
+    adapter.onOrder(newOrder());
+    JsonNode limit = json("/cdm/orders/" + ORDER_ID + "/lineage").at("/proposal");
+    assertThat(limit.at("/priceInstruction").asText()).isEqualTo("Limit");
+    assertThat(limit.at("/limitPrice").decimalValue()).isEqualByComparingTo("180");
+
+    adapter.onOrder(new OrderEvent("ord-017-mkt", ACCOUNT, "IBM", "Buy", 100, 100, null, "NEW",
+        Instant.parse("2026-10-29T14:31:00Z"), null, null));
+    adapter.onBookedTrade(new BookedTrade("trd-017-mkt", "ord-017-mkt", ACCOUNT, "IBM", "Buy",
+        100, bd("179.5"), Instant.parse("2026-10-29T14:31:00Z"), "Settled"));
+    JsonNode market = json("/cdm/orders/ord-017-mkt/lineage");
+    assertThat(market.at("/proposal/priceInstruction").asText()).isEqualTo("Market");
+    assertThat(market.at("/proposal/limitPrice").isNull()).isTrue();
+    assertThat(market.at("/proposal/versions/0/validation/status").asText()).isEqualTo("VALID");
+    assertThat(market.at("/fills/0/price").decimalValue()).isEqualByComparingTo("179.5");
+  }
+
+  @Test
   void orderLineageNestsFillsWithTradeStates() throws Exception {
     adapter.onOrder(newOrder());
     adapter.onBookedTrade(fill1()); // 750

@@ -315,6 +315,10 @@ public class LineageController {
     ObjectNode proposal = body.putObject("proposal");
     CdmApiSupport.putExecutionType(proposal, CdmApiSupport.executionType(order.proposal()),
         true);
+    // Market or limit, read from the CDM proposal itself (R78): no instructed price is a market order.
+    java.math.BigDecimal limitPrice = CdmApiSupport.limitPrice(order.proposal());
+    proposal.put("priceInstruction", limitPrice == null ? "Market" : "Limit");
+    proposal.put("limitPrice", limitPrice);
     ArrayNode versions = proposal.putArray("versions");
     order.versions().forEach(v -> versions.add(support.stepNode(v.stored(), v.step())));
     proposal.set("approval", approvalNode(approval));

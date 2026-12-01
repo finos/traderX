@@ -3291,7 +3291,7 @@ index 0000000..0ac9f9f
 +    local:
 +      path: /tmp/tempo/traces
 diff --git a/database/initialSchema.sql b/database/initialSchema.sql
-index 2a1933a..e505d00 100644
+index 7b857fd..960fcd7 100644
 --- a/database/initialSchema.sql
 +++ b/database/initialSchema.sql
 @@ -28,7 +28,8 @@ CREATE TABLE Trades (
@@ -3304,16 +3304,14 @@ index 2a1933a..e505d00 100644
  );
  Alter Table Trades Add Foreign Key (AccountID) references Accounts(ID);
  
-@@ -44,7 +45,8 @@ CREATE TABLE OrderBook (
-   CreatedAt TIMESTAMP NOT NULL,
+@@ -45,6 +46,7 @@ CREATE TABLE OrderBook (
    UpdatedAt TIMESTAMP NOT NULL,
    LastExecutionPrice DECIMAL(18,3),
--  LastFillQuantity INTEGER
-+  LastFillQuantity INTEGER,
-+  CanceledQuantity INTEGER NULL
+   LastFillQuantity INTEGER,
++  CanceledQuantity INTEGER NULL,
+   OrderType VARCHAR(20) DEFAULT 'LIMIT' NOT NULL check (CASE OrderType WHEN 'LIMIT' THEN TRUE WHEN 'MARKET' THEN TRUE ELSE OrderType IS NULL END)
  );
  CREATE INDEX idx_orderbook_status ON OrderBook(Status);
- CREATE INDEX idx_orderbook_updatedat ON OrderBook(UpdatedAt);
 diff --git a/order-matcher/src/main/java/finos/traderx/ordermatcher/api/ForceFillRequest.java b/order-matcher/src/main/java/finos/traderx/ordermatcher/api/ForceFillRequest.java
 new file mode 100644
 index 0000000..7ab40e9
@@ -3335,10 +3333,10 @@ index 0000000..7ab40e9
 +    }
 +}
 diff --git a/order-matcher/src/main/java/finos/traderx/ordermatcher/api/OrderResponse.java b/order-matcher/src/main/java/finos/traderx/ordermatcher/api/OrderResponse.java
-index 7bee55f..deea6a3 100644
+index a111ab6..3bd07bb 100644
 --- a/order-matcher/src/main/java/finos/traderx/ordermatcher/api/OrderResponse.java
 +++ b/order-matcher/src/main/java/finos/traderx/ordermatcher/api/OrderResponse.java
-@@ -21,6 +21,8 @@ public class OrderResponse {
+@@ -23,6 +23,8 @@ public class OrderResponse {
      private BigDecimal lastExecutionPrice;
      private Integer lastFillQuantity;
      private BigDecimal marketPrice;
@@ -3347,7 +3345,7 @@ index 7bee55f..deea6a3 100644
  
      public static OrderResponse from(OrderRecord order, BigDecimal marketPrice) {
          OrderResponse response = new OrderResponse();
-@@ -37,6 +39,14 @@ public class OrderResponse {
+@@ -40,6 +42,14 @@ public class OrderResponse {
          response.lastExecutionPrice = order.getLastExecutionPrice();
          response.lastFillQuantity = order.getLastFillQuantity();
          response.marketPrice = marketPrice;
@@ -3362,7 +3360,7 @@ index 7bee55f..deea6a3 100644
          return response;
      }
  
-@@ -91,5 +101,20 @@ public class OrderResponse {
+@@ -102,4 +112,19 @@ public class OrderResponse {
      public BigDecimal getMarketPrice() {
          return marketPrice;
      }
@@ -3382,7 +3380,6 @@ index 7bee55f..deea6a3 100644
 +        return orderId == null ? null : "cdm:order:" + orderId;
 +    }
  }
- 
 diff --git a/order-matcher/src/main/java/finos/traderx/ordermatcher/api/RejectedOrder.java b/order-matcher/src/main/java/finos/traderx/ordermatcher/api/RejectedOrder.java
 new file mode 100644
 index 0000000..8710404
@@ -3557,10 +3554,10 @@ index 04f1d46..905f2e1 100644
          return response;
      }
 diff --git a/order-matcher/src/main/java/finos/traderx/ordermatcher/model/OrderRecord.java b/order-matcher/src/main/java/finos/traderx/ordermatcher/model/OrderRecord.java
-index be5c500..14c7de8 100644
+index 96747e2..8c5936c 100644
 --- a/order-matcher/src/main/java/finos/traderx/ordermatcher/model/OrderRecord.java
 +++ b/order-matcher/src/main/java/finos/traderx/ordermatcher/model/OrderRecord.java
-@@ -54,6 +54,10 @@ public class OrderRecord {
+@@ -58,6 +58,10 @@ public class OrderRecord {
      @Column(name = "LastFillQuantity")
      private Integer lastFillQuantity;
  
@@ -3571,12 +3568,11 @@ index be5c500..14c7de8 100644
      @PrePersist
      public void prePersist() {
          Instant now = Instant.now();
-@@ -168,5 +172,12 @@ public class OrderRecord {
+@@ -183,4 +187,12 @@ public class OrderRecord {
      public void setLastFillQuantity(Integer lastFillQuantity) {
          this.lastFillQuantity = lastFillQuantity;
      }
--}
- 
++
 +    public Integer getCanceledQuantity() {
 +        return canceledQuantity;
 +    }
@@ -3584,9 +3580,9 @@ index be5c500..14c7de8 100644
 +    public void setCanceledQuantity(Integer canceledQuantity) {
 +        this.canceledQuantity = canceledQuantity;
 +    }
-+}
+ }
 diff --git a/order-matcher/src/main/java/finos/traderx/ordermatcher/service/OrderMatcherService.java b/order-matcher/src/main/java/finos/traderx/ordermatcher/service/OrderMatcherService.java
-index c09543c..f798c3f 100644
+index f63d341..fdaf735 100644
 --- a/order-matcher/src/main/java/finos/traderx/ordermatcher/service/OrderMatcherService.java
 +++ b/order-matcher/src/main/java/finos/traderx/ordermatcher/service/OrderMatcherService.java
 @@ -5,6 +5,7 @@ import finos.traderx.messaging.Publisher;
@@ -3597,7 +3593,7 @@ index c09543c..f798c3f 100644
  import finos.traderx.ordermatcher.model.OrderRecord;
  import finos.traderx.ordermatcher.model.OrderSide;
  import finos.traderx.ordermatcher.model.OrderStatus;
-@@ -16,6 +17,8 @@ import org.springframework.http.ResponseEntity;
+@@ -17,6 +18,8 @@ import org.springframework.http.ResponseEntity;
  import org.springframework.scheduling.annotation.Scheduled;
  import org.springframework.stereotype.Service;
  import org.springframework.util.StringUtils;
@@ -3606,7 +3602,7 @@ index c09543c..f798c3f 100644
  import org.springframework.web.client.RestTemplate;
  import org.springframework.web.server.ResponseStatusException;
  
-@@ -24,6 +27,7 @@ import java.math.RoundingMode;
+@@ -25,6 +28,7 @@ import java.math.RoundingMode;
  import java.time.Instant;
  import java.util.ArrayList;
  import java.util.Comparator;
@@ -3614,7 +3610,7 @@ index c09543c..f798c3f 100644
  import java.util.LinkedHashMap;
  import java.util.List;
  import java.util.Locale;
-@@ -40,6 +44,7 @@ import java.util.regex.Pattern;
+@@ -41,6 +45,7 @@ import java.util.regex.Pattern;
  import static org.springframework.http.HttpStatus.BAD_GATEWAY;
  import static org.springframework.http.HttpStatus.BAD_REQUEST;
  import static org.springframework.http.HttpStatus.NOT_FOUND;
@@ -3622,7 +3618,7 @@ index c09543c..f798c3f 100644
  
  @Service
  public class OrderMatcherService {
-@@ -47,14 +52,20 @@ public class OrderMatcherService {
+@@ -48,14 +53,20 @@ public class OrderMatcherService {
      private static final String APP_NAME = "traderx-order-matcher";
      private static final Pattern ORDER_ID_PATTERN = Pattern.compile("^ord-013-(\\d{4,})$");
      private static final String ALL_ORDERS_TOPIC = "/orders";
@@ -3643,7 +3639,7 @@ index c09543c..f798c3f 100644
      private final int fillFullThreshold;
      private final long matcherTickMs;
  
-@@ -72,19 +83,27 @@ public class OrderMatcherService {
+@@ -73,19 +84,27 @@ public class OrderMatcherService {
      public OrderMatcherService(
          OrderRepository orderRepository,
          Publisher<OrderResponse> orderPublisher,
@@ -3671,7 +3667,7 @@ index c09543c..f798c3f 100644
          this.matcherTickMs = Math.max(100, matcherTickMs);
          this.fillFullThreshold = Math.max(1, fillFullThreshold);
          initializeCounters();
-@@ -154,6 +173,7 @@ public class OrderMatcherService {
+@@ -155,6 +174,7 @@ public class OrderMatcherService {
  
      public OrderResponse createOrder(OrderCreateRequest request) {
          validateCreateRequest(request);
@@ -3679,7 +3675,7 @@ index c09543c..f798c3f 100644
          orderMutationLock.lock();
          try {
              OrderRecord order = new OrderRecord();
-@@ -180,6 +200,7 @@ public class OrderMatcherService {
+@@ -189,6 +209,7 @@ public class OrderMatcherService {
          try {
              OrderRecord order = findOrder(orderId);
              if (isOpen(order)) {
@@ -3687,7 +3683,7 @@ index c09543c..f798c3f 100644
                  order.setStatus(OrderStatus.CANCELED);
                  order.setRemainingQuantity(0);
                  order.setUpdatedAt(Instant.now());
-@@ -193,13 +214,29 @@ public class OrderMatcherService {
+@@ -202,16 +223,32 @@ public class OrderMatcherService {
      }
  
      public OrderResponse forceFillOrder(String orderId) {
@@ -3704,6 +3700,9 @@ index c09543c..f798c3f 100644
          orderMutationLock.lock();
          try {
              OrderRecord order = findOrder(orderId);
+             if (order.getOrderType() == OrderType.MARKET) {
+                 throw new ResponseStatusException(BAD_REQUEST, "cannot force-fill market order");
+             }
 -            if (!isOpen(order) || order.getRemainingQuantity() == null || order.getRemainingQuantity() <= 0) {
 +            int remaining = order.getRemainingQuantity() == null ? 0 : order.getRemainingQuantity();
 +            if (quantity != null && (!isOpen(order) || quantity <= 0 || quantity > remaining)) {
@@ -3719,7 +3718,7 @@ index c09543c..f798c3f 100644
              BigDecimal marketPrice = Optional.ofNullable(lastPrices.get(order.getSecurity()))
                  .orElse(order.getLimitPrice());
              if (!submitTrade(order, fillQty)) {
-@@ -370,7 +407,8 @@ public class OrderMatcherService {
+@@ -382,7 +419,8 @@ public class OrderMatcherService {
                  "security", order.getSecurity(),
                  "quantity", quantity,
                  "accountId", order.getAccountId(),
@@ -3729,10 +3728,10 @@ index c09543c..f798c3f 100644
              );
              ResponseEntity<Map> response = restTemplate.postForEntity(tradeServiceUrl, payload, Map.class);
              return response.getStatusCode().is2xxSuccessful();
-@@ -415,7 +453,51 @@ public class OrderMatcherService {
+@@ -465,13 +503,58 @@ public class OrderMatcherService {
+             || !StringUtils.hasText(request.getSecurity())
              || request.getSide() == null
-             || request.getQuantity() == null || request.getQuantity() <= 0
-             || request.getLimitPrice() == null || request.getLimitPrice().compareTo(BigDecimal.ZERO) <= 0) {
+             || request.getQuantity() == null || request.getQuantity() <= 0) {
 -            throw new ResponseStatusException(BAD_REQUEST, "invalid order payload");
 +            publishRejectedOrder(RejectedOrder.from(request, INVALID_ORDER_REASON));
 +            throw new ResponseStatusException(BAD_REQUEST, INVALID_ORDER_REASON);
@@ -3782,7 +3781,15 @@ index c09543c..f798c3f 100644
          }
      }
  
-@@ -446,12 +528,40 @@ public class OrderMatcherService {
+     void validateLimitOrder(OrderCreateRequest request) {
+         if (request.getLimitPrice() == null || request.getLimitPrice().compareTo(BigDecimal.ZERO) <= 0) {
+-            throw new ResponseStatusException(BAD_REQUEST, "invalid order payload");
++            publishRejectedOrder(RejectedOrder.from(request, INVALID_ORDER_REASON));
++            throw new ResponseStatusException(BAD_REQUEST, INVALID_ORDER_REASON);
+         }
+     }
+ 
+@@ -506,12 +589,40 @@ public class OrderMatcherService {
                  seedOrder("ord-013-0006", 10031, "C", OrderSide.Sell, 1000, 1000, bd("61.500"), OrderStatus.NEW),
                  seedOrder("ord-013-0007", 62654, "META", OrderSide.Sell, 500, 500, bd("507.880"), OrderStatus.NEW)
              );
@@ -3843,6 +3850,70 @@ index a4dc884..b668333 100644
  nats.address=${NATS_ADDRESS:nats://${NATS_BROKER_HOST:localhost}:4222}
  
  # To avoid "Request header is too large" when application is backed by oidc proxy.
+diff --git a/order-matcher/src/test/java/finos/traderx/ordermatcher/service/OrderMatcherBehaviorTest.java b/order-matcher/src/test/java/finos/traderx/ordermatcher/service/OrderMatcherBehaviorTest.java
+index c81e362..a5412a2 100644
+--- a/order-matcher/src/test/java/finos/traderx/ordermatcher/service/OrderMatcherBehaviorTest.java
++++ b/order-matcher/src/test/java/finos/traderx/ordermatcher/service/OrderMatcherBehaviorTest.java
+@@ -43,8 +43,10 @@ class OrderMatcherBehaviorTest {
+         });
+         when(tradeClient.postForEntity(anyString(), any(), eq(Map.class)))
+             .thenReturn(ResponseEntity.ok(Map.of()));
+-        service = new OrderMatcherService(repository, mock(Publisher.class), tradeClient,
+-            false, "http://prices", "http://trade", 1000, 1000);
++        // State 017: the matcher also publishes rejections and checks reference data (R77) through
++        // the same RestTemplate; an unstubbed getForEntity answers null, which reads as "exists".
++        service = new OrderMatcherService(repository, mock(Publisher.class), mock(Publisher.class), tradeClient,
++            false, "", "http://prices", "http://trade", "http://ref", "http://acct", 1000, 1000);
+     }
+ 
+     private OrderCreateRequest request(OrderType type, OrderSide side) {
+@@ -71,8 +73,8 @@ class OrderMatcherBehaviorTest {
+         assertEquals(new BigDecimal("150.250"), response.getLastExecutionPrice());
+         ArgumentCaptor<Map> payload = ArgumentCaptor.forClass(Map.class);
+         verify(tradeClient).postForEntity(eq("http://trade"), payload.capture(), eq(Map.class));
+-        assertEquals(Map.of("security", "IBM", "quantity", 10, "accountId", 22214, "side", side.name()),
+-            payload.getValue());
++        assertEquals(Map.of("security", "IBM", "quantity", 10, "accountId", 22214, "side", side.name(),
++            "orderId", response.getOrderId()), payload.getValue());
+     }
+ 
+     @Test
+@@ -88,7 +90,7 @@ class OrderMatcherBehaviorTest {
+         assertEquals(10, after.getRemainingQuantity());
+         assertNull(after.getLastExecutionPrice());
+         assertEquals(updatedAt, after.getUpdatedAt());
+-        verifyNoInteractions(tradeClient);
++        verify(tradeClient, never()).postForEntity(anyString(), any(), eq(Map.class));
+         verify(repository, never()).save(any());
+     }
+ 
+@@ -96,7 +98,7 @@ class OrderMatcherBehaviorTest {
+     void queuedMarketFillsOnFirstTick() {
+         OrderResponse order = service.createOrder(request(OrderType.MARKET, OrderSide.Buy));
+         assertEquals(OrderStatus.NEW, order.getStatus());
+-        verifyNoInteractions(tradeClient);
++        verify(tradeClient, never()).postForEntity(anyString(), any(), eq(Map.class));
+         service.onPriceTick("IBM", new BigDecimal("151"));
+         assertEquals(OrderStatus.FILLED, service.getOrder(order.getOrderId()).getStatus());
+         verify(tradeClient).postForEntity(anyString(), any(), eq(Map.class));
+@@ -125,7 +127,7 @@ class OrderMatcherBehaviorTest {
+         assertEquals(OrderType.LIMIT, order.getOrderType());
+         service.onPriceTick("IBM", new BigDecimal("101"));
+         assertEquals(OrderStatus.NEW, service.getOrder(order.getOrderId()).getStatus());
+-        verifyNoInteractions(tradeClient);
++        verify(tradeClient, never()).postForEntity(anyString(), any(), eq(Map.class));
+         service.onPriceTick("IBM", new BigDecimal("99"));
+         assertEquals(OrderStatus.FILLED, service.getOrder(order.getOrderId()).getStatus());
+     }
+@@ -135,7 +137,7 @@ class OrderMatcherBehaviorTest {
+         OrderResponse order = partialLimit();
+         clearInvocations(tradeClient);
+         assertEquals(OrderStatus.CANCELED, service.cancelOrder(order.getOrderId()).getStatus());
+-        verifyNoInteractions(tradeClient);
++        verify(tradeClient, never()).postForEntity(anyString(), any(), eq(Map.class));
+     }
+ 
+     @Test
 diff --git a/order-matcher/src/test/java/finos/traderx/ordermatcher/service/OrderMatcherServiceCdmLinkTest.java b/order-matcher/src/test/java/finos/traderx/ordermatcher/service/OrderMatcherServiceCdmLinkTest.java
 new file mode 100644
 index 0000000..b635480
@@ -5194,7 +5265,7 @@ index 0000000..e5f44c6
 +  }
 +}
 diff --git a/postgres-database-replacement/postgres-init/initialSchema.sql b/postgres-database-replacement/postgres-init/initialSchema.sql
-index 73459d4..5fe71ab 100644
+index 0c28786..fd213aa 100644
 --- a/postgres-database-replacement/postgres-init/initialSchema.sql
 +++ b/postgres-database-replacement/postgres-init/initialSchema.sql
 @@ -1,3 +1,7 @@
@@ -5215,13 +5286,12 @@ index 73459d4..5fe71ab 100644
  );
  
  CREATE TABLE orderbook (
-@@ -51,11 +56,59 @@ CREATE TABLE orderbook (
-   createdat TIMESTAMP NOT NULL,
+@@ -52,11 +57,59 @@ CREATE TABLE orderbook (
    updatedat TIMESTAMP NOT NULL,
    lastexecutionprice DECIMAL(18,3),
--  lastfillquantity INTEGER
-+  lastfillquantity INTEGER,
-+  canceledquantity INTEGER NULL
+   lastfillquantity INTEGER,
++  canceledquantity INTEGER NULL,
+   ordertype VARCHAR(20) NOT NULL DEFAULT 'LIMIT' CHECK (ordertype in ('LIMIT', 'MARKET'))
  );
  CREATE INDEX idx_orderbook_status ON orderbook(status);
  CREATE INDEX idx_orderbook_updatedat ON orderbook(updatedat);
@@ -6306,10 +6376,10 @@ index 0000000..0418cc3
 +    });
 +});
 diff --git a/web-front-end/angular/main/app/admin/order-admin.component.ts b/web-front-end/angular/main/app/admin/order-admin.component.ts
-index 1e8074d..e582d4f 100644
+index eb723e0..4dec58e 100644
 --- a/web-front-end/angular/main/app/admin/order-admin.component.ts
 +++ b/web-front-end/angular/main/app/admin/order-admin.component.ts
-@@ -29,13 +29,17 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
+@@ -29,14 +29,18 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
      private orderUnsubscribeFn?: () => void;
      private priceUnsubscribeFn?: () => void;
  
@@ -6318,10 +6388,12 @@ index 1e8074d..e582d4f 100644
      columnDefs: ColDef<OrderRow>[] = [
 -        { headerName: 'ORDER ID', field: 'orderId' },
 -        { headerName: 'ACCOUNT', field: 'accountId' },
+-        { headerName: 'ORDER TYPE', field: 'orderType', width: 120 },
 -        { headerName: 'SECURITY', field: 'security' },
 -        { headerName: 'SIDE', field: 'side' },
 +        { headerName: 'ORDER ID', headerTooltip: 'ORDER ID', minWidth: 130, field: 'orderId' },
 +        { headerName: 'ACCOUNT', headerTooltip: 'ACCOUNT', minWidth: 110, field: 'accountId' },
++        { headerName: 'ORDER TYPE', headerTooltip: 'ORDER TYPE', minWidth: 110, field: 'orderType' },
 +        { headerName: 'SECURITY', headerTooltip: 'SECURITY', minWidth: 115, field: 'security' },
 +        { headerName: 'SIDE', headerTooltip: 'SIDE', minWidth: 70, field: 'side' },
          {
@@ -6331,7 +6403,7 @@ index 1e8074d..e582d4f 100644
              field: 'quantity',
              headerClass: 'ag-right-aligned-header',
              cellClass: 'ag-right-aligned-cell',
-@@ -43,6 +47,8 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
+@@ -44,6 +48,8 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
          },
          {
              headerName: 'REMAINING',
@@ -6340,7 +6412,7 @@ index 1e8074d..e582d4f 100644
              field: 'remainingQuantity',
              headerClass: 'ag-right-aligned-header',
              cellClass: 'ag-right-aligned-cell',
-@@ -50,6 +56,8 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
+@@ -51,6 +57,8 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
          },
          {
              headerName: 'LIMIT PRICE',
@@ -6349,7 +6421,7 @@ index 1e8074d..e582d4f 100644
              field: 'limitPrice',
              headerClass: 'ag-right-aligned-header',
              cellClass: 'ag-right-aligned-cell',
-@@ -57,6 +65,8 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
+@@ -58,6 +66,8 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
          },
          {
              headerName: 'MARKET',
@@ -6358,7 +6430,7 @@ index 1e8074d..e582d4f 100644
              field: 'marketPrice',
              headerClass: 'ag-right-aligned-header',
              cellClass: 'ag-right-aligned-cell',
-@@ -65,22 +75,30 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
+@@ -66,24 +76,32 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
          },
          {
              headerName: 'DELTA',
@@ -6380,7 +6452,9 @@ index 1e8074d..e582d4f 100644
              colId: 'cancel',
 +            minWidth: 100,
 +            pinned: 'right',
-             cellRenderer: () => '<button class="btn btn-outline-danger btn-sm">Cancel</button>'
+             cellRenderer: (params: any) => ['NEW', 'PARTIALLY_FILLED'].includes(params?.data?.status)
+                 ? '<button class="btn btn-outline-danger btn-sm">Cancel</button>'
+                 : '-'
          },
          {
              headerName: 'FORCE FILL',
@@ -6388,10 +6462,10 @@ index 1e8074d..e582d4f 100644
              colId: 'forceFill',
 +            minWidth: 110,
 +            pinned: 'right',
-             cellRenderer: () => '<button class="btn btn-outline-success btn-sm">Force Fill</button>'
-         }
-     ];
-@@ -110,7 +128,15 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
+             cellRenderer: (params: any) => (['NEW', 'PARTIALLY_FILLED'].includes(params?.data?.status) && params?.data?.orderType !== 'MARKET')
+                 ? '<button class="btn btn-outline-success btn-sm">Force Fill</button>'
+                 : '-'
+@@ -115,7 +133,15 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
  
      onGridReady(params: GridReadyEvent<OrderRow>) {
          this.gridApi = params.api;
@@ -6408,7 +6482,7 @@ index 1e8074d..e582d4f 100644
      }
  
      onCellClicked(event: CellClickedEvent<OrderRow>): void {
-@@ -305,7 +331,7 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
+@@ -318,7 +344,7 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
          } else if (typeof (this.gridApi as any).setRowData === 'function') {
              (this.gridApi as any).setRowData(rows);
          }
@@ -7578,10 +7652,10 @@ index 0000000..e8a78ae
 +}
 diff --git a/web-front-end/angular/main/app/cdm/cdm-view.component.html b/web-front-end/angular/main/app/cdm/cdm-view.component.html
 new file mode 100644
-index 0000000..b06c65e
+index 0000000..68096b9
 --- /dev/null
 +++ b/web-front-end/angular/main/app/cdm/cdm-view.component.html
-@@ -0,0 +1,405 @@
+@@ -0,0 +1,411 @@
 +<div class="cdm-view-container p-4">
 +  <div class="d-flex flex-wrap align-items-baseline gap-3 mb-1">
 +    <a class="small" routerLink="/cdm">&larr; CDM overview</a>
@@ -7665,6 +7739,12 @@ index 0000000..b06c65e
 +              <div class="cdm-step-detail cdm-proposal-execution-type" *ngIf="t.executionType">
 +                <span class="cdm-k me-1">Execution type</span>
 +                <ng-container *ngTemplateOutlet="executionType; context: { $implicit: t.executionType, meaning: t.executionTypeMeaning }"></ng-container>
++              </div>
++              <!-- A rejected proposal without a price may have been a limit order missing one, so it is not called Market. -->
++              <div class="cdm-step-detail cdm-proposal-price" *ngIf="t.priceInstruction && (t.approval.approved !== false || t.priceInstruction === 'Limit')">
++                <span class="cdm-k me-1">Price</span>
++                <ng-container *ngIf="t.priceInstruction === 'Limit'"><code>Limit</code> {{ t.limitPrice | number:'1.2-3' }} USD <em class="text-muted">instructed on the proposal (PriceQuantity.price)</em></ng-container>
++                <ng-container *ngIf="t.priceInstruction === 'Market'"><code>Market</code> <em class="text-muted">no price instructed; each fill's trade carries the price it executed at</em></ng-container>
 +              </div>
 +
 +              <!-- the proposal's own versions -->
@@ -8731,10 +8811,10 @@ index 0000000..24990d9
 +});
 diff --git a/web-front-end/angular/main/app/cdm/cdm-view.component.ts b/web-front-end/angular/main/app/cdm/cdm-view.component.ts
 new file mode 100644
-index 0000000..72fc4e4
+index 0000000..cee461d
 --- /dev/null
 +++ b/web-front-end/angular/main/app/cdm/cdm-view.component.ts
-@@ -0,0 +1,719 @@
+@@ -0,0 +1,723 @@
 +import { Component, OnDestroy, OnInit } from '@angular/core';
 +import { ActivatedRoute, convertToParamMap, ParamMap } from '@angular/router';
 +import { HttpErrorResponse } from '@angular/common/http';
@@ -8840,6 +8920,8 @@ index 0000000..72fc4e4
 +    approval: ApprovalView;
 +    executionType: string | null;
 +    executionTypeMeaning: string | null;
++    priceInstruction: 'Market' | 'Limit' | null;
++    limitPrice: number | null;
 +    fills: FillView[];
 +    cancel: ChainNode | null;
 +}
@@ -9230,6 +9312,8 @@ index 0000000..72fc4e4
 +            approval: this.approvalView(order),
 +            executionType: proposal?.executionType ?? null,
 +            executionTypeMeaning: proposal?.executionTypeMeaning ?? null,
++            priceInstruction: proposal?.priceInstruction ?? null,
++            limitPrice: proposal?.limitPrice ?? null,
 +            fills,
 +            cancel: order.cancel ? this.stepNode(order.cancel, order.cdmRef, order) : null
 +        };
@@ -9577,10 +9661,10 @@ index 0000000..6340eba
 +});
 diff --git a/web-front-end/angular/main/app/cdm/cdm.service.ts b/web-front-end/angular/main/app/cdm/cdm.service.ts
 new file mode 100644
-index 0000000..69ecae7
+index 0000000..cb57281
 --- /dev/null
 +++ b/web-front-end/angular/main/app/cdm/cdm.service.ts
-@@ -0,0 +1,335 @@
+@@ -0,0 +1,338 @@
 +import { Injectable } from '@angular/core';
 +import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 +import { Observable, of, throwError } from 'rxjs';
@@ -9645,6 +9729,9 @@ index 0000000..69ecae7
 +export interface CdmProposal {
 +    executionType: string | null;
 +    executionTypeMeaning: string | null;
++    /** `Market` when the CDM proposal instructs no price, else `Limit` (Ruling R78). */
++    priceInstruction?: 'Market' | 'Limit' | null;
++    limitPrice?: number | null;
 +    versions: CdmLineageStep[];
 +    approval: CdmApproval | null;
 +}
@@ -10005,7 +10092,7 @@ index b9dc36b..a2766ff 100644
          return this.http.post<OrderRecord>(this.ordersUrl, order).pipe(
              catchError(this.handleError)
 diff --git a/web-front-end/angular/main/app/trade/order-blotter/order-blotter.component.ts b/web-front-end/angular/main/app/trade/order-blotter/order-blotter.component.ts
-index e95b6cc..647d0a0 100644
+index 8126c4b..4e8e887 100644
 --- a/web-front-end/angular/main/app/trade/order-blotter/order-blotter.component.ts
 +++ b/web-front-end/angular/main/app/trade/order-blotter/order-blotter.component.ts
 @@ -6,6 +6,8 @@ import { PriceTick } from 'main/app/model/trade.model';
@@ -10023,10 +10110,10 @@ index e95b6cc..647d0a0 100644
    private readonly baseColumns: ColDef<OrderRow>[] = [
 -    { headerName: 'ORDER ID', field: 'orderId' },
 +    { headerName: 'ORDER ID', field: 'orderId', minWidth: 130 }, // ids such as ord-013-0009 stay whole beside the CDM column
+     { headerName: 'ORDER TYPE', field: 'orderType', width: 120 },
      { headerName: 'SECURITY', field: 'security' },
      { headerName: 'SIDE', field: 'side' },
-     {
-@@ -78,6 +80,13 @@ export class OrderBlotterComponent implements OnChanges, OnDestroy {
+@@ -79,6 +81,13 @@ export class OrderBlotterComponent implements OnChanges, OnDestroy {
        headerName: 'ACTION',
        colId: 'cancel',
        cellRenderer: () => '<button class="btn btn-outline-danger btn-sm">Cancel</button>'
@@ -10040,7 +10127,7 @@ index e95b6cc..647d0a0 100644
      }
    ];
  
-@@ -86,7 +95,8 @@ export class OrderBlotterComponent implements OnChanges, OnDestroy {
+@@ -87,7 +96,8 @@ export class OrderBlotterComponent implements OnChanges, OnDestroy {
    constructor(
      private orderAdminService: OrderAdminService,
      private tradeFeed: TradeFeedService,
@@ -10050,7 +10137,7 @@ index e95b6cc..647d0a0 100644
    ) {
      this.getRowId = this.getRowId.bind(this);
    }
-@@ -114,6 +124,10 @@ export class OrderBlotterComponent implements OnChanges, OnDestroy {
+@@ -115,6 +125,10 @@ export class OrderBlotterComponent implements OnChanges, OnDestroy {
    }
  
    onCellClicked(event: CellClickedEvent<OrderRow>): void {
