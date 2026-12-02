@@ -149,7 +149,7 @@
         "classify-gaps"
       ],
       "diagnosticQuestion": "When a model cannot express something your system does, what are the options: change the system, extend the model, or record the mismatch?",
-      "predictionPrompt": "Predict whether an order for an unknown ticker will be rejected by TraderX, rejected by CDM, or accepted and flagged.",
+      "predictionPrompt": "Predict which component refuses an order for an unknown ticker (the matching engine, cdm-service, or neither, so it is accepted and flagged) and where the refusal is recorded.",
       "hints": [
         "Read how the mapping specification groups its semantic gaps: questions for the CDM community, TraderX improvements, and demonstration scope.",
         "For each gap, ask whose code would change to close it: TraderX services, the CDM model itself, or both."

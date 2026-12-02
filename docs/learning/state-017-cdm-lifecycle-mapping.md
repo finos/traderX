@@ -136,7 +136,7 @@ Use the [learning-partner protocol](/docs/learning/how-to-learn#learn-with-an-ag
 
 **Check the starting point:** When a model cannot express something your system does, what are the options: change the system, extend the model, or record the mismatch?
 
-**Ask before the experiment:** Predict whether an order for an unknown ticker will be rejected by TraderX, rejected by CDM, or accepted and flagged.
+**Ask before the experiment:** Predict which component refuses an order for an unknown ticker (the matching engine, cdm-service, or neither, so it is accepted and flagged) and where the refusal is recorded.
 
 **Hints, in order:**
 
