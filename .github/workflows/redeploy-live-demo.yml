@@ -24,7 +24,7 @@ on:
         required: false
         default: none
         type: choice
-        options: [none, diagnose]
+        options: [none, diagnose, recover]
       reclaim_unused_images:
         description: Empty state-009 demo host only; reclaim old unused images, preserve all volumes
         required: false
@@ -151,6 +151,7 @@ jobs:
       - name: Read-only host diagnosis over existing operator SSH access
         env:
           TARGET: ${{ inputs.target }}
+          DISK_MODE: ${{ inputs.disk_maintenance }}
           DEMO_EC2_SSH_PRIVATE_KEY: ${{ secrets.DEMO_EC2_SSH_PRIVATE_KEY }}
         run: |
           set -euo pipefail
@@ -170,14 +171,15 @@ jobs:
           retention-days: 7
 
   disk-maintenance:
-    if: ${{ inputs.disk_maintenance == 'diagnose' }}
+    if: ${{ inputs.disk_maintenance == 'diagnose' || inputs.disk_maintenance == 'recover' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Inspect host storage over operator SSH
+      - name: Maintain host storage over operator SSH
         env:
           TARGET: ${{ inputs.target }}
+          DISK_MODE: ${{ inputs.disk_maintenance }}
           DEMO_EC2_SSH_PRIVATE_KEY: ${{ secrets.DEMO_EC2_SSH_PRIVATE_KEY }}
         run: |
           set -euo pipefail
@@ -188,7 +190,7 @@ jobs:
           chmod 600 ~/.ssh/demo_ec2.pem
           ssh-keyscan -H "$TARGET" >> ~/.ssh/known_hosts
           ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
-            "ec2-user@$TARGET" 'python3 - --mode diagnose' < pipeline/demo-disk-maintenance.py > disk-maintenance.json
+            "ec2-user@$TARGET" "python3 - --mode $DISK_MODE" < pipeline/demo-disk-maintenance.py > disk-maintenance.json
       - uses: actions/upload-artifact@v4
         with:
           name: disk-maintenance-${{ github.run_id }}-${{ github.run_attempt }}
