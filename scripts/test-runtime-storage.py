@@ -63,5 +63,29 @@ volumes:
             with self.assertRaises(ValueError):
                 m.check_space(['/'], incoming_bytes=2*m.GIB)
 
+    def test_asset_check_rejects_truncation_and_html_fallback(self):
+        class Response:
+            status = 200
+            def __init__(self, body, mime, length=None):
+                self.body = body
+                self.headers = {'Content-Type': mime, 'Content-Length': str(length if length is not None else len(body))}
+            def read(self): return self.body
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+        index = Response(b'<script src="main.js"></script><link rel="stylesheet" href="style.css">', 'text/html')
+        for asset in [Response(b'partial', 'application/javascript', 100), Response(b'<html>', 'text/html')]:
+            with patch.object(m.urllib.request, 'urlopen', side_effect=[index, asset]):
+                with self.assertRaises(ValueError):
+                    m.verify_assets('https://demo.example/')
+        with patch.object(m.urllib.request, 'urlopen', side_effect=[index, Response(b'code', 'application/javascript'), Response(b'css', 'text/css')]):
+            self.assertEqual(len(m.verify_assets('https://demo.example/')), 2)
+
+    def test_missing_images_require_extra_capacity_on_docker_and_work_disks(self):
+        import subprocess
+        config = {'services': {'app': {'image': 'image'}}}
+        with patch.object(m.subprocess, 'check_output', side_effect=['/var/lib/docker', subprocess.CalledProcessError(1, [])]), patch.object(m, 'check_space') as check:
+            m.deployment_space(config, '/work')
+            check.assert_called_once_with(['/work', '/var/lib/docker'], incoming_bytes=2*m.GIB)
+
 if __name__ == '__main__':
     unittest.main()

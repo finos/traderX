@@ -80,7 +80,7 @@ def image_candidates(images, protected, now):
     return candidates
 
 
-def recover():
+def recover(work=None):
     before_volumes = set(run('docker', 'volume', 'ls', '-q').split())
     ids = run('docker', 'ps', '-aq').split()
     containers = json.loads(run('docker', 'inspect', *ids)) if ids else []
@@ -88,7 +88,7 @@ def recover():
     # Rotation/vacuum is journalctl's supported removal path; it never edits Docker log files.
     run('sudo', '-n', 'journalctl', '--rotate')
     run('sudo', '-n', 'journalctl', '--vacuum-size=256M', '--vacuum-time=7d')
-    audit = Path.home() / 'traderx/.traderx-deploy'
+    audit = (work or Path.home() / 'traderx') / '.traderx-deploy'
     protected = protected_images(containers, audit)
     ids = sorted(set(run('docker', 'image', 'ls', '-aq', '--no-trunc').split()))
     images = json.loads(run('docker', 'image', 'inspect', *ids)) if ids else []
@@ -255,10 +255,11 @@ def install_host_policy():
 def main():
     p = argparse.ArgumentParser(__doc__)
     p.add_argument('--mode', choices=['diagnose', 'recover', 'configure'], default='diagnose')
+    p.add_argument('--workdir', type=Path, default=Path(os.environ.get('TRADERX_WORKDIR', str(Path.home() / 'traderx'))))
     args = p.parse_args()
     with open('/tmp/traderx-disk-maintenance.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        result = recover() if args.mode == 'recover' else configure() if args.mode == 'configure' else {}
+        result = recover(args.workdir) if args.mode == 'recover' else configure() if args.mode == 'configure' else {}
         print(json.dumps({'maintenance': result, **diagnose()}, indent=2))
 
 

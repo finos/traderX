@@ -1,0 +1,45 @@
+name: Demo Storage and Assets
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: demo-storage-health
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [demo.traderx.finos.org, demo-advanced.traderx.finos.org]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check host disk and inode headroom
+        env:
+          TARGET: ${{ matrix.target }}
+          DEMO_EC2_SSH_PRIVATE_KEY: ${{ secrets.DEMO_EC2_SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          trap 'rm -f ~/.ssh/demo_ec2.pem' EXIT
+          printf '%s\n' "$DEMO_EC2_SSH_PRIVATE_KEY" > ~/.ssh/demo_ec2.pem
+          chmod 600 ~/.ssh/demo_ec2.pem
+          ssh-keyscan -H "$TARGET" >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "ec2-user@$TARGET" 'python3 -' < pipeline/check-demo-storage.py
+      - name: Download complete public frontend assets
+        if: always()
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          sys.path.insert(0, 'pipeline')
+          from runtime_storage import verify_assets
+          print(json.dumps(verify_assets('https://' + os.environ['TARGET'] + '/'), indent=2))
+          PY

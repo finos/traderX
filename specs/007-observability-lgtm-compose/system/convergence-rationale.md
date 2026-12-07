@@ -14,3 +14,7 @@ Rationale:
 ## Learning evidence at this checkpoint
 
 At C1, the learning contract carries forward PostgreSQL persistence and NATS messaging while adding correlated telemetry. A learning partner asks for evidence from both the business records and the available signals, and probes the misconception that an empty dashboard proves no action occurred. The canonical `learning-contract.json` supplies objective mappings, diagnostic questions, graduated hints and assessment evidence for both human and agent-assisted study.
+
+## Storage safety (December 2026)
+
+The demo exhausted its root filesystem through unused image accumulation and unbounded logs. Add bounded Compose logging, telemetry retention, protected image cleanup, deployment capacity gates, and full frontend asset checks. These operational safeguards preserve the existing service boundaries, image authorization, database contents, and every Docker volume. Apply storage transforms only after final state composition so descendant patches retain their expected inputs.

@@ -30,5 +30,5 @@
 ## Live disk maintenance
 
 - [x] T940 Recover disk space without deleting volumes or stopping containers.
-- [ ] T941 Apply retention and host maintenance, verify database volume identity and public assets.
-- [ ] T942 Add external hourly storage and asset checks.
+- [x] T941 Apply retention and host maintenance, verify database volume identity and public assets.
+- [x] T942 Add external hourly storage and asset checks.

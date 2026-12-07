@@ -15,4 +15,4 @@
 
 - [x] T740 Bound Prometheus retention and enable Loki compactor retention.
 - [x] T741 Remove duplicate telemetry console exports.
-- [ ] T742 Validate live configuration using existing images.
+- [x] T742 Validate live configuration using existing images.

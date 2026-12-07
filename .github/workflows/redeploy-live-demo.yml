@@ -113,7 +113,7 @@ jobs:
           [[ "$remote_dir" =~ ^/tmp/traderx-deploy\.[a-zA-Z0-9]+$ ]]
           trap 'ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes "ec2-user@$TARGET" "rm -rf $remote_dir"' EXIT
           scp -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
-            verified-deployment.json pipeline/deploy-verified-snapshot.py pipeline/runtime_image_security.py pipeline/runtime_storage.py \
+            verified-deployment.json pipeline/deploy-verified-snapshot.py pipeline/runtime_image_security.py pipeline/runtime_storage.py pipeline/demo-disk-maintenance.py \
             catalog/dependency-version-targets.json \
             catalog/security/state-009-grafana-fixed-findings.json "ec2-user@$TARGET:$remote_dir/"
           args=""

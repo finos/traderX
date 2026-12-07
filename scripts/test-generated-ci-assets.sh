@@ -197,7 +197,7 @@ deploy = (root / 'runtime/deploy/aws-ec2-compose/deploy.sh').read_text()
 assert 'TRADERX_SNAPSHOT' in deploy
 assert 'verify-deployment-snapshot.py' in deploy
 assert 'deploy-verified-snapshot.py' in deploy
-for name in ['verify-deployment-snapshot.py', 'deploy-verified-snapshot.py', 'deployment-catalog.json']:
+for name in ['verify-deployment-snapshot.py', 'deploy-verified-snapshot.py', 'runtime_storage.py', 'demo-disk-maintenance.py', 'deployment-catalog.json']:
     assert (root / 'ci' / name).is_file()
 PYTEST
 bash -n "${TARGET_ROOT}/runtime/deploy/aws-ec2-compose/deploy.sh"

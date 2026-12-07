@@ -28,4 +28,4 @@
 - [x] T340 Add bounded container logging and deployment disk/inode guards.
 - [x] T341 Replace destructive cleanup with protected, age-filtered image cleanup.
 - [x] T342 Verify full frontend assets after startup.
-- [ ] T343 Verify generated bundles and live migration preserve database volumes.
+- [x] T343 Verify generated bundles and live migration preserve database volumes.
