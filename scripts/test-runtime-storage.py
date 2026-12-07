@@ -87,5 +87,18 @@ volumes:
             m.deployment_space(config, '/work')
             check.assert_called_once_with(['/work', '/var/lib/docker'], incoming_bytes=2*m.GIB)
 
+    def test_runtime_retention_does_not_modify_verified_sources(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / 'loki.yaml'
+            text = 'schema_config:\n  configs:\n    - index:\n        period: 24h\nlimits_config:\n  allow_structured_metadata: false\n'
+            source.write_text(text)
+            config = {'services': {'loki': {'volumes': [{'type': 'bind', 'source': str(source), 'target': '/etc/loki/config.yaml'}]}}}
+            result = m.bound_runtime_configs(config, tmp)
+            generated = Path(result['services']['loki']['volumes'][0]['source'])
+            self.assertEqual(source.read_text(), text)
+            self.assertIn('retention_period: 24h', generated.read_text())
+            self.assertEqual(m.bound_runtime_configs(result, tmp), result)
+
 if __name__ == '__main__':
     unittest.main()

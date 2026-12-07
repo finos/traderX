@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Canonical Compose storage bounds, shared by generation and deployment."""
 import copy
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -43,6 +44,30 @@ def bound_collector(text):
     # Keep OTLP and Prometheus export; do not duplicate every payload into Docker logs.
     text = re.sub(r'^  (debug|logging):\n(?:    .*\n)*', '', text, flags=re.M)
     return re.sub(r',\s*(debug|logging)(?=\])', '', text)
+
+
+def bound_runtime_configs(config, audit):
+    """Use content-addressed retention configs, leaving verified snapshot files intact."""
+    config = copy.deepcopy(config)
+    for name, transform in [('loki', bound_loki), ('otel-collector', bound_collector)]:
+        service = config['services'].get(name)
+        if service is None:
+            continue
+        mounts = [v for v in service.get('volumes', []) if v.get('type') == 'bind'
+                  and v.get('target', '').endswith('/config.yaml')]
+        if len(mounts) != 1:
+            raise ValueError('Expected one telemetry config mount for ' + name)
+        text = transform(Path(mounts[0]['source']).read_text())
+        directory = Path(audit) / 'storage-configs'
+        directory.mkdir(mode=0o700, exist_ok=True)
+        destination = directory / (name + '-' + hashlib.sha256(text.encode()).hexdigest() + '.yaml')
+        if not destination.exists():
+            destination.write_text(text)
+            destination.chmod(0o644)
+        elif destination.read_text() != text:
+            raise ValueError('Retention configuration content mismatch')
+        mounts[0]['source'] = str(destination)
+    return config
 
 
 def bound_compose_text(text):

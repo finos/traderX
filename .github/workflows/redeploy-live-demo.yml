@@ -24,7 +24,7 @@ on:
         required: false
         default: none
         type: choice
-        options: [none, diagnose, recover, configure]
+        options: [none, diagnose, recover, configure, check]
       reclaim_unused_images:
         description: Empty state-009 demo host only; reclaim old unused images, preserve all volumes
         required: false
@@ -171,7 +171,7 @@ jobs:
           retention-days: 7
 
   disk-maintenance:
-    if: ${{ inputs.disk_maintenance == 'diagnose' || inputs.disk_maintenance == 'recover' || inputs.disk_maintenance == 'configure' }}
+    if: ${{ inputs.disk_maintenance == 'diagnose' || inputs.disk_maintenance == 'recover' || inputs.disk_maintenance == 'configure' || inputs.disk_maintenance == 'check' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -195,6 +195,9 @@ jobs:
             trap 'ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes "ec2-user@$TARGET" "rm -rf $remote_dir"; rm -f ~/.ssh/demo_ec2.pem' EXIT
             scp -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes pipeline/demo-disk-maintenance.py pipeline/runtime_storage.py "ec2-user@$TARGET:$remote_dir/"
             ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes "ec2-user@$TARGET" "python3 $remote_dir/demo-disk-maintenance.py --mode configure" > disk-maintenance.json
+          elif [[ "$DISK_MODE" == check ]]; then
+            ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              "ec2-user@$TARGET" 'python3 -' < pipeline/check-demo-storage.py > disk-maintenance.json
           else
             ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
               "ec2-user@$TARGET" "python3 - --mode $DISK_MODE" < pipeline/demo-disk-maintenance.py > disk-maintenance.json
@@ -205,3 +208,14 @@ jobs:
           path: disk-maintenance.json
           if-no-files-found: error
           retention-days: 7
+      - name: Verify complete public assets
+        if: ${{ inputs.disk_maintenance == 'check' || inputs.disk_maintenance == 'configure' }}
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          python3 - <<'PYCODE'
+          import json, os, sys
+          sys.path.insert(0, 'pipeline')
+          from runtime_storage import verify_assets
+          print(json.dumps(verify_assets('https://' + os.environ['TARGET'] + '/'), indent=2))
+          PYCODE

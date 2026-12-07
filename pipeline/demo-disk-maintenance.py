@@ -45,6 +45,8 @@ def diagnose():
         report['containers'].append({'service': (c['Config'].get('Labels') or {}).get('com.docker.compose.service'),
             'image_id': c['Image'], 'log_bytes': int(size), 'logging': c['HostConfig']['LogConfig'],
             'mounts': [{'type': m['Type'], 'destination': m['Destination'], 'name': m.get('Name')} for m in c['Mounts']]})
+    report['maintenance_timer_enabled'] = run('systemctl', 'is-enabled', 'traderx-disk-maintenance.timer').strip() if Path('/etc/systemd/system/traderx-disk-maintenance.timer').exists() else 'not-installed'
+    report['maintenance_timer_active'] = run('systemctl', 'is-active', 'traderx-disk-maintenance.timer').strip() if Path('/etc/systemd/system/traderx-disk-maintenance.timer').exists() else 'not-installed'
     return report
 
 
