@@ -73,7 +73,7 @@ def image_candidates(images, protected, now):
             continue
         if image['Id'] in protected or protected.intersection(refs):
             continue
-        created = dt.datetime.fromisoformat(image['Created'].replace('Z', '+00:00'))
+        created = dt.datetime.fromisoformat(re.sub(r'(\.\d{6})\d+', r'\1', image['Created']).replace('Z', '+00:00'))
         if (now - created).total_seconds() >= 7 * 86400:
             candidates.append(image['Id'])
     return candidates
