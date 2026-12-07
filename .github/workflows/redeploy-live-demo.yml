@@ -19,6 +19,12 @@ on:
         required: false
         default: false
         type: boolean
+      disk_maintenance:
+        description: Inspect host storage without redeploying
+        required: false
+        default: none
+        type: choice
+        options: [none, diagnose]
       reclaim_unused_images:
         description: Empty state-009 demo host only; reclaim old unused images, preserve all volumes
         required: false
@@ -50,7 +56,7 @@ concurrency:
 
 jobs:
   redeploy:
-    if: ${{ !inputs.diagnose_only }}
+    if: ${{ !inputs.diagnose_only && (inputs.disk_maintenance == 'none' || inputs.disk_maintenance == '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -160,5 +166,32 @@ jobs:
         with:
           name: host-diagnosis-${{ github.run_id }}-${{ github.run_attempt }}
           path: host-diagnosis.json
+          if-no-files-found: error
+          retention-days: 7
+
+  disk-maintenance:
+    if: ${{ inputs.disk_maintenance == 'diagnose' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect host storage over operator SSH
+        env:
+          TARGET: ${{ inputs.target }}
+          DEMO_EC2_SSH_PRIVATE_KEY: ${{ secrets.DEMO_EC2_SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          trap 'rm -f ~/.ssh/demo_ec2.pem' EXIT
+          printf '%s\n' "$DEMO_EC2_SSH_PRIVATE_KEY" > ~/.ssh/demo_ec2.pem
+          chmod 600 ~/.ssh/demo_ec2.pem
+          ssh-keyscan -H "$TARGET" >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "ec2-user@$TARGET" 'python3 - --mode diagnose' < pipeline/demo-disk-maintenance.py > disk-maintenance.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: disk-maintenance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: disk-maintenance.json
           if-no-files-found: error
           retention-days: 7
