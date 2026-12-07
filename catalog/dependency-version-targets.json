@@ -187,7 +187,8 @@
       "overrides": {
         "serialize-javascript": "7.1.4",
         "tinypool": "2.2.0",
-        "uuid": "14.0.0"
+        "uuid": "14.0.0",
+        "websocket-driver": "0.8.3"
       },
       "overrideExceptions": {
         "serialize-javascript": {
@@ -207,6 +208,12 @@
           "trackingIssue": 486,
           "reason": "Compatible development server dependencies retain older vulnerable uuid versions.",
           "removeWhen": "All compatible upstream paths resolve uuid >=11.1.1 without override."
+        },
+        "websocket-driver": {
+          "owner": "TraderX maintainers",
+          "trackingIssue": 486,
+          "reason": "Docusaurus development server paths through sockjs and faye-websocket constrain websocket-driver to vulnerable 0.7.x. Pin the patched 0.8.3 release until those upstream ranges advance.",
+          "removeWhen": "All portal upstream paths resolve websocket-driver >=0.8.3 without override."
         }
       },
       "removedDependencies": [
