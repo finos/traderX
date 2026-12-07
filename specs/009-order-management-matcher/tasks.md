@@ -26,3 +26,9 @@
 
 - [x] T01323 Define NFR-01323 and state-local, implementation-independent durable-order conformance for descendants and corporate adapters.
 - [x] T01324 Implement and export the shared HTTP conformance runner and reference adapter; execute it through the state-009 regression CI command.
+
+## Live disk maintenance
+
+- [x] T940 Recover disk space without deleting volumes or stopping containers.
+- [x] T941 Apply retention and host maintenance, verify database volume identity and public assets.
+- [x] T942 Add external hourly storage and asset checks.

@@ -28,3 +28,7 @@
 ## Publishing hardening (#466)
 
 Implement scanner deadlines and result classification in a shared Python runner called by the prepublish gate. Generate build/test CI and per-image digest evidence; verify current-attempt push runs against the requested generated SHA before demo deployment. Consume immutable images with no local builds, retain deployment evidence, and preserve snapshot ancestry. Validate offline timeout/cancellation/resource isolation, check matching, image evidence matching and successful deployment recording, plus generated CI regression tests.
+
+## Storage safety implementation
+
+Use `pipeline/runtime_storage.py` for idempotent Compose generation and deployment limits. Package it with generated deployment tools. Use protected image cleanup rather than stack shutdown/system or volume prune. Keep host journal limits and daily maintenance in an explicit operator maintenance action.

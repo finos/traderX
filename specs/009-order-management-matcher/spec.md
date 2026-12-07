@@ -84,3 +84,7 @@
 - SC-01317: Committed regression tests MUST execute the Java matcher and verify populated PostgreSQL upgrades, repeat startup, fresh initialization, and MARKET force-fill rejection without trade submission.
 
 - SC-01318: `tests/conformance/run.py` passes against the generated reference runtime and is reusable through the documented adapter protocol for descendant and corporate implementations without requiring the reference language, schema, migration tool, or generator layout.
+
+## Disk recovery and prevention
+
+Inherit FR-340–343 and FR-740–742. Live storage migration must back up PostgreSQL, pin existing image IDs and volume identities, validate telemetry configuration before recreation, and verify all volumes remain present. Host maintenance must preserve database volumes, cap the journal at 256 MB/seven days, and run protected cleanup daily.

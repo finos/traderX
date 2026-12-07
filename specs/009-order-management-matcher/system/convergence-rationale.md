@@ -28,3 +28,7 @@ runner in generated snapshots. The pack carries the exact generated production
 initialization SQL so the reference tests remain runnable in Kubernetes descendants
 that remove Compose-only directories. This preserves the inherited NFR-01323
 regression obligation without retaining obsolete runtime components.
+
+## Storage safety (December 2026)
+
+The demo exhausted its root filesystem through unused image accumulation and unbounded logs. Add bounded Compose logging, telemetry retention, protected image cleanup, deployment capacity gates, and full frontend asset checks. These operational safeguards preserve the existing service boundaries, image authorization, database contents, and every Docker volume. Apply storage transforms only after final state composition so descendant patches retain their expected inputs.

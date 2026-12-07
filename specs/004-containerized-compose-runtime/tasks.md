@@ -22,3 +22,10 @@
 - [x] Generate build/test checks and snapshot/run-bound scanned image digest artifacts.
 - [x] Gate demo deployment on exact-snapshot successful required checks; deploy immutable images and record success.
 - [x] Add offline failure/matching/deployment regression coverage and recovery documentation.
+
+## Storage safety
+
+- [x] T340 Add bounded container logging and deployment disk/inode guards.
+- [x] T341 Replace destructive cleanup with protected, age-filtered image cleanup.
+- [x] T342 Verify full frontend assets after startup.
+- [x] T343 Verify generated bundles and live migration preserve database volumes.

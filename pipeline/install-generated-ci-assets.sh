@@ -1150,6 +1150,8 @@ write_aws_ec2_compose_deploy_bundle() {
   local default_domain="$4"
   cp "${ROOT}/pipeline/verify-deployment-snapshot.py" "${TARGET_ROOT}/ci/verify-deployment-snapshot.py"
   cp "${ROOT}/pipeline/deploy-verified-snapshot.py" "${TARGET_ROOT}/ci/deploy-verified-snapshot.py"
+  cp "${ROOT}/pipeline/runtime_storage.py" "${TARGET_ROOT}/ci/runtime_storage.py"
+  cp "${ROOT}/pipeline/demo-disk-maintenance.py" "${TARGET_ROOT}/ci/demo-disk-maintenance.py"
   cp "${CATALOG}" "${TARGET_ROOT}/ci/deployment-catalog.json"
   if [[ "${STATE_ID}" == "009-order-management-matcher" ]]; then
     cp "${ROOT}/catalog/security/state-009-grafana-fixed-findings.json" "${TARGET_ROOT}/ci/"
@@ -1207,7 +1209,7 @@ This bundle is generated for state \`${STATE_ID}\` and is intended for compose-b
 - GitHub CLI authenticated for Actions read access and Python 3 are required by the verified GHCR deployment path.
 - \`TRADERX_IMAGE_TAG\`: local runtime convenience only; verified deployment uses digests.
 - \`TRADERX_CORS_ALLOWED_ORIGINS\` (default: \`https://\$TRADERX_FQDN,http://\$TRADERX_FQDN,http://localhost:8080\`)
-- \`TRADERX_PRUNE_DOCKER\` (\`1\` enables aggressive prune in \`cleanup.sh\`)
+- \`TRADERX_PRUNE_DOCKER\` (\`1\` enables protected image cleanup in \`cleanup.sh\`)
 - \`TRADERX_RUN_CLEANUP\` (\`1\` runs cleanup before \`upgrade.sh\`)
 
 ## Dry-run examples
@@ -1400,6 +1402,7 @@ EOF
 set -euo pipefail
 
 STATE_ID="${STATE_ID}"
+SCRIPT_DIR="\$(cd "\$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
 TRADERX_WORKDIR="\${TRADERX_WORKDIR:-\${HOME}/traderx}"
 TRADERX_COMPOSE_PATH_REL="\${TRADERX_COMPOSE_PATH_REL:-${compose_rel}}"
 TRADERX_COMPOSE_PROJECT_NAME="\${TRADERX_COMPOSE_PROJECT_NAME:-traderx-\${STATE_ID}}"
@@ -1428,16 +1431,11 @@ run_cmd() {
   "\$@"
 }
 
-compose_file="\${TRADERX_WORKDIR}/\${TRADERX_COMPOSE_PATH_REL}"
-if [[ -f "\${compose_file}" ]]; then
-  run_cmd docker compose -f "\${compose_file}" --project-name "\${TRADERX_COMPOSE_PROJECT_NAME}" down --remove-orphans
-else
-  echo "[info] compose file not found; skipping compose down: \${compose_file}"
-fi
-
+# Cleanup never stops containers, removes volumes, or prunes unrelated Docker state.
 if [[ "\${TRADERX_PRUNE_DOCKER}" == "1" ]]; then
-  run_cmd docker system prune -f
-  run_cmd docker volume prune -f
+  run_cmd python3 "\${SCRIPT_DIR}/../../../ci/demo-disk-maintenance.py" --mode recover
+else
+  echo "[info] set TRADERX_PRUNE_DOCKER=1 for protected image cleanup"
 fi
 
 echo "[done] cleanup completed for state \${STATE_ID}"

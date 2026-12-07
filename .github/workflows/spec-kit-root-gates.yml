@@ -23,6 +23,8 @@ jobs:
 
       - name: Test publishing security and snapshot authorization
         run: |
+          python3 scripts/test-runtime-storage.py
+          python3 scripts/test-disk-maintenance.py
           python3 scripts/test-publishing-security.py
           python3 scripts/test-deployment-recovery.py
           python3 scripts/test-runtime-image-security.py

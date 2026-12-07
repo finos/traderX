@@ -324,6 +324,9 @@ class AuthorizationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             deploy.pin_services({'services': {'unverified': {'build': { 'context': '.' }}}}, {})
 
+    @patch.object(deploy, 'deployment_space', new=lambda *args: [])
+    @patch.object(deploy, 'check_space', new=lambda *args: [])
+    @patch.object(deploy, 'verify_assets', new=lambda *args: [])
     def test_success_records_deployed_snapshot(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
@@ -348,6 +351,9 @@ class AuthorizationTests(unittest.TestCase):
             self.assertEqual(audit['services']['ingress'], image + '@' + DIGEST)
             self.assertTrue(any('--no-build' in call.args and '--wait' in call.args for call in commands.call_args_list))
 
+    @patch.object(deploy, 'deployment_space', new=lambda *args: [])
+    @patch.object(deploy, 'check_space', new=lambda *args: [])
+    @patch.object(deploy, 'verify_assets', new=lambda *args: [])
     def test_non009_startup_failure_preserves_original_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
@@ -535,6 +541,9 @@ class ScannerTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'infrastructure preflight blocked'):
                         deploy.scan_infrastructure(config, {}, Path(tmp) / 'reports')
 
+    @patch.object(deploy, 'deployment_space', new=lambda *args: [])
+    @patch.object(deploy, 'check_space', new=lambda *args: [])
+    @patch.object(deploy, 'verify_assets', new=lambda *args: [])
     def test_preflight_does_not_start_compose_or_write_deployed_record(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)

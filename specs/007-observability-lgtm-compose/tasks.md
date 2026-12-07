@@ -10,3 +10,9 @@
 - [ ] T01108 Implement generation hook: `pipeline/generate-state-007-observability-lgtm-compose.sh`.
 - [ ] T01109 Implement smoke tests: `scripts/test-state-007-observability-lgtm-compose.sh`.
 - [ ] T01110 Validate docs/spec gates and publish generated snapshot branch.
+
+## Bounded storage
+
+- [x] T740 Bound Prometheus retention and enable Loki compactor retention.
+- [x] T741 Remove duplicate telemetry console exports.
+- [x] T742 Validate live configuration using existing images.

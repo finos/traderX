@@ -41,3 +41,7 @@ Apply a state-local PostgreSQL upgrade through Spring SQL initialization before 
 ## Portable conformance ownership
 
 Own regression assertions in state 009, with a JSON-lines lifecycle/observation adapter boundary. The PostgreSQL/Java adapter is the reference harness only. Export the pack into generated snapshots so overlay consumers can validate their final adapted runtime without copying source or writing a new interpretation of the assertions. Run the pack in the existing state-009 regression command/CI step.
+
+## Live disk maintenance
+
+Use an isolated source branch and the existing operator SSH workflow. Recover space with supported journal vacuum and protected image deletion. Apply retention using an auditable runtime override derived from canonical policy; do not change generated state packs on the host. Preserve the previous runtime configuration for rollback.
