@@ -21,3 +21,7 @@
 - Generation hook produces expected artifacts.
 - Smoke tests pass for this state.
 - State can be published to `code/generated-state-007-observability-lgtm-compose`.
+
+## Bounded storage
+
+Apply the shared storage transform after runtime image policy generation. Preserve telemetry routing and existing application/database mounts. Loki retention is asynchronous, not a hard quota.

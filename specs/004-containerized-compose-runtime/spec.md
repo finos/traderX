@@ -77,3 +77,10 @@
 ## Publishing and deployment acceptance (issue #466)
 
 The deployment-bundle contract in NFR-316 includes bounded dependency scanner acquisition/execution, operation-scoped cleanup, explicit local deferral records, and exact-snapshot remote build/test/dependency-security/image-security authorization. Demo deployments must use scanned image digests and record the deployed snapshot after successful startup. A failed, absent, cancelled, timed-out or mismatched check must reject deployment even if image publication succeeded. These guarantees extend to later demo-enabled states through the canonical CI/deployment generator. See `docs/spec-kit/publishing-security-and-deployment.md` for recovery and the reviewed exception process.
+
+## Storage safety
+
+- FR-340: Compose runtime services SHALL rotate JSON container logs at 10 MB with three files.
+- FR-341: Cleanup SHALL preserve every volume and container, and retain running images and the two latest recorded successful deployments. Only identifiable TraderX images older than seven days may be removed without force.
+- FR-342: Verified deployment SHALL reject insufficient disk space or fewer than 5% free inodes before image pulls; reserve 5 GiB plus a conservative 2 GiB per missing image.
+- FR-343: Deployment verification SHALL download complete same-origin JavaScript and stylesheet assets, reject truncation or incorrect content types, and record byte counts.

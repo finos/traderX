@@ -42,3 +42,9 @@
 - SC-01105: Generated branch artifacts include build/publish workflow and `C1` GHCR run-bundle assets.
 - SC-01106: `http://localhost:8080/grafana/` opens provisioned dashboards anonymously, while local admin login uses generated state-scoped credentials.
 - SC-01107: Promtail starts without Docker client/server API mismatch errors on hosts where `docker version --format '{{.Server.APIVersion}}'` returns a supported API version.
+
+## Demo storage retention
+
+- FR-740: Compose observability SHALL retain Prometheus data for at most three days or 1 GB of blocks, whichever is reached first; WAL/head data require additional capacity.
+- FR-741: Loki SHALL enable filesystem compactor deletion with 24-hour retention and a two-hour deletion delay. Tempo SHALL retain 24 hours of traces.
+- FR-742: The collector SHALL export metrics and traces to their backends without duplicating telemetry payloads into console logs.

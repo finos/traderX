@@ -24,7 +24,7 @@ on:
         required: false
         default: none
         type: choice
-        options: [none, diagnose, recover]
+        options: [none, diagnose, recover, configure]
       reclaim_unused_images:
         description: Empty state-009 demo host only; reclaim old unused images, preserve all volumes
         required: false
@@ -113,7 +113,7 @@ jobs:
           [[ "$remote_dir" =~ ^/tmp/traderx-deploy\.[a-zA-Z0-9]+$ ]]
           trap 'ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes "ec2-user@$TARGET" "rm -rf $remote_dir"' EXIT
           scp -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
-            verified-deployment.json pipeline/deploy-verified-snapshot.py pipeline/runtime_image_security.py \
+            verified-deployment.json pipeline/deploy-verified-snapshot.py pipeline/runtime_image_security.py pipeline/runtime_storage.py \
             catalog/dependency-version-targets.json \
             catalog/security/state-009-grafana-fixed-findings.json "ec2-user@$TARGET:$remote_dir/"
           args=""
@@ -171,7 +171,7 @@ jobs:
           retention-days: 7
 
   disk-maintenance:
-    if: ${{ inputs.disk_maintenance == 'diagnose' || inputs.disk_maintenance == 'recover' }}
+    if: ${{ inputs.disk_maintenance == 'diagnose' || inputs.disk_maintenance == 'recover' || inputs.disk_maintenance == 'configure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -189,8 +189,16 @@ jobs:
           printf '%s\n' "$DEMO_EC2_SSH_PRIVATE_KEY" > ~/.ssh/demo_ec2.pem
           chmod 600 ~/.ssh/demo_ec2.pem
           ssh-keyscan -H "$TARGET" >> ~/.ssh/known_hosts
-          ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
-            "ec2-user@$TARGET" "python3 - --mode $DISK_MODE" < pipeline/demo-disk-maintenance.py > disk-maintenance.json
+          if [[ "$DISK_MODE" == configure ]]; then
+            remote_dir=$(ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes "ec2-user@$TARGET" 'mktemp -d /tmp/traderx-storage.XXXXXXXX')
+            [[ "$remote_dir" =~ ^/tmp/traderx-storage\.[a-zA-Z0-9]+$ ]]
+            trap 'ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes "ec2-user@$TARGET" "rm -rf $remote_dir"; rm -f ~/.ssh/demo_ec2.pem' EXIT
+            scp -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes pipeline/demo-disk-maintenance.py pipeline/runtime_storage.py "ec2-user@$TARGET:$remote_dir/"
+            ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes "ec2-user@$TARGET" "python3 $remote_dir/demo-disk-maintenance.py --mode configure" > disk-maintenance.json
+          else
+            ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              "ec2-user@$TARGET" "python3 - --mode $DISK_MODE" < pipeline/demo-disk-maintenance.py > disk-maintenance.json
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: disk-maintenance-${{ github.run_id }}-${{ github.run_attempt }}

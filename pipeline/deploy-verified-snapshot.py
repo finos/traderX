@@ -13,6 +13,7 @@ import uuid
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from runtime_storage import bound_config, deployment_space, check_space, verify_assets
 from runtime_image_security import compose_inventory, validate_lock, policy_settings, timestamp, fresh, database_age_limit
 
 
@@ -466,6 +467,8 @@ def main():
     policy_file = Path(__file__).with_name('state-009-grafana-fixed-findings.json')
     policy = json.loads(policy_file.read_text()) if policy_file.exists() else None
     settings = security_settings()
+    config = bound_config(config)
+    deployment_space(config, audit)
     authorized = authorize_runtime(config, record, settings, policy)
     reports = a.report_dir or audit / f'{sha}.scans-{uuid.uuid4().hex}'
     record['scan_review'] = review_runtime_scans(config, record, authorized, settings, policy, reports)
@@ -481,6 +484,7 @@ def main():
     command = ['docker', 'compose', '-f', str(resolved), '--project-name', project]
     run(*command, 'pull', env=env)
     # Pull every image before entering the brief database maintenance window.
+    check_space([audit])
     stopped = backup_state009_database(record, project, audit, config)
     try:
         run(*command, 'up', '-d', '--no-build', '--wait', '--wait-timeout', '180', env=env)
@@ -491,6 +495,7 @@ def main():
         except (ValueError, OSError, subprocess.SubprocessError) as exc:
             print(f'[fail] resuming unchanged containers failed: {exc}')
         raise
+    record['frontend_assets'] = verify_assets('http://127.0.0.1:8080/')
     record['deployed_at'] = datetime.datetime.now(datetime.timezone.utc).isoformat()
     record['services'] = {n: s['image'] for n, s in config['services'].items()}
     (audit / f'{sha}.json').write_text(json.dumps(record, indent=2) + '\n')

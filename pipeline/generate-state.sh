@@ -184,6 +184,7 @@ fi
 bash "${ROOT}/pipeline/install-generated-ui-state-metadata.sh" "${STATE_ID}" "${TARGET_ROOT}" "${COMPONENTS_ROOT}"
 bash "${ROOT}/pipeline/validate-generated-ui-status-checks.sh" "${STATE_ID}" "${TARGET_ROOT}" "${COMPONENTS_ROOT}"
 bash "${ROOT}/pipeline/install-generated-runtime-harness.sh" "${STATE_ID}" "${TARGET_ROOT}"
+python3 "${ROOT}/pipeline/runtime_storage.py" "${TARGET_ROOT}"
 bash "${ROOT}/pipeline/install-generated-ci-assets.sh" "${STATE_ID}" "${TARGET_ROOT}"
 
 # Final check on served explorer assets (edge proxy, Compose ingress, Kubernetes):

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Bounded host storage diagnostics; never export raw configuration or logs."""
 import argparse
+import copy
 import fcntl
 import datetime as dt
 import json
@@ -107,13 +108,157 @@ def recover():
             'volumes_preserved': len(before_volumes), 'running_containers_preserved': len(before_running)}
 
 
+def configure():
+    from runtime_storage import bound_config, bound_loki, bound_collector, check_space, verify_assets
+    work = Path.home() / 'traderx'
+    audit = work / '.traderx-deploy'
+    check_space([audit])
+    record = json.loads((audit / 'deployed.json').read_text())
+    if record.get('state') != '009-order-management-matcher':
+        raise ValueError('Live retention migration is restricted to state 009')
+    original = audit / (record['snapshot'] + '.compose.json')
+    config = json.loads(original.read_text())
+    project = 'traderx-009-order-management-matcher'
+    ids = run('docker', 'ps', '-q', '--filter', 'label=com.docker.compose.project=' + project).split()
+    containers = json.loads(run('docker', 'inspect', *ids))
+    current = {c['Config']['Labels']['com.docker.compose.service']: c for c in containers}
+    if set(config['services']) != set(current):
+        raise ValueError('Current services differ from recorded Compose; refusing migration')
+    before_volumes = set(run('docker', 'volume', 'ls', '-q').split())
+    config = bound_config(config)
+    storage = audit / 'storage-policy'
+    storage.mkdir(exist_ok=True)
+    os.chmod(storage, 0o700)
+    for name, service in config['services'].items():
+        c = current[name]
+        service['image'] = c['Image']
+        service.pop('build', None)
+        for mount in c['Mounts']:
+            if mount['Type'] == 'volume':
+                key = 'preserved_' + name.replace('-', '_') + '_' + str(len(config.get('volumes', {})))
+                config.setdefault('volumes', {})[key] = {'external': True, 'name': mount['Name']}
+                volumes = service.setdefault('volumes', [])
+                volumes[:] = [v for v in volumes if v.get('target') != mount['Destination']]
+                volumes.append({'type': 'volume', 'source': key, 'target': mount['Destination'], 'read_only': not mount['RW']})
+        if name in ('loki', 'otel-collector'):
+            target = '/etc/loki/config.yaml' if name == 'loki' else '/etc/otelcol-contrib/config.yaml'
+            mounts = [m for m in c['Mounts'] if m['Destination'] == target and m['Type'] == 'bind']
+            if len(mounts) != 1:
+                raise ValueError('Expected telemetry configuration bind mount')
+            text = Path(mounts[0]['Source']).read_text()
+            text = bound_loki(text) if name == 'loki' else bound_collector(text)
+            destination = storage / (name + '.yaml')
+            destination.write_text(text)
+            os.chmod(destination, 0o644)
+            for volume in service['volumes']:
+                if volume['target'] == target:
+                    volume['source'] = str(destination)
+    # Validate telemetry configuration with the exact running images before migration.
+    run('docker', 'run', '--rm', '--network', 'none', '--log-opt', 'max-size=10m',
+        '-v', str(storage / 'loki.yaml') + ':/etc/loki/config.yaml:ro', current['loki']['Image'],
+        '-config.file=/etc/loki/config.yaml', '-verify-config=true')
+    run('docker', 'run', '--rm', '--network', 'none', '--log-opt', 'max-size=10m',
+        '-v', str(storage / 'otel-collector.yaml') + ':/etc/otelcol-contrib/config.yaml:ro',
+        current['otel-collector']['Image'], 'validate', '--config=/etc/otelcol-contrib/config.yaml')
+    rollback = copy.deepcopy(config)
+    original_config = json.loads(original.read_text())
+    for name, service in rollback['services'].items():
+        service['logging'] = {'driver': current[name]['HostConfig']['LogConfig']['Type'],
+                              'options': current[name]['HostConfig']['LogConfig']['Config']}
+        if 'command' in original_config['services'][name]:
+            service['command'] = original_config['services'][name]['command']
+        for volume in service.get('volumes', []):
+            if volume.get('type') == 'bind':
+                match = next((m for m in current[name]['Mounts'] if m['Destination'] == volume['target']), None)
+                if match:
+                    volume['source'] = match['Source']
+    rollback_file = storage / 'rollback.compose.json'
+    rollback_file.write_text(json.dumps(rollback, indent=2))
+    os.chmod(rollback_file, 0o600)
+    db = current['database']
+    db_volumes = [m['Name'] for m in db['Mounts'] if m['Type'] == 'volume']
+    username = next((v.split('=', 1)[1] for v in db['Config']['Env'] if v.startswith('POSTGRES_USER=')), 'postgres')
+    backup = storage / ('postgres-before-retention-' + dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '.sql')
+    with open(backup, 'x') as stream:
+        os.chmod(backup, 0o600)
+        subprocess.run(['docker', 'exec', db['Id'], 'pg_dumpall', '--username', username, '--no-password'],
+                       stdout=stream, stderr=subprocess.PIPE, check=True, timeout=180)
+    if backup.stat().st_size == 0:
+        raise ValueError('Empty database backup')
+    resolved = storage / 'compose.json'
+    resolved.write_text(json.dumps(config, indent=2) + '\n')
+    os.chmod(resolved, 0o600)
+    command = ['docker', 'compose', '-f', str(resolved), '--project-name', project]
+    # Validate before touching containers. Existing image IDs prevent pulling any new code.
+    run(*command, 'config', '--quiet')
+    # Rotate the largest logger first, then database separately so its volume can be verified.
+    services = ['otel-collector'] + sorted(set(current) - {'otel-collector', 'database'})
+    for name in services + ['database']:
+        try:
+            run(*command, 'up', '-d', '--no-deps', '--no-build', '--pull', 'never', '--wait', '--wait-timeout', '180', name, timeout=240)
+        except subprocess.CalledProcessError:
+            run('docker', 'compose', '-f', str(rollback_file), '--project-name', project,
+                'up', '-d', '--no-deps', '--no-build', '--pull', 'never', '--wait', '--wait-timeout', '180', name, timeout=240)
+            raise
+    new_ids = run('docker', 'ps', '-q', '--filter', 'label=com.docker.compose.project=' + project).split()
+    after = json.loads(run('docker', 'inspect', *new_ids))
+    if len(after) != len(current):
+        raise ValueError('Service count changed')
+    new_db = next(c for c in after if c['Config']['Labels']['com.docker.compose.service'] == 'database')
+    if db_volumes != [m['Name'] for m in new_db['Mounts'] if m['Type'] == 'volume']:
+        raise ValueError('Database volume identity changed')
+    if before_volumes != set(run('docker', 'volume', 'ls', '-q').split()):
+        raise ValueError('Volume inventory changed')
+    for c in after:
+        if c['HostConfig']['LogConfig']['Config'].get('max-size') != '10m':
+            raise ValueError('Container log limit was not applied')
+    verify_assets('http://127.0.0.1:8080/')
+    install_host_policy()
+    return {'configured_services': len(after), 'volumes_preserved': len(before_volumes),
+            'database_volume_preserved': db_volumes, 'database_backup_bytes': backup.stat().st_size}
+
+
+def install_host_policy():
+    import tempfile
+    with tempfile.TemporaryDirectory() as directory:
+        def install(text, destination):
+            source = Path(directory) / Path(destination).name
+            source.write_text(text)
+            run('sudo', '-n', 'install', '-D', '-m', '0644', str(source), destination)
+        install('[Journal]\nSystemMaxUse=256M\nSystemKeepFree=2G\nMaxRetentionSec=7day\n',
+                '/etc/systemd/journald.conf.d/traderx-retention.conf')
+        run('sudo', '-n', 'systemctl', 'restart', 'systemd-journald')
+        nginx_rotation = Path('/etc/logrotate.d/nginx')
+        if not nginx_rotation.exists():
+            raise ValueError('Expected packaged NGINX logrotate policy')
+        rotation = nginx_rotation.read_text()
+        rotation = re.sub(r'^\s*(daily|weekly|monthly)\s*$', '    daily', rotation, flags=re.M)
+        rotation = re.sub(r'^\s*rotate \d+\s*$', '    rotate 7', rotation, flags=re.M)
+        if 'maxsize ' not in rotation:
+            rotation = rotation.replace('{', '{\n    maxsize 20M', 1)
+        install(rotation, '/etc/logrotate.d/nginx')
+        run('sudo', '-n', 'logrotate', '--debug', '/etc/logrotate.d/nginx')
+        run('sudo', '-n', 'install', '-D', '-m', '0755', str(Path(__file__).resolve()), '/opt/traderx/bin/demo-disk-maintenance.py')
+        helper = Path(__file__).with_name('runtime_storage.py')
+        run('sudo', '-n', 'install', '-m', '0644', str(helper), '/opt/traderx/bin/runtime_storage.py')
+        install('[Unit]\nDescription=TraderX protected disk maintenance\nAfter=docker.service\n'
+                '[Service]\nType=oneshot\nUser=ec2-user\nEnvironment=HOME=/home/ec2-user\n'
+                'ExecStart=/usr/bin/python3 /opt/traderx/bin/demo-disk-maintenance.py --mode recover\nTimeoutStartSec=600\n',
+                '/etc/systemd/system/traderx-disk-maintenance.service')
+        install('[Unit]\nDescription=Daily TraderX protected disk maintenance\n[Timer]\nOnCalendar=daily\n'
+                'RandomizedDelaySec=30m\nPersistent=true\n[Install]\nWantedBy=timers.target\n',
+                '/etc/systemd/system/traderx-disk-maintenance.timer')
+        run('sudo', '-n', 'systemctl', 'daemon-reload')
+        run('sudo', '-n', 'systemctl', 'enable', '--now', 'traderx-disk-maintenance.timer')
+
+
 def main():
     p = argparse.ArgumentParser(__doc__)
-    p.add_argument('--mode', choices=['diagnose', 'recover'], default='diagnose')
+    p.add_argument('--mode', choices=['diagnose', 'recover', 'configure'], default='diagnose')
     args = p.parse_args()
     with open('/tmp/traderx-disk-maintenance.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        result = recover() if args.mode == 'recover' else {}
+        result = recover() if args.mode == 'recover' else configure() if args.mode == 'configure' else {}
         print(json.dumps({'maintenance': result, **diagnose()}, indent=2))
 
 
