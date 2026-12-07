@@ -53,6 +53,7 @@
   "overrides": {
     "serialize-javascript": "7.1.4",
     "tinypool": "2.2.0",
-    "uuid": "14.0.0"
+    "uuid": "14.0.0",
+    "websocket-driver": "0.8.3"
   }
 }
