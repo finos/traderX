@@ -173,9 +173,9 @@ class ImagePolicyTests(unittest.TestCase):
         self.assertLess(result.rindex('RUN apt-get'), result.index('USER 1001'))
         policy_module.install('004-fixture', self.target, self.policy)
         self.assertEqual(path.read_text(), result)
-        path.write_text('FROM nginx:alpine\nFROM mcr.microsoft.com/dotnet/sdk:9.0 AS build\nFROM scratch\n')
+        path.write_text('FROM nginx:alpine\nFROM nginx:1.27-alpine AS ingress\nFROM mcr.microsoft.com/dotnet/sdk:9.0 AS build\nFROM scratch\n')
         policy_module.install('004-fixture', self.target, self.policy)
-        self.assertIn('RUN apk upgrade --no-cache', path.read_text())
+        self.assertEqual(path.read_text().count('RUN apk upgrade --no-cache'), 2)
         self.assertIn('FROM mcr.microsoft.com/dotnet/sdk:9.0-noble@sha256:', path.read_text())
         self.assertEqual(path.read_text().count('RUN apt-get'), 1)
 

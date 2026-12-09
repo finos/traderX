@@ -96,7 +96,9 @@
         "sourceCommit": "9db7df79d2af105a90d96484e6403e1fda0d011e",
         "goDependencies": [
           "golang.org/x/net@v0.62.0",
-          "github.com/go-jose/go-jose/v4@v4.1.6"
+          "github.com/go-jose/go-jose/v4@v4.1.6",
+          "go.opentelemetry.io/collector/config/configgrpc@v1.71.0",
+          "go.opentelemetry.io/collector/config/confighttp@v1.71.0"
         ],
         "sourceTag": "v3.1.1",
         "version": "3.1.1"
@@ -150,7 +152,8 @@
       "eclipse-temurin:21-jdk": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*",
       "eclipse-temurin:21-jre": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*",
       "nginx:alpine": "apk upgrade --no-cache",
-      "mcr.microsoft.com/dotnet/sdk:9.0-noble": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*"
+      "mcr.microsoft.com/dotnet/sdk:9.0-noble": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*",
+      "nginx:alpine-slim": "apk upgrade --no-cache"
     }
   },
   "npm": {
@@ -173,7 +176,8 @@
       "puppeteer": "^25.17.0"
     },
     "overrides": {
-      "uuid": "^14.0.0"
+      "uuid": "^14.0.0",
+      "ws": "^8.23.0"
     },
     "resolvedMinimums": {
       "engine.io": "6.6.11"

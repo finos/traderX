@@ -32,17 +32,18 @@ dependencies {
   runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
   runtimeOnly 'org.postgresql:postgresql:42.7.12'
 
-  implementation 'org.finos.cdm:cdm-java:7.8.0'
+  implementation('org.finos.cdm:cdm-java:7.8.0') {
+    // rune-common exposes generator tooling transitively; the service executes
+    // already-generated CDM classes and must not ship Maven/Xtext/Eclipse tooling.
+    exclude group: 'org.finos.rune', module: 'rune-maven-plugin'
+  }
+  implementation 'com.google.guava:guava:33.7.2-jre'
   // NATS client, same version as order-matcher and trade-processor (state 009).
   implementation 'io.nats:jnats:2.20.5'
 
   constraints {
-    // cdm-java 7.8.0 asks for Guice 6.0.0, but the Rune/Xtext generator tooling that
-    // rune-common drags onto the runtime classpath (rune-maven-plugin -> EMF mwe2) asks for
-    // Guice 7.0.0, which wins by conflict resolution. Guice 7 only honours jakarta.inject,
-    // while the CDM generated functions are annotated with javax.inject.Inject, so under
-    // Guice 7 every @Inject field of a CDM function is silently left null. Pin Guice 6.0.0
-    // (supports both javax.inject and jakarta.inject and brings javax.inject:1).
+    // CDM functions use javax.inject.Inject. Keep Guice 6, which supports both
+    // javax.inject and jakarta.inject; Guice 7 would leave those fields null.
     implementation('com.google.inject:guice') {
       version { strictly '6.0.0' }
       because 'CDM generated code uses javax.inject.Inject, which Guice 7 ignores'

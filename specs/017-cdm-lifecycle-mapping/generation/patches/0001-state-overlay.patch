@@ -6341,10 +6341,10 @@ index 0000000..0418cc3
 +            expect(byName(n).minWidth).withContext(n).toBeGreaterThanOrEqual(100);
 +            expect(byName(n).pinned).withContext(n).toBe('right');
 +        });
-+        // At 1440px the grid is ~1390px wide (24px page padding a side): all minimums must fit,
-+        // so a laptop-sized screen shows every column without horizontal scrolling.
++        // At 1536px the grid has 1488px after page padding: readable headers must fit.
++        // Narrower screens scroll horizontally while the action columns stay pinned.
 +        const totalMin = cols.reduce((sum, c) => sum + (c.minWidth ?? 0), 0);
-+        expect(totalMin).toBeLessThanOrEqual(1390);
++        expect(totalMin).toBeLessThanOrEqual(1488);
 +        cols.forEach((c) => expect(c.headerTooltip).withContext(c.headerName!).toBe(c.headerName));
 +        expect(component.defaultColDef.resizable).toBeTrue();
 +    });
