@@ -196,6 +196,7 @@ class RebuiltGrafanaDisposition(unittest.TestCase):
             path = root / module['directory'] / module['dockerfile']
             path.parent.mkdir(parents=True)
             policy = gate.read(ROOT / 'catalog/security/grafana-rebuild-fixed-findings.json')
+            policy['approved'] = False  # Exercise rejection regardless of the canonical approval state.
             recipe = (ROOT / 'templates/runtime-image-rebuilds/grafana/Dockerfile').read_text().replace('@@BASE_IMAGE@@', policy['image'])
             path.write_text(recipe)
             policy_path = root / 'ci/grafana-rebuild-fixed-findings.json'
