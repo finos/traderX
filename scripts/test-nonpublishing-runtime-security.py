@@ -187,5 +187,55 @@ class LocalEvidence(unittest.TestCase):
             with self.assertRaises(ValueError):gate.inventory(self.root, metadata, self.validate())
 
 
+class RebuiltGrafanaDisposition(unittest.TestCase):
+    def test_exact_recipe_and_approval_are_required_and_raw_evidence_is_rechecked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'ci').mkdir()
+            module = {'imageName': 'grafana', 'directory': 'runtime/grafana', 'dockerfile': 'Dockerfile.compose'}
+            path = root / module['directory'] / module['dockerfile']
+            path.parent.mkdir(parents=True)
+            policy = gate.read(ROOT / 'catalog/security/grafana-rebuild-fixed-findings.json')
+            recipe = (ROOT / 'templates/runtime-image-rebuilds/grafana/Dockerfile').read_text().replace('@@BASE_IMAGE@@', policy['image'])
+            path.write_text(recipe)
+            policy_path = root / 'ci/grafana-rebuild-fixed-findings.json'
+            gate.write(policy_path, policy)
+            report = raw()
+            finding = {'Severity': 'HIGH', 'VulnerabilityID': next(iter(policy['fixed_findings'])),
+                       'PkgName': policy['package'], 'InstalledVersion': policy['installed_version']}
+            report['Results'] = [{'Vulnerabilities': [finding]}]
+            index, disposition = gate.local_disposition(root, module, '017-cdm-lifecycle-mapping')
+            self.assertFalse(disposition['approved'])
+            with self.assertRaisesRegex(ValueError, 'unapproved'):
+                gate.classify_scan(report, 1, index, disposition)
+            policy['approved'] = True  # Test fixture only; canonical policy remains unapproved.
+            policy['expires'] = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1)).isoformat()
+            gate.write(policy_path, policy)
+            index, disposition = gate.local_disposition(root, module, '017-cdm-lifecycle-mapping')
+            status = gate.classify_scan(report, 1, index, disposition)
+            self.assertEqual(status['status'], 'success')
+            self.assertEqual(len(status['fixed_findings']), 1)
+            metadata = METADATA | {'stateId': '017-cdm-lifecycle-mapping', 'modules': {'docker': [module]}}
+            expected = IDENTITY | {'state': metadata['stateId']}
+            gate.write(root / 'local-image.json', fixture() | expected | {'module': module} | status)
+            gate.write(root / 'scan.json', report)
+            self.assertIn('grafana', gate.validate_modules(root, metadata, expected, POLICY, root=root))
+            for key, value in [('PkgName', 'unrelated'), ('InstalledVersion', 'different'), ('VulnerabilityID', 'CVE-other')]:
+                changed = copy.deepcopy(report);changed['Results'][0]['Vulnerabilities'][0][key] = value
+                gate.write(root / 'scan.json', changed)
+                with self.assertRaises(ValueError):
+                    gate.validate_modules(root, metadata, expected, POLICY, root=root)
+            gate.write(root / 'scan.json', report)
+            path.write_text(recipe + 'RUN echo changed-recipe\n')
+            with self.assertRaisesRegex(ValueError, 'exact local recipe'):
+                gate.validate_modules(root, metadata, expected, POLICY, root=root)
+            path.write_text(recipe)
+            policy['expires'] = '2000-01-01T00:00:00Z';gate.write(policy_path, policy)
+            with self.assertRaisesRegex(ValueError, 'expired'):
+                gate.validate_modules(root, metadata, expected, POLICY, root=root)
+            self.assertEqual(gate.local_disposition(root, module, '009-order-management-matcher'), ('', None))
+            self.assertEqual(gate.local_disposition(root, module | {'imageName': 'other'}, '017-cdm-lifecycle-mapping'), ('', None))
+
+
 if __name__ == '__main__':
     unittest.main()

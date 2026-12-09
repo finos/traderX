@@ -77,6 +77,23 @@ def scan(scanner, reference, output, index_image, disposition=None, local=False)
             output.with_suffix('.cleanup-warning.txt').write_text(container)
 
 
+def local_disposition(root, module, state_id):
+    # A rebuilt image may inherit source-confirmed findings only for the exact
+    # approved recipe. The current immutable image ID is still checked separately.
+    path = root / 'ci/grafana-rebuild-fixed-findings.json'
+    if module['imageName'] != 'grafana' or not path.is_file():
+        return '', None
+    disposition = read(path)
+    if state_id not in disposition.get('state_ids', []):
+        return '', None
+    recipe = disposition['local_recipe']
+    dockerfile = confined(root, Path(module['directory']) / module['dockerfile'])
+    digest = 'sha256:' + hashlib.sha256(dockerfile.read_bytes()).hexdigest()
+    if recipe['imageName'] != module['imageName'] or digest != recipe['dockerfile_sha256']:
+        raise ValueError('finding disposition does not match the exact local recipe')
+    return disposition['image'], disposition
+
+
 def module_record(root, metadata, module_name, reports, policy, expected):
     module, = [m for m in metadata['modules']['docker'] if m['imageName'] == module_name]
     inspected, = json.loads(command('docker', 'image', 'inspect', 'traderx-security/' + module_name + ':scan').stdout)
@@ -84,7 +101,8 @@ def module_record(root, metadata, module_name, reports, policy, expected):
     if not DIGEST.fullmatch(image_id) or inspected['Os'] != 'linux' or inspected['Architecture'] != 'amd64':
         raise ValueError('local build image lacks supported immutable configuration identity')
     scanner, db = databases(root, reports, policy)
-    status, _ = scan(scanner, image_id, reports / 'scan.json', '', local=True)
+    index_image, disposition = local_disposition(root, module, metadata['stateId'])
+    status, _ = scan(scanner, image_id, reports / 'scan.json', index_image, disposition, local=True)
     record = dict(expected, module=module, image_id=image_id, platform='linux/amd64',
                   scanner=policy['runtimeImageScanner'], databases=db, scanned_at=dt.datetime.now(UTC).isoformat(), **status)
     write(reports / 'local-image.json', record)
@@ -92,7 +110,7 @@ def module_record(root, metadata, module_name, reports, policy, expected):
         raise ValueError('local image scan blocked')
 
 
-def validate_modules(artifacts, metadata, expected, policy):
+def validate_modules(artifacts, metadata, expected, policy, root=None):
     modules = {m['imageName']: m for m in metadata['modules']['docker']}
     if len(modules) != len(metadata['modules']['docker']):
         raise ValueError('duplicate local build module names')
@@ -116,7 +134,8 @@ def validate_modules(artifacts, metadata, expected, policy):
             if not DIGEST.fullmatch(data.get('metadata_sha256', '')):
                 raise ValueError('missing local database identity')
         raw = read(path.parent / 'scan.json')
-        status = classify_scan(raw, 0, '')
+        index_image, disposition = local_disposition(root, modules[name], metadata['stateId']) if root is not None else ('', None)
+        status = classify_scan(raw, 0, index_image, disposition)
         if (raw['Metadata'].get('ImageID') != record['image_id']
                 or raw['Metadata'].get('ImageConfig', {}).get('architecture') != 'amd64'
                 or raw['Metadata'].get('ImageConfig', {}).get('os') != 'linux' or status['status'] != 'success'
@@ -219,7 +238,7 @@ def main():
             return
         if args.artifacts is None:
             raise ValueError('missing exact-run local image scan artifacts')
-        records = validate_modules(args.artifacts, metadata, expected, policy)
+        records = validate_modules(args.artifacts, metadata, expected, policy, root=root)
         entries = inventory(root, metadata, records)
         write(args.reports / 'inventory.json', entries)
         scanner, db = databases(root, args.reports, policy)

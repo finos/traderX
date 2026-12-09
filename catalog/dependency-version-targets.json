@@ -57,7 +57,8 @@
         "recipe": "postgres"
       },
       "grafana": {
-        "image": "grafana/grafana:13.4.0-ubuntu@sha256:65d9af843625316b85b9cb89aad4c70f12db7238630a1cc7e66a20fc94205855"
+        "image": "grafana/grafana:13.4.0-ubuntu@sha256:65d9af843625316b85b9cb89aad4c70f12db7238630a1cc7e66a20fc94205855",
+        "recipe": "grafana"
       },
       "otel-collector": {
         "image": "otel/opentelemetry-collector-contrib:0.165.0@sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea"
@@ -144,6 +145,9 @@
           "brace-expansion@5.0.12",
           "undici@6.29.1"
         ]
+      },
+      "grafana": {
+        "baseImage": "grafana/grafana:13.4.0-ubuntu@sha256:65d9af843625316b85b9cb89aad4c70f12db7238630a1cc7e66a20fc94205855"
       }
     },
     "buildImages": {

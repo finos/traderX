@@ -152,7 +152,7 @@ class ImagePolicyTests(unittest.TestCase):
         path.write_text(text)
         policy_module.install('010-fixture',self.target,self.policy)
         self.assertIn('image: example/sidecar:original',path.read_text())
-        self.assertIn(self.policy['docker']['infrastructure']['grafana']['image'],path.read_text())
+        self.assertIn(policy_module.image_ref(self.policy, 'grafana', 10),path.read_text())
 
     def test_all_application_build_stages_use_selected_digests(self):
         path = self.target / 'example/Dockerfile.compose'

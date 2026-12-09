@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "owner": "TraderX maintainers",
+  "approved": false,
+  "approval": "Pending explicit approval for this exact rebuilt-image recipe and source-confirmed findings.",
+  "expires": "2026-12-16T00:00:00Z",
+  "image": "grafana/grafana:13.4.0-ubuntu@sha256:65d9af843625316b85b9cb89aad4c70f12db7238630a1cc7e66a20fc94205855",
+  "local_recipe": {
+    "imageName": "grafana",
+    "dockerfile_sha256": "sha256:6f1f99df61ec8ee8ac9e34d3a82e7232c9d64b475e18075d06d100f4d3178ce9"
+  },
+  "package": "github.com/grafana/tempo",
+  "installed_version": "v1.5.1-0.20260910130453-bcfe9f230c1d",
+  "source_commit": "bcfe9f230c1d",
+  "fixed_findings": {
+    "CVE-2026-21728": "650eb1985a0776789c8564122990f588a742356f",
+    "CVE-2026-28377": "bb8ca663db34a0980c9758b40d918fda3b4dbec3"
+  },
+  "state_ids": [
+    "017-cdm-lifecycle-mapping"
+  ]
+}
