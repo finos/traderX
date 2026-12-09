@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "owner": "TraderX maintainers",
-  "approved": false,
-  "approval": "Pending explicit approval for this exact rebuilt-image recipe and source-confirmed findings.",
+  "approved": true,
+  "approval": "Approved by Dov Katz in this Codex chat on 2026-12-09 for the exact state 017 rebuilt-image recipe, embedded Tempo version, and two source-confirmed fixed findings listed here; expires 2026-12-16T00:00:00Z.",
   "expires": "2026-12-16T00:00:00Z",
   "image": "grafana/grafana:13.4.0-ubuntu@sha256:65d9af843625316b85b9cb89aad4c70f12db7238630a1cc7e66a20fc94205855",
   "local_recipe": {
