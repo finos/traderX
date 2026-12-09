@@ -39,6 +39,24 @@ class ImagePolicyTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_people_runtime_refresh_preserves_nonroot_execution(self):
+        patch = next((ROOT / 'specs').glob('004-*/generation/patches/0001-state-overlay.patch')).read_text()
+        block = patch.split('diff --git a/people-service/Dockerfile.compose ', 1)[1].split('diff --git ', 1)[0]
+        recipe = '\n'.join(line[1:] for line in block.splitlines()
+                           if line.startswith('+') and not line.startswith('+++')) + '\n'
+        path = self.target / 'people-service/Dockerfile.compose'
+        path.parent.mkdir()
+        path.write_text(recipe)
+        policy_module.normalize_base_images(self.target, self.policy)
+        rendered = path.read_text()
+        runtime = rendered.split('FROM ' + self.policy['docker']['runtimeImages']['people-service'], 1)[1]
+        self.assertIn('apt-get upgrade -y', runtime)
+        self.assertIn('USER $APP_UID', runtime)
+        self.assertLess(runtime.index('apt-get upgrade -y'), runtime.index('USER $APP_UID'))
+        self.assertIn('ENTRYPOINT ["dotnet", "PeopleService.WebApi.dll"]', runtime)
+        policy_module.normalize_base_images(self.target, self.policy)
+        self.assertEqual(rendered, path.read_text())
+
     def test_h2_states_are_untouched(self):
         p = self.target / 'database/Dockerfile.compose'
         p.parent.mkdir();p.write_text('FROM example/h2:original\n')

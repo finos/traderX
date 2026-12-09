@@ -3878,14 +3878,15 @@ new file mode 100644
 index 0000000..85bf4d3
 --- /dev/null
 +++ b/people-service/Dockerfile.compose
-@@ -0,0 +1,12 @@
+@@ -0,0 +1,13 @@
 +FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
 +WORKDIR /src
 +COPY . .
 +WORKDIR /src/PeopleService.WebApi
 +RUN dotnet publish -c Release -o /app/publish
 +
-+FROM mcr.microsoft.com/dotnet/aspnet:9.0-noble-chiseled-extra
++FROM mcr.microsoft.com/dotnet/aspnet:9.0-noble
++USER $APP_UID
 +WORKDIR /app
 +COPY --from=build /app/publish .
 +EXPOSE 18089

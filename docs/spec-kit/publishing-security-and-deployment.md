@@ -145,3 +145,10 @@ already completed database refresh. Diagnostic project matching covers the
 explicit state-004/state-009 canonical, GHCR and start-script aliases. Kernel
 history queries include retained prior boots; systemd-manager startup failures
 are counted through their allowlisted `UNIT` metadata.
+
+The People Service runtime uses the pinned .NET 9 Noble image with an OS package
+refresh and explicit `USER $APP_UID`. This replaces the chiseled runtime because
+its current published libc is vulnerable and it has no package manager to apply
+the Ubuntu fix. ICU/timezone support and non-root execution are preserved; the
+full Noble runtime has a larger package footprint and remains subject to the
+same image scan.
