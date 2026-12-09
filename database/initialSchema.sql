@@ -28,7 +28,8 @@ CREATE TABLE Trades (
   Side VARCHAR(10) check (CASE Side WHEN 'Buy' THEN TRUE WHEN 'Sell' THEN TRUE ELSE Side IS NULL END),
   Quantity INTEGER check Quantity > 0,
   Price DECIMAL(18,3),
-  State VARCHAR(20) check (CASE State WHEN 'New' THEN TRUE WHEN 'Processing' THEN TRUE WHEN 'Settled' THEN TRUE WHEN 'Cancelled' THEN TRUE ELSE State IS NULL END)
+  State VARCHAR(20) check (CASE State WHEN 'New' THEN TRUE WHEN 'Processing' THEN TRUE WHEN 'Settled' THEN TRUE WHEN 'Cancelled' THEN TRUE ELSE State IS NULL END),
+  OrderId VARCHAR(32) NULL
 );
 Alter Table Trades Add Foreign Key (AccountID) references Accounts(ID);
 
@@ -45,6 +46,7 @@ CREATE TABLE OrderBook (
   UpdatedAt TIMESTAMP NOT NULL,
   LastExecutionPrice DECIMAL(18,3),
   LastFillQuantity INTEGER,
+  CanceledQuantity INTEGER NULL,
   OrderType VARCHAR(20) DEFAULT 'LIMIT' NOT NULL check (CASE OrderType WHEN 'LIMIT' THEN TRUE WHEN 'MARKET' THEN TRUE ELSE OrderType IS NULL END)
 );
 CREATE INDEX idx_orderbook_status ON OrderBook(Status);

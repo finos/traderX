@@ -2,10 +2,12 @@ name: traderx-state-009
 
 services:
   database:
-    image: traderx-remediation/postgres:009
-    build:
-      context: ../database
-      dockerfile: Dockerfile.compose
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    image: postgres:16-alpine
     environment:
       POSTGRES_DB: "traderx"
       POSTGRES_USER: "traderx"
@@ -22,6 +24,11 @@ services:
       - ../postgres-database-replacement/postgres-init/initialSchema.sql:/docker-entrypoint-initdb.d/001-initialSchema.sql:ro
 
   reference-data:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     build:
       context: ../reference-data
       dockerfile: Dockerfile.compose
@@ -38,7 +45,12 @@ services:
       - database
 
   nats-broker:
-    image: nats:2.14-alpine@sha256:c9706755679d8bcf05b4ce275fdd2ac8890058b1535881208a65b3cd613f00bd
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    image: nats:2.14.10-scratch
     command: ["-c", "/etc/nats/nats.conf"]
     volumes:
       - ./nats/nats.conf:/etc/nats/nats.conf:ro
@@ -48,6 +60,11 @@ services:
       - "8081:8081"
 
   price-publisher:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     build:
       context: ../price-publisher
       dockerfile: Dockerfile.compose
@@ -62,6 +79,11 @@ services:
       - nats-broker
 
   people-service:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     build:
       context: ../people-service
       dockerfile: Dockerfile.compose
@@ -75,13 +97,15 @@ services:
       - "18089:18089"
 
   account-service:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     build:
       context: ../account-service
       dockerfile: Dockerfile.compose
     environment:
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: "http://otel-collector:4318/v1/traces"
-      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
-      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
       ACCOUNT_SERVICE_PORT: "18088"
       DATABASE_PG_HOST: "database"
       DATABASE_PG_PORT: "5432"
@@ -102,13 +126,15 @@ services:
         condition: service_started
 
   position-service:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     build:
       context: ../position-service
       dockerfile: Dockerfile.compose
     environment:
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: "http://otel-collector:4318/v1/traces"
-      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
-      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
       POSITION_SERVICE_PORT: "18090"
       DATABASE_PG_HOST: "database"
       DATABASE_PG_PORT: "5432"
@@ -126,13 +152,15 @@ services:
         condition: service_healthy
 
   trade-processor:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     build:
       context: ../trade-processor
       dockerfile: Dockerfile.compose
     environment:
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: "http://otel-collector:4318/v1/traces"
-      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
-      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
       TRADE_PROCESSOR_SERVICE_PORT: "18091"
       DATABASE_PG_HOST: "database"
       DATABASE_PG_PORT: "5432"
@@ -153,13 +181,15 @@ services:
         condition: service_started
 
   trade-service:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     build:
       context: ../trade-service
       dockerfile: Dockerfile.compose
     environment:
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: "http://otel-collector:4318/v1/traces"
-      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
-      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
       TRADING_SERVICE_PORT: "18092"
       ACCOUNT_SERVICE_HOST: "account-service"
       REFERENCE_DATA_HOST: "reference-data"
@@ -181,6 +211,11 @@ services:
       - trade-processor
 
   web-front-end-angular:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     build:
       context: ../web-front-end/angular
       dockerfile: Dockerfile.compose
@@ -197,13 +232,15 @@ services:
       - nats-broker
 
   order-matcher:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     build:
       context: ../order-matcher
       dockerfile: Dockerfile.compose
     environment:
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: "http://otel-collector:4318/v1/traces"
-      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
-      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
       ORDER_MATCHER_PORT: "18110"
       DATABASE_PG_HOST: "database"
       DATABASE_PG_PORT: "5432"
@@ -232,6 +269,11 @@ services:
         condition: service_started
 
   ingress:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     build:
       context: ../ingress
       dockerfile: Dockerfile.compose
@@ -261,7 +303,12 @@ services:
       - order-matcher
 
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.165.0@sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    image: otel/opentelemetry-collector-contrib:0.103.1
     command: ["--config=/etc/otelcol-contrib/config.yaml"]
     volumes:
       - ./observability/otel-collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro
@@ -275,10 +322,12 @@ services:
       - tempo
 
   blackbox-exporter:
-    image: traderx-remediation/blackbox-exporter:009
-    build:
-      context: runtime-images/blackbox-exporter
-      dockerfile: Dockerfile.compose
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    image: prom/blackbox-exporter:v0.25.0
     command: ["--config.file=/etc/blackbox_exporter/config.yml"]
     volumes:
       - ./observability/blackbox/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
@@ -286,11 +335,13 @@ services:
       - "9115:9115"
 
   prometheus:
-    image: traderx-remediation/prometheus:009
-    build:
-      context: runtime-images/prometheus
-      dockerfile: Dockerfile.compose
-    command: ["--config.file=/etc/prometheus/prometheus.yml", "--web.enable-lifecycle", "--web.external-url=/prometheus", "--web.route-prefix=/"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    image: prom/prometheus:v2.53.2
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--web.enable-lifecycle", "--storage.tsdb.retention.time=3d", "--storage.tsdb.retention.size=1GB"]
     volumes:
       - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     ports:
@@ -300,10 +351,12 @@ services:
       - otel-collector
 
   loki:
-    image: traderx-remediation/loki:009
-    build:
-      context: runtime-images/loki
-      dockerfile: Dockerfile.compose
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    image: grafana/loki:2.9.8
     command: ["-config.file=/etc/loki/config.yaml"]
     volumes:
       - ./observability/loki/config.yaml:/etc/loki/config.yaml:ro
@@ -311,19 +364,28 @@ services:
       - "3100:3100"
 
   promtail:
-    image: timberio/vector:0.61.0-alpine@sha256:3bb7ed5152910ed51729e256937b1d8a4bf67ff624e9d565e8e5877bffd015c7
-    command: ["--config", "/etc/vector/vector.toml"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    image: grafana/promtail:2.9.8
+    command: ["-config.file=/etc/promtail/config.yaml"]
+    environment:
+      DOCKER_API_VERSION: "${TRADERX_PROMTAIL_DOCKER_API_VERSION:-1.44}"
     volumes:
-      - ./observability/vector/vector.toml:/etc/vector/vector.toml:ro
+      - ./observability/promtail/config.yaml:/etc/promtail/config.yaml:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
     depends_on:
       - loki
 
   tempo:
-    image: traderx-remediation/tempo:009
-    build:
-      context: runtime-images/tempo
-      dockerfile: Dockerfile.compose
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    image: grafana/tempo:2.5.0
     command: ["-config.file=/etc/tempo/config.yaml"]
     volumes:
       - ./observability/tempo/config.yaml:/etc/tempo/config.yaml:ro
@@ -331,7 +393,12 @@ services:
       - "3200:3200"
 
   grafana:
-    image: grafana/grafana:12.4.15@sha256:2894082f6cf7081aefdc1389265c04000812309208c190d75e8c65f7a30e4b7e
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    image: grafana/grafana:11.1.0
     environment:
       GF_SECURITY_ADMIN_USER: "${TRADERX_GRAFANA_ADMIN_USER:-traderx-admin}"
       GF_SECURITY_ADMIN_PASSWORD: "${TRADERX_GRAFANA_ADMIN_PASSWORD:-traderx-state-009}"

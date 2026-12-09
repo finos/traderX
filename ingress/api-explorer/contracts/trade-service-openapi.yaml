@@ -43,6 +43,10 @@ components:
           type: integer
           format: int32
           example: 100
+        price:
+          type: number
+          format: double
+          example: 142.375
         accountId:
           type: integer
           format: int32
@@ -56,3 +60,8 @@ components:
           enum:
             - Buy
             - Sell
+        orderId:
+          type: string
+          nullable: true
+          description: Optional (state 017). Order-matcher order id when the trade is an order fill; absent for direct trades. Passed through to /trades and recorded on the booked trade.
+          example: ord-013-0001

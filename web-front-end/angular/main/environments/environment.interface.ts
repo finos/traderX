@@ -17,5 +17,6 @@ export interface Environment {
     positionsUrl:    string;
     peopleUrl:       string;
     orderMatcherUrl: string;
+    cdmServiceUrl:   string;   // state 017: CDM lifecycle read APIs
     tradeFeedUrl:    string;
 }

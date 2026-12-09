@@ -1,6 +1,6 @@
 # Functional Testing Guide
 
-State: `009-order-management-matcher`
+State: `017-cdm-lifecycle-mapping`
 
 This guide captures intended functional behavior for this generated snapshot branch.
 
@@ -18,18 +18,14 @@ This guide captures intended functional behavior for this generated snapshot bra
 ## Smoke Test Commands
 
 ```bash
-./scripts/test-state-009-order-management-matcher.sh
-```
-```bash
-./scripts/test-state-009-order-management-matcher.sh --skip-messaging
-./scripts/test-messaging-009-order-management-matcher.sh
+./scripts/test-state-017-cdm-lifecycle-mapping.sh
 ```
 
 ## Canonical References
 
-- Spec pack: `specs/009-order-management-matcher`
+- Spec pack: `specs/017-cdm-lifecycle-mapping`
 - Runtime guide: [RUN_FROM_CLONE.md](./RUN_FROM_CLONE.md)
 - Snapshot learning guide: [LEARNING.md](./LEARNING.md)
 - Snapshot metadata: [STATE.md](./STATE.md)
 - Canonical Getting Started (main): https://github.com/finos/traderX/blob/main/docs/spec-kit/getting-started-with-traderx.md
-- Canonical SpecKit docs (source commit): https://github.com/finos/traderX/tree/0578f015b61d38c95d1ca5fbbc7a02cadbef1959/docs/spec-kit
+- Canonical SpecKit docs (source commit): https://github.com/finos/traderX/tree/33ba853c403a41790eeeb8541fe2d4604193a61b/docs/spec-kit

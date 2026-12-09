@@ -4,13 +4,13 @@ This branch is an auto-published generated-code snapshot for FINOS TraderX.
 
 ![linux/mac support](https://badgen.net/badge/linux%2Fmac/supported/green?icon=linux) ![windows support](https://badgen.net/badge/windows/not%20supported/red?icon=windows)
 
-- State ID: `009-order-management-matcher`
-- State Title: `Order Management and Matcher`
+- State ID: `017-cdm-lifecycle-mapping`
+- State Title: `CDM Lifecycle, Party and Security Model`
 - Status: `implemented`
-- Suggested Version Tag: `generated/009-order-management-matcher/v1`
-- Source Branch: `codex/pr495-publish-conformance`
-- Source Commit: `0578f015b61d38c95d1ca5fbbc7a02cadbef1959`
-- Generated At (UTC): `2026-11-22T15:33:53Z`
+- Suggested Version Tag: `generated/017-cdm-lifecycle-mapping/v1`
+- Source Branch: ``
+- Source Commit: `33ba853c403a41790eeeb8541fe2d4604193a61b`
+- Generated At (UTC): `2026-12-09T09:49:04Z`
 
 ## State Summary
 
@@ -20,46 +20,40 @@ This branch is an auto-published generated-code snapshot for FINOS TraderX.
 
 ```mermaid
 flowchart LR
-  S_CUR["009-order-management-matcher (current)"]
+  S_CUR["017-cdm-lifecycle-mapping (current)"]
   style S_CUR fill:#2e7d32,stroke:#1b5e20,color:#ffffff,stroke-width:2px
-  S_PREV_008_pricing_awareness_market_data["008-pricing-awareness-market-data"] --> S_CUR
-  click S_PREV_008_pricing_awareness_market_data href "https://github.com/finos/traderX/tree/code%2Fgenerated-state-008-pricing-awareness-market-data" "Open branch"
-  S_CUR --> S_NEXT_010_kubernetes_runtime["010-kubernetes-runtime"]
-  click S_NEXT_010_kubernetes_runtime href "https://github.com/finos/traderX/tree/code%2Fgenerated-state-010-kubernetes-runtime" "Open branch"
-  click S_CUR href "https://github.com/finos/traderX/tree/code%2Fgenerated-state-009-order-management-matcher" "Open current branch"
+  S_PREV_009_order_management_matcher["009-order-management-matcher"] --> S_CUR
+  click S_PREV_009_order_management_matcher href "https://github.com/finos/traderX/tree/code%2Fgenerated-state-009-order-management-matcher" "Open branch"
+  click S_CUR href "https://github.com/finos/traderX/tree/code%2Fgenerated-state-017-cdm-lifecycle-mapping" "Open current branch"
 ```
 
 | Direction | State | Branch | Compare |
 | --- | --- | --- | --- |
-| Previous | `008-pricing-awareness-market-data` | [code/generated-state-008-pricing-awareness-market-data](https://github.com/finos/traderX/tree/code%2Fgenerated-state-008-pricing-awareness-market-data) | 🔍 [compare](https://github.com/finos/traderX/compare/code%2Fgenerated-state-008-pricing-awareness-market-data...code%2Fgenerated-state-009-order-management-matcher) |
-| Next | `010-kubernetes-runtime` | [code/generated-state-010-kubernetes-runtime](https://github.com/finos/traderX/tree/code%2Fgenerated-state-010-kubernetes-runtime) | 🔍 [compare](https://github.com/finos/traderX/compare/code%2Fgenerated-state-009-order-management-matcher...code%2Fgenerated-state-010-kubernetes-runtime) |
+| Previous | `009-order-management-matcher` | [code/generated-state-009-order-management-matcher](https://github.com/finos/traderX/tree/code%2Fgenerated-state-009-order-management-matcher) | 🔍 [compare](https://github.com/finos/traderX/compare/code%2Fgenerated-state-009-order-management-matcher...code%2Fgenerated-state-017-cdm-lifecycle-mapping) |
 
 State sets:
-- Previous states: `008-pricing-awareness-market-data`
-- Next states: `010-kubernetes-runtime`
+- Previous states: `009-order-management-matcher`
+- Next states: `none`
 
 ## Convergence Status
 
-- Convergence state: `true`
-- Convergence level: `C2`
-- Lineage role: `canonical`
+- Convergence state: `false`
+- Convergence level: `none`
+- Lineage role: `optional`
 - Dotted-line parents: `none`
-- Previous convergence milestone: [007-observability-lgtm-compose](https://github.com/finos/traderX/tree/code%2Fgenerated-state-007-observability-lgtm-compose) (🔍 [compare](https://github.com/finos/traderX/compare/code%2Fgenerated-state-007-observability-lgtm-compose...code%2Fgenerated-state-009-order-management-matcher))
-- Next convergence milestone: [012-platform-convergence-c3](https://github.com/finos/traderX/tree/code%2Fgenerated-state-012-platform-convergence-c3) (🔍 [compare](https://github.com/finos/traderX/compare/code%2Fgenerated-state-009-order-management-matcher...code%2Fgenerated-state-012-platform-convergence-c3))
+- Previous convergence milestone: [012-platform-convergence-c3](https://github.com/finos/traderX/tree/code%2Fgenerated-state-012-platform-convergence-c3) (🔍 [compare](https://github.com/finos/traderX/compare/code%2Fgenerated-state-012-platform-convergence-c3...code%2Fgenerated-state-017-cdm-lifecycle-mapping))
+- Next convergence milestone: `none`
 
 ### Convergence Neighborhood
 
 ```mermaid
 flowchart LR
-  C_CUR["009-order-management-matcher (current)"]
+  C_CUR["017-cdm-lifecycle-mapping (current)"]
   style C_CUR fill:#2e7d32,stroke:#1b5e20,color:#ffffff,stroke-width:2px
-  C_PREV_007_observability_lgtm_compose["007-observability-lgtm-compose"] --> C_CUR
-  click C_PREV_007_observability_lgtm_compose href "https://github.com/finos/traderX/tree/code%2Fgenerated-state-007-observability-lgtm-compose" "Open branch"
-  %% compare: https://github.com/finos/traderX/compare/code%2Fgenerated-state-007-observability-lgtm-compose...code%2Fgenerated-state-009-order-management-matcher
-  C_CUR --> C_NEXT_012_platform_convergence_c3["012-platform-convergence-c3"]
-  click C_NEXT_012_platform_convergence_c3 href "https://github.com/finos/traderX/tree/code%2Fgenerated-state-012-platform-convergence-c3" "Open branch"
-  %% compare: https://github.com/finos/traderX/compare/code%2Fgenerated-state-009-order-management-matcher...code%2Fgenerated-state-012-platform-convergence-c3
-  click C_CUR href "https://github.com/finos/traderX/tree/code%2Fgenerated-state-009-order-management-matcher" "Open current branch"
+  C_PREV_012_platform_convergence_c3["012-platform-convergence-c3"] --> C_CUR
+  click C_PREV_012_platform_convergence_c3 href "https://github.com/finos/traderX/tree/code%2Fgenerated-state-012-platform-convergence-c3" "Open branch"
+  %% compare: https://github.com/finos/traderX/compare/code%2Fgenerated-state-012-platform-convergence-c3...code%2Fgenerated-state-017-cdm-lifecycle-mapping
+  click C_CUR href "https://github.com/finos/traderX/tree/code%2Fgenerated-state-017-cdm-lifecycle-mapping" "Open current branch"
 ```
 
 ## Runtime Guidance
@@ -72,20 +66,9 @@ See `RUN_FROM_CLONE.md` for clone-first runtime instructions.
 
 ## Interactive URLs
 
-- UI (ingress): `http://localhost:8080`
-- API explorer (ingress): `http://localhost:8080/api/docs`
-- Grafana dashboards (ingress): `http://localhost:8080/grafana/`
-- Grafana local admin: `http://localhost:3001`
-- Prometheus: `http://localhost:9090`
-- Order matcher health: `http://localhost:18110/health`
-- Order matcher metrics: `http://localhost:18110/metrics`
+- Use `./scripts/status-*.sh` for this state to print active endpoint URLs.
 
-## Grafana Access
 
-- Public dashboards: `http://localhost:8080/grafana/`
-- Local admin URL: `http://localhost:3001`
-- The start script prints the active local admin credential.
-- Default convention: user from `TRADERX_GRAFANA_ADMIN_USER` or `traderx-admin`; password from `TRADERX_GRAFANA_ADMIN_PASSWORD` or `traderx-state-009`.
 
 Detailed clone-first instructions: [RUN_FROM_CLONE.md](./RUN_FROM_CLONE.md)
 Functional validation guide: [FUNCTIONAL_TESTING.md](./FUNCTIONAL_TESTING.md)
@@ -103,12 +86,12 @@ Functional validation guide: [FUNCTIONAL_TESTING.md](./FUNCTIONAL_TESTING.md)
 
 Canonical source-of-truth is maintained in the SpecKit authoring branch, not in this code snapshot branch.
 
-- Feature pack: `specs/009-order-management-matcher`
-- Generation entrypoint: `bash pipeline/generate-state.sh 009-order-management-matcher`
+- Feature pack: `specs/017-cdm-lifecycle-mapping`
+- Generation entrypoint: `bash pipeline/generate-state.sh 017-cdm-lifecycle-mapping`
 - Developer learning guide for this snapshot: [LEARNING.md](./LEARNING.md)
 - Functional validation guide: [FUNCTIONAL_TESTING.md](./FUNCTIONAL_TESTING.md)
 - Snapshot metadata: [STATE.md](./STATE.md), [state.json](./.traderx-state/state.json)
 - Canonical Getting Started (main): https://github.com/finos/traderX/blob/main/docs/spec-kit/getting-started-with-traderx.md
-- Source commit: https://github.com/finos/traderX/commit/0578f015b61d38c95d1ca5fbbc7a02cadbef1959
-- Feature pack at source commit: https://github.com/finos/traderX/tree/0578f015b61d38c95d1ca5fbbc7a02cadbef1959/specs/009-order-management-matcher
-- SpecKit docs at source commit: https://github.com/finos/traderX/tree/0578f015b61d38c95d1ca5fbbc7a02cadbef1959/docs/spec-kit
+- Source commit: https://github.com/finos/traderX/commit/33ba853c403a41790eeeb8541fe2d4604193a61b
+- Feature pack at source commit: https://github.com/finos/traderX/tree/33ba853c403a41790eeeb8541fe2d4604193a61b/specs/017-cdm-lifecycle-mapping
+- SpecKit docs at source commit: https://github.com/finos/traderX/tree/33ba853c403a41790eeeb8541fe2d4604193a61b/docs/spec-kit

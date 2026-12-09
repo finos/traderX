@@ -27,13 +27,13 @@
   },
   "docker": {
     "images": {
-      "nats": "2.14-alpine"
+      "nats": "2.14.10-scratch"
     },
     "runtimeImages": {
       "reference-data": "node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8",
       "trade-feed": "node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8",
       "price-publisher": "node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8",
-      "people-service": "mcr.microsoft.com/dotnet/aspnet:9.0-noble-chiseled-extra@sha256:a14213a1dcdee4dd4873f4f38f6a4e7c7d49857b02245c83b295192c7584a91f"
+      "people-service": "mcr.microsoft.com/dotnet/aspnet:9.0-noble@sha256:d3c3622111a4f6b380975634fb20dd18b5ecf9b230731017e5eb49ddd765db64"
     },
     "infrastructure": {
       "loki": {
@@ -57,16 +57,17 @@
         "recipe": "postgres"
       },
       "grafana": {
-        "image": "grafana/grafana:12.4.15@sha256:2894082f6cf7081aefdc1389265c04000812309208c190d75e8c65f7a30e4b7e"
+        "image": "grafana/grafana:13.4.0-ubuntu@sha256:65d9af843625316b85b9cb89aad4c70f12db7238630a1cc7e66a20fc94205855",
+        "recipe": "grafana"
       },
       "otel-collector": {
         "image": "otel/opentelemetry-collector-contrib:0.165.0@sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea"
       },
       "promtail": {
-        "image": "timberio/vector:0.61.0-alpine@sha256:3bb7ed5152910ed51729e256937b1d8a4bf67ff624e9d565e8e5877bffd015c7"
+        "image": "timberio/vector:0.61.0-distroless-static@sha256:6901c28cc86ed3d41880198dad12ba7b6df83efdf9c61c0c175d23980689a16f"
       },
       "nats-broker": {
-        "image": "nats:2.14-alpine@sha256:c9706755679d8bcf05b4ce275fdd2ac8890058b1535881208a65b3cd613f00bd"
+        "image": "nats:2.14.10-scratch@sha256:7dc8ba8aaab317faddf18761579eda0cb9677bd6f16322240879847875998fc8"
       },
       "edge-proxy": {
         "image": "nginx:alpine-slim@sha256:4c734d33ee731135dc9f2349914a34551c920f4451fca8bb05bf5880eb9079e8"
@@ -96,7 +97,24 @@
         "sourceCommit": "9db7df79d2af105a90d96484e6403e1fda0d011e",
         "goDependencies": [
           "golang.org/x/net@v0.62.0",
-          "github.com/go-jose/go-jose/v4@v4.1.6"
+          "github.com/go-jose/go-jose/v4@v4.1.6",
+          "go.opentelemetry.io/collector/config/configgrpc@v1.71.0",
+          "go.opentelemetry.io/collector/config/confighttp@v1.71.0",
+          "go.opentelemetry.io/collector/confmap/xconfmap@v0.165.0",
+          "github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor@v0.165.0",
+          "github.com/open-telemetry/opentelemetry-collector-contrib/pkg/ottl@v1.4.1",
+          "go.opentelemetry.io/collector/service@v0.165.0",
+          "go.opentelemetry.io/collector/receiver/otlpreceiver@v0.165.0",
+          "github.com/open-telemetry/opentelemetry-collector-contrib/exporter/zipkinexporter@v0.165.0",
+          "github.com/open-telemetry/opentelemetry-collector-contrib/pkg/sampling@v0.165.0",
+          "github.com/open-telemetry/opentelemetry-collector-contrib/pkg/translator/jaeger@v0.165.0",
+          "github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor@v0.165.0",
+          "github.com/open-telemetry/opentelemetry-collector-contrib/processor/spanpruningprocessor@v0.165.0",
+          "github.com/open-telemetry/opentelemetry-collector-contrib/receiver/jaegerreceiver@v0.165.0",
+          "github.com/open-telemetry/opentelemetry-collector-contrib/receiver/kafkareceiver@v0.165.0",
+          "github.com/open-telemetry/opentelemetry-collector-contrib/receiver/zipkinreceiver@v0.165.0",
+          "go.opentelemetry.io/collector/exporter/otlpexporter@v0.165.0",
+          "go.opentelemetry.io/collector/exporter/otlphttpexporter@v0.165.0"
         ],
         "sourceTag": "v3.1.1",
         "version": "3.1.1"
@@ -127,6 +145,9 @@
           "brace-expansion@5.0.12",
           "undici@6.29.1"
         ]
+      },
+      "grafana": {
+        "baseImage": "grafana/grafana:13.4.0-ubuntu@sha256:65d9af843625316b85b9cb89aad4c70f12db7238630a1cc7e66a20fc94205855"
       }
     },
     "buildImages": {
@@ -141,16 +162,19 @@
       "eclipse-temurin:21-jdk": "eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a",
       "eclipse-temurin:21-jre": "eclipse-temurin:21-jre@sha256:0b99b3376fbb50dbf9c0af8535fdd5b8eb0d3fdfc8b1e4967f383b6919f6901a",
       "mcr.microsoft.com/dotnet/sdk:9.0": "mcr.microsoft.com/dotnet/sdk:9.0-noble@sha256:eeaa543fc683baaae7389e83786f749add545f68cd2fecff19212f23a3bec58f",
-      "mcr.microsoft.com/dotnet/aspnet:9.0-noble-chiseled-extra": "mcr.microsoft.com/dotnet/aspnet:9.0-noble-chiseled-extra@sha256:a14213a1dcdee4dd4873f4f38f6a4e7c7d49857b02245c83b295192c7584a91f",
+      "mcr.microsoft.com/dotnet/aspnet:9.0-noble-chiseled-extra": "mcr.microsoft.com/dotnet/aspnet:9.0-noble@sha256:d3c3622111a4f6b380975634fb20dd18b5ecf9b230731017e5eb49ddd765db64",
       "nginx:1.27-alpine": "nginx:alpine-slim@sha256:4c734d33ee731135dc9f2349914a34551c920f4451fca8bb05bf5880eb9079e8",
       "node:20-bookworm": "node:24-bookworm@sha256:8fa96264f302f58bbb13aa7339c541547b56975766ce956c875da149452a3e40",
-      "node:24-bookworm": "node:24-bookworm@sha256:8fa96264f302f58bbb13aa7339c541547b56975766ce956c875da149452a3e40"
+      "node:24-bookworm": "node:24-bookworm@sha256:8fa96264f302f58bbb13aa7339c541547b56975766ce956c875da149452a3e40",
+      "mcr.microsoft.com/dotnet/aspnet:9.0-noble": "mcr.microsoft.com/dotnet/aspnet:9.0-noble@sha256:d3c3622111a4f6b380975634fb20dd18b5ecf9b230731017e5eb49ddd765db64"
     },
     "baseImageRefresh": {
       "eclipse-temurin:21-jdk": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*",
       "eclipse-temurin:21-jre": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*",
       "nginx:alpine": "apk upgrade --no-cache",
-      "mcr.microsoft.com/dotnet/sdk:9.0-noble": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*"
+      "mcr.microsoft.com/dotnet/sdk:9.0-noble": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*",
+      "nginx:alpine-slim": "apk upgrade --no-cache",
+      "mcr.microsoft.com/dotnet/aspnet:9.0-noble": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*"
     }
   },
   "npm": {
@@ -173,7 +197,8 @@
       "puppeteer": "^25.17.0"
     },
     "overrides": {
-      "uuid": "^14.0.0"
+      "uuid": "^14.0.0",
+      "ws": "^8.23.0"
     },
     "resolvedMinimums": {
       "engine.io": "6.6.11"
@@ -187,7 +212,8 @@
       "overrides": {
         "serialize-javascript": "7.1.4",
         "tinypool": "2.2.0",
-        "uuid": "14.0.0"
+        "uuid": "14.0.0",
+        "websocket-driver": "0.8.3"
       },
       "overrideExceptions": {
         "serialize-javascript": {
@@ -207,6 +233,12 @@
           "trackingIssue": 486,
           "reason": "Compatible development server dependencies retain older vulnerable uuid versions.",
           "removeWhen": "All compatible upstream paths resolve uuid >=11.1.1 without override."
+        },
+        "websocket-driver": {
+          "owner": "TraderX maintainers",
+          "trackingIssue": 486,
+          "reason": "Docusaurus development server paths through sockjs and faye-websocket constrain websocket-driver to vulnerable 0.7.x. Pin the patched 0.8.3 release until those upstream ranges advance.",
+          "removeWhen": "All portal upstream paths resolve websocket-driver >=0.8.3 without override."
         }
       },
       "removedDependencies": [

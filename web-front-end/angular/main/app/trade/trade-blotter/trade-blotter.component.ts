@@ -1,10 +1,12 @@
-import { ColDef, GridApi, GridReadyEvent, GetRowIdParams } from 'ag-grid-community';
+import { CellClickedEvent, ColDef, GridApi, GridReadyEvent, GetRowIdParams } from 'ag-grid-community';
 import { Component, Input, OnChanges, OnDestroy, SimpleChanges } from '@angular/core';
 import { Account } from 'main/app/model/account.model';
 import { PositionService } from 'main/app/service/position.service';
 import { Observable } from 'rxjs';
 import { Trade } from '../../model/trade.model';
 import { TradeFeedService } from 'main/app/service/trade-feed.service';
+import { Router } from '@angular/router';
+import { cdmViewPath } from 'main/app/cdm/cdm-presentation';
 
 @Component({
     standalone: false,
@@ -55,10 +57,25 @@ export class TradeBlotterComponent implements OnChanges, OnDestroy {
             headerName: 'EXECUTED',
             field: 'created',
             valueFormatter: ({ value }) => this.toRelativeTime(value)
+        },
+        {
+            // State 017: the trade's FINOS CDM lineage (cdm:trade:<id>).
+            headerName: 'CDM',
+            colId: 'cdm',
+            minWidth: 80,
+            cellRenderer: () => '<button class="btn btn-link btn-sm p-0" title="Open the CDM lineage of this trade">CDM</button>'
         }
     ];
 
-    constructor(private tradeFeed: TradeFeedService, private tradeService: PositionService) { }
+    constructor(private tradeFeed: TradeFeedService, private tradeService: PositionService, private router: Router) { }
+
+    onCellClicked(event: CellClickedEvent): void {
+        const tradeId = event?.data?.id;
+        if (event?.colDef?.colId !== 'cdm' || !tradeId) {
+            return;
+        }
+        this.router.navigate(cdmViewPath('trade', String(tradeId), (event.data as any).cdmRef));
+    }
 
     ngOnChanges(change: SimpleChanges) {
         const scopeChanged =

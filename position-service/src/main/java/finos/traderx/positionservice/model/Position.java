@@ -49,4 +49,17 @@ public class Position {
   public void setUpdated(Date updated) {
     this.updated = updated;
   }
+
+  /**
+   * State 017: the position's CDM reference, {@code cdm:position:<accountId>:<security>}
+   * (derived from the key, not stored). It resolves at cdm-service
+   * {@code /cdm/resolve/{cdmRef}} once the position's trades are in CDM. Optional and additive:
+   * {@code null} without an account id or security.
+   */
+  public String getCdmRef() {
+    if (accountId == null || security == null) {
+      return null;
+    }
+    return "cdm:position:" + accountId + ":" + security;
+  }
 }

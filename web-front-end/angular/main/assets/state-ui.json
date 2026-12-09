@@ -1,10 +1,10 @@
 {
-  "stateId": "009-order-management-matcher",
-  "stateTitle": "Order Management and Matcher",
+  "stateId": "017-cdm-lifecycle-mapping",
+  "stateTitle": "CDM Lifecycle, Party and Security Model",
   "stateTrack": "functional",
-  "generatedAtUtc": "2026-11-22T15:33:53Z",
-  "sourceBranch": "code/generated-state-009-order-management-matcher",
-  "sourceBranchUrl": "https://github.com/finos/traderX/tree/code/generated-state-009-order-management-matcher",
+  "generatedAtUtc": "2026-12-09T09:49:04Z",
+  "sourceBranch": "code/generated-state-017-cdm-lifecycle-mapping",
+  "sourceBranchUrl": "https://github.com/finos/traderX/tree/code/generated-state-017-cdm-lifecycle-mapping",
   "lineageLinkUrl": "https://github.com/finos/traderX/blob/main/docs/learning-paths/index.md",
   "apiExplorerUrl": "/api/docs",
   "pubSubInspectorUrl": "/api/docs/pubsub-inspector.html",
@@ -15,6 +15,13 @@
     "pubSubInspector": true
   },
   "previousStates": [
+    {
+      "id": "009-order-management-matcher",
+      "title": "Order Management and Matcher",
+      "sourceBranch": "code/generated-state-009-order-management-matcher",
+      "sourceBranchUrl": "https://github.com/finos/traderX/tree/code/generated-state-009-order-management-matcher",
+      "summary": "Introduces Order Management and Matcher on the functional track."
+    },
     {
       "id": "008-pricing-awareness-market-data",
       "title": "Pricing Awareness and Market Data Streaming",

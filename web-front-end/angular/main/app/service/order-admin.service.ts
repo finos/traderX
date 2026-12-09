@@ -22,6 +22,17 @@ export class OrderAdminService {
         );
     }
 
+    /** Orders of any status (`all`, `open` or an order status), newest update first. */
+    getOrders(accountId?: number, status = 'all'): Observable<OrderRecord[]> {
+        const params = [`status=${encodeURIComponent(status)}`];
+        if (accountId != null) {
+            params.push(`accountId=${accountId}`);
+        }
+        return this.http.get<OrderRecord[]>(`${this.ordersUrl}?${params.join('&')}`).pipe(
+            catchError(this.handleError)
+        );
+    }
+
     createOrder(order: OrderCreateRequest): Observable<OrderRecord> {
         return this.http.post<OrderRecord>(this.ordersUrl, order).pipe(
             catchError(this.handleError)

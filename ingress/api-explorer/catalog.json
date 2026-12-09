@@ -1,6 +1,6 @@
 {
-  "generatedAtUtc": "2026-11-22T15:33:32.837Z",
-  "stateId": "009-order-management-matcher",
+  "generatedAtUtc": "2026-12-09T09:46:53.893Z",
+  "stateId": "017-cdm-lifecycle-mapping",
   "mountPath": "/api/docs",
   "pubSubInspectorEnabled": true,
   "services": [
@@ -66,6 +66,15 @@
       "runtimeBasePath": "/order-matcher",
       "contractUrl": null,
       "interactive": true
+    },
+    {
+      "id": "cdm-service",
+      "name": "CDM Service",
+      "specUrl": "/api/docs/contracts/cdm-service-openapi.yaml",
+      "runtimeSpecPath": null,
+      "runtimeBasePath": null,
+      "contractUrl": "/api/docs/contracts/cdm-service-openapi.yaml",
+      "interactive": false
     }
   ],
   "messagingSubjects": [
@@ -110,6 +119,41 @@
       "wildcard": false,
       "parameterized": false,
       "prefillPattern": "/orders"
+    },
+    {
+      "subject": "/trades/booked",
+      "pattern": "/trades/booked",
+      "wildcard": false,
+      "parameterized": false,
+      "prefillPattern": "/trades/booked"
+    },
+    {
+      "subject": "/orders/rejected",
+      "pattern": "/orders/rejected",
+      "wildcard": false,
+      "parameterized": false,
+      "prefillPattern": "/orders/rejected"
+    },
+    {
+      "subject": "cdm.workflow",
+      "pattern": "cdm.workflow",
+      "wildcard": false,
+      "parameterized": false,
+      "prefillPattern": "cdm.workflow"
+    },
+    {
+      "subject": "cdm.events",
+      "pattern": "cdm.events",
+      "wildcard": false,
+      "parameterized": false,
+      "prefillPattern": "cdm.events"
+    },
+    {
+      "subject": "cdm.tradestate",
+      "pattern": "cdm.tradestate",
+      "wildcard": false,
+      "parameterized": false,
+      "prefillPattern": "cdm.tradestate"
     }
   ]
 }

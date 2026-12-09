@@ -85,4 +85,13 @@ public class Trade {
   public void setCreated(Date created) {
     this.created = created;
   }
+
+  /**
+   * State 017: the trade's CDM reference, {@code cdm:trade:<id>} (derived from the id, not
+   * stored). It resolves at cdm-service {@code /cdm/resolve/{cdmRef}} once the trade is in CDM.
+   * Optional and additive: {@code null} without an id.
+   */
+  public String getCdmRef() {
+    return id == null ? null : "cdm:trade:" + id;
+  }
 }

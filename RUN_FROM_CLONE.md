@@ -1,43 +1,22 @@
 # Run From Clone
 
-Prerequisites:
-- Docker Desktop (or Docker Engine + Compose plugin)
-
-Start:
+Requires Docker with Compose v2, bash, curl and jq on Linux/macOS.
+Run one TraderX state at a time because host ports overlap.
 
 ```bash
-./scripts/start-state-009-order-management-matcher-generated.sh
-./scripts/start-state-009-order-management-matcher-generated.sh --skip-build
+./start-env.sh --dry-run
+./start-env.sh
+./status-env.sh
+./test-env.sh
+./stop-env.sh
 ```
 
-Endpoints:
-- UI / ingress: `http://localhost:8080`
-- API explorer (ingress): `http://localhost:8080/api/docs`
-- Ingress health: `http://localhost:8080/health`
-- Order matcher health: `http://localhost:18110/health`
-- Grafana dashboards: `http://localhost:8080/grafana/`
-- Grafana local admin: `http://localhost:3001`
-- Prometheus: `http://localhost:9090`
-
-Grafana access:
-- Dashboards are anonymous Viewer surfaces through ingress.
-- The start script prints the active local admin credential.
-- Default convention: user from `TRADERX_GRAFANA_ADMIN_USER` or `traderx-admin`; password from `TRADERX_GRAFANA_ADMIN_PASSWORD` or `traderx-state-009`.
-
-Smoke test:
-
-```bash
-./scripts/test-state-009-order-management-matcher.sh
-./scripts/test-state-009-order-management-matcher.sh --skip-messaging
-./scripts/test-messaging-009-order-management-matcher.sh
-```
-
-Status / stop:
-
-```bash
-./scripts/status-state-009-order-management-matcher-generated.sh
-./scripts/stop-state-009-order-management-matcher-generated.sh
-```
+The first start builds the application images locally. Use `--reset-data` only
+when intentionally deleting this state's existing database.
+UI: http://localhost:8080/cdm; API explorer: http://localhost:8080/api/docs.
+The reconnect test uses a temporary NET_ADMIN helper container and restores its
+network rule on exit. CDM owns reference data; order/trade lifecycle mirroring
+is asynchronous and reconciles after NATS reconnection.
 
 ## Stable Entrypoints
 
