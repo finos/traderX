@@ -166,7 +166,7 @@ echo "[check] state 017 retains CDM runtime and standalone golden inputs"
 STATE_ID="017-cdm-lifecycle-mapping"
 cdm_fixture="${TMP_DIR}/cdm"
 make_state_012_fixture "${cdm_fixture}"
-mkdir -p "${cdm_fixture}/cdm-service/contracts/examples" "${cdm_fixture}/cdm-lifecycle-mapping" "${cdm_fixture}/postgres-database-replacement"
+mkdir -p "${cdm_fixture}/cdm-service/contracts/examples" "${cdm_fixture}/cdm-lifecycle-mapping" "${cdm_fixture}/postgres-database-replacement" "${cdm_fixture}/order-management-matcher"
 touch "${cdm_fixture}/cdm-service/build.gradle" "${cdm_fixture}/cdm-lifecycle-mapping/docker-compose.yml"
 cp "${ROOT}/specs/${STATE_ID}/contracts/examples/order-proposed.json" "${cdm_fixture}/cdm-service/contracts/examples/"
 run_publish_fixture "${cdm_fixture}" >/dev/null
