@@ -458,6 +458,9 @@ snapshot_keep_paths_for_state() {
   009-order-management-matcher)
     printf '%s\n' "${ORDER_COMPONENT_DIRS[@]}" "ingress" "order-management-matcher" "postgres-database-replacement" ".github" "runtime"
     ;;
+    017-cdm-lifecycle-mapping)
+      printf '%s\n' "${ORDER_COMPONENT_DIRS[@]}" "ingress" "order-management-matcher" "postgres-database-replacement" "cdm-lifecycle-mapping" "cdm-service" ".github"
+      ;;
     010-kubernetes-runtime)
       printf '%s\n' "${C2_COMPONENT_DIRS[@]}" "api-explorer" "kubernetes-runtime" ".github"
       ;;
@@ -524,6 +527,16 @@ prune_snapshot_for_state() {
 }
 
 prune_snapshot_for_state
+
+if [[ "${STATE_ID}" == "017-cdm-lifecycle-mapping" ]]; then
+  for required_cdm in cdm-service/build.gradle cdm-lifecycle-mapping/docker-compose.yml \
+    cdm-service/contracts/examples/order-proposed.json; do
+    [[ -f "${SNAPSHOT_DIR}/${required_cdm}" ]] || {
+      echo "[fail] missing published CDM input: ${required_cdm}"
+      exit 1
+    }
+  done
+fi
 
 if (( 10#${state_num} >= 9 )); then
   for required_conformance in run.py reference_adapter.py nonfunctional-requirements.md fresh-init.sql legacy-orderbook.sql; do
@@ -1542,7 +1555,7 @@ link_snapshot_component() {
 extract_script_dependencies_from_file() {
   local script_path="$1"
   [[ -f "${script_path}" ]] || return 0
-  sed -nE 's#.*\/scripts\/([A-Za-z0-9._-]+\.sh).*#\1#p' "${script_path}" | sort -u
+  sed -nE 's#.*\/scripts\/([A-Za-z0-9._/-]+\.sh).*#\1#p' "${script_path}" | sort -u
 }
 
 COPIED_SNAPSHOT_SCRIPTS=""
@@ -1560,7 +1573,7 @@ copy_snapshot_script_with_deps() {
   if [[ -f "${snapshot_script}" ]]; then
     source_script="${snapshot_script}"
   elif [[ -f "${ROOT}/scripts/${script_name}" ]]; then
-    mkdir -p "${SNAPSHOT_DIR}/scripts"
+    mkdir -p "$(dirname "${snapshot_script}")"
     cp "${ROOT}/scripts/${script_name}" "${snapshot_script}"
     chmod +x "${snapshot_script}" 2>/dev/null || true
     source_script="${snapshot_script}"
@@ -2065,6 +2078,20 @@ install_state_compose_clone_harness() {
   )"
   if [[ -n "${messaging_script}" ]]; then
     copy_snapshot_script_with_deps "${messaging_script}"
+  fi
+
+  if [[ "${state_id}" == "017-cdm-lifecycle-mapping" ]]; then
+    # Published snapshots have flat component roots and no generation pipeline.
+    python3 - "${SNAPSHOT_DIR}" <<'PY_SNAPSHOT'
+from pathlib import Path
+import sys
+root = Path(sys.argv[1])
+for path in (root / "scripts").glob("*-state-017-*.sh"):
+    source = path.read_text()
+    source = source.replace("${GENERATED_ROOT}/code/target-generated", "${REPO_ROOT}")
+    source = source.replace("set -euo pipefail", "set -euo pipefail\nexport TRADERX_LOCAL_RUNTIME_SCRIPT=1\nexport TRADERX_SKIP_GENERATE=1", 1)
+    path.write_text(source)
+PY_SNAPSHOT
   fi
 
   if [[ "${state_id}" == "012-platform-convergence-c3" ]]; then
@@ -3277,6 +3304,29 @@ Status / stop:
 ```
 EOF
       ;;
+    017-cdm-lifecycle-mapping)
+      cat > "${SNAPSHOT_DIR}/RUN_FROM_CLONE.md" <<'EOF'
+# Run From Clone
+
+Requires Docker with Compose v2, bash, curl and jq on Linux/macOS.
+Run one TraderX state at a time because host ports overlap.
+
+```bash
+./start-env.sh --dry-run
+./start-env.sh
+./status-env.sh
+./test-env.sh
+./stop-env.sh
+```
+
+The first start builds the application images locally. Use `--reset-data` only
+when intentionally deleting this state's existing database.
+UI: http://localhost:8080/cdm; API explorer: http://localhost:8080/api/docs.
+The reconnect test uses a temporary NET_ADMIN helper container and restores its
+network rule on exit. CDM owns reference data; order/trade lifecycle mirroring
+is asynchronous and reconciles after NATS reconnection.
+EOF
+      ;;
     *)
       cat > "${SNAPSHOT_DIR}/RUN_FROM_CLONE.md" <<'EOF'
 # Run From Clone
@@ -3842,7 +3892,7 @@ case "${STATE_ID}" in
   004-containerized-compose-runtime)
     install_containerized_clone_harness
     ;;
-  005-postgres-database-replacement|006-messaging-nats-replacement|007-observability-lgtm-compose|008-pricing-awareness-market-data|009-order-management-matcher)
+  005-postgres-database-replacement|006-messaging-nats-replacement|007-observability-lgtm-compose|008-pricing-awareness-market-data|009-order-management-matcher|017-cdm-lifecycle-mapping)
     install_state_compose_clone_harness "${STATE_ID}"
     ;;
   010-kubernetes-runtime)

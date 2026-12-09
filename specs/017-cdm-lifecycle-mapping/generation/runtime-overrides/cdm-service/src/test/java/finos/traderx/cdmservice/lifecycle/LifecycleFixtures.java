@@ -174,6 +174,10 @@ public final class LifecycleFixtures {
         return dir.resolve(relative);
       }
     }
+    Path bundled = Paths.get("contracts", "examples");
+    if (Files.isDirectory(bundled)) {
+      return bundled;
+    }
     throw new IllegalStateException("cannot find " + relative + " above "
         + Paths.get("").toAbsolutePath() + "; set -Dcdm.goldenDir");
   }

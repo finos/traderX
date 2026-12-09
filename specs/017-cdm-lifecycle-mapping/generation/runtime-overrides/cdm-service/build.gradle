@@ -93,5 +93,6 @@ static File findGoldenDir(File start) {
       return new File(pack, 'contracts/examples')
     }
   }
-  return null
+  File bundled = new File(start, 'contracts/examples')
+  return bundled.isDirectory() ? bundled : null
 }

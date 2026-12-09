@@ -417,7 +417,7 @@
         "009-order-management-matcher"
       ],
       "generation": {
-        "mode": "planned",
+        "mode": "implemented",
         "entrypoint": "bash pipeline/generate-state.sh 017-cdm-lifecycle-mapping",
         "runtime": "./scripts/start-state-017-cdm-lifecycle-mapping-generated.sh"
       },
