@@ -70,7 +70,7 @@ class ImagePolicyTests(unittest.TestCase):
                 self.assertIn(f'traderx-remediation/postgres:{number:03d}', compose)
                 self.assertIn('FROM postgres:16-alpine@sha256:', (self.target / 'database/Dockerfile.compose').read_text())
                 if number >= 7:
-                    self.assertIn('timberio/vector:0.61.0-alpine@sha256:', compose)
+                    self.assertIn(self.policy['docker']['infrastructure']['promtail']['image'], compose)
                     self.assertNotIn('image: grafana/promtail:', compose)
                     self.assertIn('--web.external-url=/prometheus', compose)
                     self.assertIn('--web.route-prefix=/', compose)

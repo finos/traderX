@@ -57,16 +57,16 @@
         "recipe": "postgres"
       },
       "grafana": {
-        "image": "grafana/grafana:12.4.15@sha256:2894082f6cf7081aefdc1389265c04000812309208c190d75e8c65f7a30e4b7e"
+        "image": "grafana/grafana:13.4.0-ubuntu@sha256:65d9af843625316b85b9cb89aad4c70f12db7238630a1cc7e66a20fc94205855"
       },
       "otel-collector": {
         "image": "otel/opentelemetry-collector-contrib:0.165.0@sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea"
       },
       "promtail": {
-        "image": "timberio/vector:0.61.0-alpine@sha256:3bb7ed5152910ed51729e256937b1d8a4bf67ff624e9d565e8e5877bffd015c7"
+        "image": "timberio/vector:0.61.0-distroless-static@sha256:6901c28cc86ed3d41880198dad12ba7b6df83efdf9c61c0c175d23980689a16f"
       },
       "nats-broker": {
-        "image": "nats:2.14-alpine@sha256:c9706755679d8bcf05b4ce275fdd2ac8890058b1535881208a65b3cd613f00bd"
+        "image": "nats:2.14.10-scratch@sha256:7dc8ba8aaab317faddf18761579eda0cb9677bd6f16322240879847875998fc8"
       },
       "edge-proxy": {
         "image": "nginx:alpine-slim@sha256:4c734d33ee731135dc9f2349914a34551c920f4451fca8bb05bf5880eb9079e8"
