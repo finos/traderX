@@ -21,12 +21,20 @@ set -euo pipefail
 #                               proposed -> rejected with the venue's rejectedReason; no order exists
 #   (j) market order            fills at once at the market price; the CDM proposal instructs no price
 #                               (lineage reads Market), the fill's trade carries it; force-fill refused
+#   (k) NATS reconnect          only cdm-service's NATS connection is cut (its HTTP reference data and
+#                               every other service stay up); a direct trade, a fill, a cancel and a
+#                               new open order are missed; on reconnect the reconciliation rebuilds
+#                               them without restarting cdm-service; a second reconnect adds nothing
+#                               (Ruling R79; needs docker)
 #   (f) validation              nothing INVALID or NOT_QUALIFIED, no BusinessEvent rows, no failure rows
 #
 # Prerequisites: bash, curl, jq, and a running 017 stack
 # (./scripts/start-state-017-cdm-lifecycle-mapping-generated.sh --reset-data). (g) also needs the
 # docker CLI to stop/start cdm-service and pause/unpause trade-processor in compose project
-# ${COMPOSE_PROJECT_NAME:-traderx-state-017}; set TRADERX_CDM_SKIP_OUTAGE=1 to skip it.
+# ${COMPOSE_PROJECT_NAME:-traderx-state-017}; set TRADERX_CDM_SKIP_OUTAGE=1 to skip it. (k) needs
+# docker to run a short-lived helper container in cdm-service's network namespace (NET_ADMIN, image
+# TRADERX_CDM_NETFAULT_IMAGE) that rejects only its TCP traffic to NATS port 4222; set
+# TRADERX_CDM_SKIP_RECONNECT=1 to skip it.
 # Every CDM assertion polls for up to TRADERX_CDM_POLL_TIMEOUT_SECONDS (default 15) because
 # cdm-service builds CDM objects asynchronously from NATS events.
 # Prints one [pass]/[fail] line per assertion and exits non-zero if any assertion fails.
@@ -44,6 +52,9 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GENERATED_ROOT="${TRADERX_GENERATED_ROOT:-${REPO_ROOT}/generated}"
 STACK_PROJECT="${COMPOSE_PROJECT_NAME:-traderx-state-017}"
 SKIP_OUTAGE="${TRADERX_CDM_SKIP_OUTAGE:-0}"
+SKIP_RECONNECT="${TRADERX_CDM_SKIP_RECONNECT:-0}"
+# alpine 3.20; iptables is added at run time. Pinned by digest like the stack's images.
+NETFAULT_IMAGE="${TRADERX_CDM_NETFAULT_IMAGE:-alpine@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc}"
 
 usage() {
   cat <<EOF_USAGE
@@ -53,7 +64,8 @@ Runs the state 017 CDM lifecycle scenarios against a running stack (default ${IN
 Environment: TRADERX_TEST_ACCOUNT_ID (${ACCOUNT_ID}), TRADERX_TEST_TICKER (${TICKER}),
 TRADERX_TEST_LOGON_ID (${PERSON_LOGON_ID}), TRADERX_CDM_POLL_TIMEOUT_SECONDS (${POLL_TIMEOUT_SECONDS}),
 TRADERX_CDM_BACKFILL_TIMEOUT_SECONDS (${BACKFILL_TIMEOUT_SECONDS}),
-COMPOSE_PROJECT_NAME (${STACK_PROJECT}, for (g)), TRADERX_CDM_SKIP_OUTAGE (${SKIP_OUTAGE}; 1 skips (g)).
+COMPOSE_PROJECT_NAME (${STACK_PROJECT}, for (g) and (k)), TRADERX_CDM_SKIP_OUTAGE (${SKIP_OUTAGE}; 1 skips (g)),
+TRADERX_CDM_SKIP_RECONNECT (${SKIP_RECONNECT}; 1 skips (k)), TRADERX_CDM_NETFAULT_IMAGE (${NETFAULT_IMAGE}).
 EOF_USAGE
 }
 
@@ -938,8 +950,14 @@ compose_container() {
     --filter "label=com.docker.compose.service=$1" 2>/dev/null | head -n 1
 }
 
-# restore_stack: cdm-service running, trade-processor unpaused (idempotent; used by the EXIT trap).
+# restore_stack: cdm-service running and connected to NATS, trade-processor unpaused
+# (idempotent; used by the EXIT trap).
 restore_stack() {
+  nats_heal_cdm
+  if [[ -n "${NETFAULT_CONTAINER}" ]]; then
+    docker rm -f "${NETFAULT_CONTAINER}" >/dev/null 2>&1 || true
+    NETFAULT_CONTAINER=""
+  fi
   if [[ -n "${TRADE_PROCESSOR_CONTAINER}" ]]; then
     docker unpause "${TRADE_PROCESSOR_CONTAINER}" >/dev/null 2>&1 || true
   fi
@@ -1130,6 +1148,324 @@ scenario_g() {
   fi
 }
 
+# --- (k) NATS reconnect (Ruling R79) ----------------------------------------------------------
+
+NETFAULT_CONTAINER=""
+NETFAULT_RULE=(OUTPUT -p tcp --dport 4222 -j REJECT --reject-with tcp-reset)
+RECONNECT_TRADE_ID=""
+RECONNECT_ORDER_ID=""
+RECONNECT_OPEN_ORDER_ID=""
+
+# nats_isolate_cdm / nats_heal_cdm: add / remove the rule in cdm-service's network namespace that
+# rejects its TCP traffic to NATS (port 4222) with a reset. Only cdm-service's NATS socket is
+# affected: its HTTP endpoints and database, and every other service's NATS connection, stay up.
+# The open socket fails on cdm-service's next write (its client PING, every 10s) and reconnects
+# are refused until the rule is removed.
+nats_isolate_cdm() {
+  docker exec "${NETFAULT_CONTAINER}" iptables -I "${NETFAULT_RULE[@]}" >/dev/null 2>&1
+}
+nats_heal_cdm() {
+  if [[ -n "${NETFAULT_CONTAINER}" ]]; then
+    while docker exec "${NETFAULT_CONTAINER}" iptables -D "${NETFAULT_RULE[@]}" >/dev/null 2>&1; do :; done
+  fi
+}
+
+# cdm_nats_connected: true if cdm-service reports its lifecycle NATS client CONNECTED. (cdm-service's
+# own view: the broker keeps listing a client whose socket died until its own PING times out.)
+cdm_nats_connected() {
+  local body
+  body="$(curl -sS --max-time 5 "${CDM}/cdm/validation-summary" 2>/dev/null)" || return 1
+  jq -e '.nats.status == "CONNECTED"' <<<"${body}" >/dev/null 2>&1
+}
+
+# wait_cdm_nats CONNECTED(true|false) SECONDS: polls until cdm-service's NATS client is (or is no
+# longer) connected.
+wait_cdm_nats() {
+  local want="$1" deadline=$((SECONDS + $2))
+  while (( SECONDS < deadline )); do
+    if cdm_nats_connected; then
+      [[ "${want}" == "true" ]] && return 0
+    else
+      [[ "${want}" == "false" ]] && return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+# reconciliation_runs: completed reconciliation runs reported by cdm-service (empty on error).
+reconciliation_runs() {
+  fetch GET "${CDM}/cdm/validation-summary"
+  [[ "${STATUS}" == "200" ]] && jq_out "${BODY}" '.reconciliation.completedRuns'
+}
+
+# k_disconnect LABEL: isolates cdm-service from NATS and waits until the broker has dropped it.
+k_disconnect() {
+  if ! nats_isolate_cdm; then
+    fail "(k) $1: cdm-service's NATS traffic rejected" "iptables in ${NETFAULT_CONTAINER} failed"
+    return 1
+  fi
+  if wait_cdm_nats false 60; then
+    pass "(k) $1: cdm-service's NATS client lost its connection (nats.status no longer CONNECTED)"
+  else
+    fail "(k) $1: cdm-service's NATS client lost its connection" "still CONNECTED after 60s"
+    return 1
+  fi
+}
+
+# k_reconnect LABEL RUNS_BEFORE: removes the isolation and waits for cdm-service to reconnect and
+# finish a reconciliation run triggered by the reconnect.
+k_reconnect() {
+  nats_heal_cdm
+  if wait_cdm_nats true 60; then
+    pass "(k) $1: cdm-service reconnected to NATS (same process, not restarted)"
+  else
+    fail "(k) $1: cdm-service reconnected to NATS" "nats.status not CONNECTED after 60s"
+    return 1
+  fi
+  local saved="${POLL_TIMEOUT_SECONDS}" rc=0
+  POLL_TIMEOUT_SECONDS="${BACKFILL_TIMEOUT_SECONDS}"
+  expect "(k) $1: a reconciliation run triggered by the reconnect completed" \
+    "${CDM}/cdm/validation-summary" \
+    '.reconciliation.completedRuns > $before and .reconciliation.lastTrigger == "reconnected"
+     and .reconciliation.state == "idle" and .reconciliation.consecutiveFailures == 0' \
+    --argjson before "$2" || rc=1
+  POLL_TIMEOUT_SECONDS="${saved}"
+  return "${rc}"
+}
+
+# scenario_k: runs (k), then always removes the isolation and the helper, and waits for
+# cdm-service to be back on NATS, so the later scenarios never run against an isolated service.
+scenario_k() {
+  local rc=0
+  k_run || rc=$?
+  if [[ -n "${NETFAULT_CONTAINER}" ]]; then
+    nats_heal_cdm
+    docker rm -f "${NETFAULT_CONTAINER}" >/dev/null 2>&1 || true
+    NETFAULT_CONTAINER=""
+    wait_cdm_nats true 60 || fail "(k) cleanup: cdm-service back on NATS" "not CONNECTED after 60s"
+    # Let the reconnect's reconciliation finish before the later scenarios take their own reads.
+    local deadline=$((SECONDS + BACKFILL_TIMEOUT_SECONDS))
+    while (( SECONDS < deadline )); do
+      fetch GET "${CDM}/cdm/validation-summary"
+      jq_true "${BODY}" '.reconciliation.state == "idle"' && break
+      sleep 1
+    done
+  fi
+  return "${rc}"
+}
+
+k_run() {
+  echo "[check] (k) NATS reconnect: events missed while only cdm-service is disconnected are reconciled"
+  if [[ "${SKIP_RECONNECT}" == "1" ]]; then
+    echo "[info] (k) skipped (TRADERX_CDM_SKIP_RECONNECT=1)"
+    return
+  fi
+  if ! command -v docker >/dev/null 2>&1; then
+    fail "(k) docker CLI available to isolate cdm-service from NATS" "set TRADERX_CDM_SKIP_RECONNECT=1 to skip (k)"
+    return
+  fi
+  CDM_CONTAINER="$(compose_container cdm-service)"
+  if [[ -z "${CDM_CONTAINER}" ]]; then
+    fail "(k) running cdm-service container in compose project ${STACK_PROJECT}" \
+      "set COMPOSE_PROJECT_NAME, or TRADERX_CDM_SKIP_RECONNECT=1 to skip (k)"
+    return
+  fi
+  if ! wait_cdm_nats true 30; then
+    fail "(k) cdm-service reports its NATS client CONNECTED" "$(head -c 300 <<<"${BODY}")"
+    return
+  fi
+  pass "(k) cdm-service reports its NATS client CONNECTED"
+  local runs0 started0
+  runs0="$(reconciliation_runs)"
+  if [[ -z "${runs0}" || "${runs0}" == "null" ]]; then
+    fail "(k) /cdm/validation-summary reports reconciliation progress" "$(head -c 300 <<<"${BODY}")"
+    return
+  fi
+  started0="$(docker inspect -f '{{.State.StartedAt}}' "${CDM_CONTAINER}" 2>/dev/null)"
+
+  # From here on the stack is restored whatever happens.
+  trap 'restore_stack; rm -rf "${WORK_DIR}"' EXIT
+  NETFAULT_CONTAINER="$(docker run -d --rm --network "container:${CDM_CONTAINER}" --cap-add NET_ADMIN \
+    --label "traderx.test=state-017-netfault" "${NETFAULT_IMAGE}" \
+    sh -c 'apk add -q --no-cache iptables >/dev/null && touch /ready && exec sleep 1800' 2>/dev/null)"
+  local ready=0 i
+  for i in $(seq 1 60); do
+    if [[ -n "${NETFAULT_CONTAINER}" ]] && docker exec "${NETFAULT_CONTAINER}" test -f /ready 2>/dev/null; then
+      ready=1
+      break
+    fi
+    sleep 1
+  done
+  if (( ready == 0 )); then
+    fail "(k) network fault helper ready (${NETFAULT_IMAGE} with iptables)" \
+      "$(docker logs "${NETFAULT_CONTAINER}" 2>&1 | tail -n 3)"
+    return
+  fi
+
+  # --- cycle 1: trading continues while cdm-service is disconnected ---
+  k_disconnect "cycle 1" || return
+  expect "(k) cycle 1: cdm-service still answers HTTP (reference data stays available)" \
+    "${CDM}/health" '.status == "ok"' || return
+
+  fetch GET "${INGRESS_URL}/position-service/trades/${ACCOUNT_ID}"
+  local before
+  before="$(jq_out "${BODY}" '[.[].id]')"
+  fetch POST "${INGRESS_URL}/trade-service/trade/" \
+    "$(jq -n -c --argjson a "${ACCOUNT_ID}" --arg s "${TICKER}" \
+      '{accountId: $a, security: $s, side: "Buy", quantity: 11}')"
+  if [[ "${STATUS}" == "200" ]]; then
+    pass "(k) cycle 1: trade-service accepts a direct trade while cdm-service is disconnected"
+  else
+    fail "(k) cycle 1: trade-service accepts a direct trade" "HTTP ${STATUS}: ${BODY}"
+  fi
+  local new_trades='[.[] | select((.id as $id | $before | any(. == $id) | not)
+      and .security == $s and .side == "Buy" and .quantity == 11)]'
+  if expect "(k) cycle 1: the direct trade is booked by trade-processor" \
+    "${INGRESS_URL}/position-service/trades/${ACCOUNT_ID}" "${new_trades} | length > 0" \
+    --argjson before "${before}" --arg s "${TICKER}"; then
+    RECONNECT_TRADE_ID="$(jq_out "${BODY}" "${new_trades}[0].id" -r --argjson before "${before}" --arg s "${TICKER}")"
+  fi
+
+  local limit
+  limit="$(limit_at 0.5)"
+  create_order 600 "${limit}"
+  RECONNECT_ORDER_ID="${ORDER_ID}"
+  if [[ -n "${RECONNECT_ORDER_ID}" ]]; then
+    pass "(k) cycle 1: order of 600 accepted by the matcher: ${RECONNECT_ORDER_ID}"
+    fetch GET "${INGRESS_URL}/position-service/trades/${ACCOUNT_ID}"
+    before="$(jq_out "${BODY}" '[.[].id]')"
+    fetch POST "${INGRESS_URL}/order-matcher/orders/${RECONNECT_ORDER_ID}/force-fill?quantity=200"
+    if [[ "${STATUS}" == "200" ]] && jq_true "${BODY}" '.status == "PARTIALLY_FILLED"'; then
+      pass "(k) cycle 1: force-fill 200: PARTIALLY_FILLED"
+    else
+      fail "(k) cycle 1: force-fill 200" "HTTP ${STATUS}: ${BODY}"
+    fi
+    expect "(k) cycle 1: the fill is booked by trade-processor" \
+      "${INGRESS_URL}/position-service/trades/${ACCOUNT_ID}" \
+      '[.[] | select((.id as $id | $before | index($id) | not) and .security == $s and .side == "Buy"
+        and .quantity == 200)] | length == 1' --argjson before "${before:-[]}" --arg s "${TICKER}"
+    fetch POST "${INGRESS_URL}/order-matcher/orders/${RECONNECT_ORDER_ID}/cancel"
+    if [[ "${STATUS}" == "200" ]] && jq_true "${BODY}" \
+      '.status == "CANCELED" and .filledQuantity == 200 and .canceledQuantity == 400'; then
+      pass "(k) cycle 1: cancel: CANCELED, filledQuantity 200, canceledQuantity 400"
+    else
+      fail "(k) cycle 1: cancel" "HTTP ${STATUS}: ${BODY}"
+    fi
+  else
+    fail "(k) cycle 1: order of 600 accepted by the matcher" "HTTP ${STATUS}: ${BODY}"
+  fi
+  create_order 100 "${limit}"
+  RECONNECT_OPEN_ORDER_ID="${ORDER_ID}"
+  if [[ -n "${RECONNECT_OPEN_ORDER_ID}" ]]; then
+    pass "(k) cycle 1: order of 100 left open: ${RECONNECT_OPEN_ORDER_ID}"
+  else
+    fail "(k) cycle 1: order of 100 accepted by the matcher" "HTTP ${STATUS}: ${BODY}"
+  fi
+
+  # The events were published while cdm-service was disconnected: nothing reached CDM.
+  sleep 3
+  if [[ -n "${RECONNECT_TRADE_ID}" ]]; then
+    fetch GET "${CDM}/cdm/trades/${RECONNECT_TRADE_ID}/lineage"
+    if [[ "${STATUS}" == "404" ]]; then
+      pass "(k) cycle 1: the direct trade is not in CDM while disconnected (its event was missed)"
+    else
+      fail "(k) cycle 1: the direct trade is not in CDM while disconnected" "HTTP ${STATUS}"
+    fi
+  fi
+  if [[ -n "${RECONNECT_OPEN_ORDER_ID}" ]]; then
+    fetch GET "$(lineage_url "${RECONNECT_OPEN_ORDER_ID}")"
+    if [[ "${STATUS}" == "404" ]]; then
+      pass "(k) cycle 1: the open order is not in CDM while disconnected (its NEW event was missed)"
+    else
+      fail "(k) cycle 1: the open order is not in CDM while disconnected" "HTTP ${STATUS}"
+    fi
+  fi
+
+  k_reconnect "cycle 1" "${runs0}" || return
+
+  if [[ -n "${RECONNECT_TRADE_ID}" ]]; then
+    local url="${CDM}/cdm/trades/${RECONNECT_TRADE_ID}/lineage"
+    expect "(k) reconciled direct trade: cdm:direct proposed -> accepted, VALID and chained" "${url}" \
+      '.producedBy as $p | $p.kind == "direct" and $p.proposed.validation.status == "VALID"
+       and $p.accepted.validation.status == "VALID"
+       and $p.accepted.previousStoreGlobalKey == $p.proposed.storeGlobalKey'
+    expect "(k) reconciled direct trade state VALID, Executed, 11 Buy, OffFacility" "${url}" \
+      '.tradeState.validation.status == "VALID" and .tradeState.positionState == "Executed"
+       and .tradeState.quantity == 11 and .tradeState.side == "Buy" and .executionType == "OffFacility"'
+  fi
+  if [[ -n "${RECONNECT_ORDER_ID}" ]]; then
+    expect_order "(k) reconciled order: canceled, approved, one fill of 200, cancel Cancelled" \
+      "${RECONNECT_ORDER_ID}" \
+      ".status == \"canceled\" and (${ORDER_APPROVED}) and (${CANCELLED})
+       and (.fills | length) == 1 and .fills[0].quantity == 200
+       and .executedQuantity == 200 and .canceledQuantity == 400 and .remainingQuantity == 0"
+    expect_order "(k) reconciled versions VALID and chained" "${RECONNECT_ORDER_ID}" "${VERSIONS_VALID_AND_CHAINED}"
+    expect_order "(k) reconciled fill VALID proposed -> accepted, OnVenue" "${RECONNECT_ORDER_ID}" "${FILLS_VALID}"
+    expect_order "(k) no failures or pending events" "${RECONNECT_ORDER_ID}" "${NOTHING_FAILED_OR_PENDING}"
+    check_fill_trades "(k)" "${RECONNECT_ORDER_ID}"
+    if [[ -n "${PARTIAL_CANCEL_ORDER_ID}" ]]; then
+      fetch GET "$(lineage_url "${PARTIAL_CANCEL_ORDER_ID}")"
+      expect_equal "(k) reconciled lineage has the same shape as the live (c) order ${PARTIAL_CANCEL_ORDER_ID}" \
+        "$(lineage_url "${RECONNECT_ORDER_ID}")" "${LINEAGE_SHAPE}" "$(jq_out "${BODY}" "${LINEAGE_SHAPE}")"
+    fi
+  fi
+  if [[ -n "${RECONNECT_OPEN_ORDER_ID}" ]]; then
+    expect_order "(k) reconciled open order: proposal approved by the venue, no fills" \
+      "${RECONNECT_OPEN_ORDER_ID}" \
+      ".status == \"accepted\" and (${ORDER_APPROVED}) and .fills == [] and .cancel == null
+       and (${VERSIONS_VALID_AND_CHAINED})"
+  fi
+  # The trade's own live trade-booked event, sent while disconnected, was dropped: the
+  # reconciled trade is the only copy, and there are no failure rows or parked events.
+  expect "(k) nothing pending after the reconnect" "${CDM}/cdm/validation-summary" \
+    '.pending.trades == 0 and .pending.cancels == 0'
+
+  # --- cycle 2: a second reconnect re-runs every pass over everything already in CDM ---
+  # Resting orders can still fill as the market moves, so trades may be booked (and missed) in
+  # this cycle too. Each trade is three CDM objects (its proposed and accepted workflow steps and
+  # its TradeState), so idempotency means: the objects added are exactly three per trade booked,
+  # every booked trade has one TradeState, and no failure is recorded.
+  fetch GET "${CDM}/cdm/validation-summary"
+  local objects failures runs1 trades
+  objects="$(jq_out "${BODY}" '.objects.total')"
+  failures="$(jq_out "${BODY}" '.failures.total')"
+  runs1="$(jq_out "${BODY}" '.reconciliation.completedRuns')"
+  fetch GET "${INGRESS_URL}/position-service/trades/"
+  trades="$(jq_out "${BODY}" '[.[] | select(.state != "Cancelled")] | length')"
+  k_disconnect "cycle 2" || return
+  k_reconnect "cycle 2" "${runs1}" || return
+  local deadline=$((SECONDS + POLL_TIMEOUT_SECONDS)) now_trades="" summary="" ok=0
+  while :; do
+    fetch GET "${INGRESS_URL}/position-service/trades/"
+    now_trades="$(jq_out "${BODY}" '[.[] | select(.state != "Cancelled")] | length')"
+    fetch GET "${CDM}/cdm/validation-summary"
+    summary="${BODY}"
+    if [[ -n "${now_trades}" ]] && jq_true "${summary}" \
+      '(.objects.total - $o) == 3 * ($t - $t0)
+       and (.objects.byType["cdm.event.common.TradeState"].VALID // 0) == $t
+       and .failures.total == $f' \
+      --argjson o "${objects:-null}" --argjson t "${now_trades}" --argjson t0 "${trades:-null}" \
+      --argjson f "${failures:-null}"; then
+      ok=1
+      break
+    fi
+    (( SECONDS >= deadline )) && break
+    sleep 1
+  done
+  if (( ok == 1 )); then
+    pass "(k) cycle 2: a repeated reconciliation stores nothing twice: $(( now_trades - trades )) trade(s) booked meanwhile, 3 objects each; one TradeState per trade; no failure"
+  else
+    fail "(k) cycle 2: a repeated reconciliation stores nothing twice" \
+      "objects ${objects} -> $(jq_out "${summary}" '.objects.total'), trades ${trades} -> ${now_trades}, TradeStates $(jq_out "${summary}" '.objects.byType["cdm.event.common.TradeState"]'), failures ${failures} -> $(jq_out "${summary}" '.failures.total')"
+  fi
+  if [[ "$(docker inspect -f '{{.State.StartedAt}}' "${CDM_CONTAINER}" 2>/dev/null)" == "${started0}" ]]; then
+    pass "(k) cdm-service was never restarted"
+  else
+    fail "(k) cdm-service was never restarted" "container StartedAt changed"
+  fi
+}
+
 # --- (f) validation ----------------------------------------------------------------------------
 
 scenario_f() {
@@ -1250,7 +1586,9 @@ print_examples() {
     "partial fill then cancel=${PARTIAL_CANCEL_ORDER_ID:-?} full force-fill=${FULL_FORCE_FILL_ORDER_ID:-?}" \
     "cancelled with no fills=${ZERO_FILL_CANCEL_ORDER_ID:-?} rejected request=${REJECTION_ID:-?}" \
     "outage order=${OUTAGE_ORDER_ID:-?} outage zero-fill cancel=${OUTAGE_ZERO_FILL_ORDER_ID:-?}" \
-    "unknown security rejected=${UNKNOWN_SECURITY_REJECTION_ID:-?} market order=${MARKET_ORDER_ID:-?}"
+    "unknown security rejected=${UNKNOWN_SECURITY_REJECTION_ID:-?} market order=${MARKET_ORDER_ID:-?}" \
+    "reconnect trade=${RECONNECT_TRADE_ID:-?} reconnect order=${RECONNECT_ORDER_ID:-?}" \
+    "reconnect open order=${RECONNECT_OPEN_ORDER_ID:-?}"
 }
 
 # Each scenario records its own [pass]/[fail] lines and carries on after a failure.
@@ -1264,6 +1602,7 @@ scenario_i || true
 scenario_j || true
 scenario_e || true
 scenario_g || true
+scenario_k || true
 scenario_h || true
 scenario_f || true
 print_examples

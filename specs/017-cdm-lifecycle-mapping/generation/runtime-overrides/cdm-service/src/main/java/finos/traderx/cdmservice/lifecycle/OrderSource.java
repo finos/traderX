@@ -22,7 +22,7 @@ public interface OrderSource {
 
   /**
    * The matcher's open orders (NEW and PARTIALLY_FILLED), each as its raw 009
-   * {@code OrderResponse} JSON, for the startup backfill (Ruling R32). The caller reads each with
+   * {@code OrderResponse} JSON, for the reconciliation passes (Ruling R32). The caller reads each with
    * {@link LifecycleMessages#submittedOrder} so one unreadable order is recorded on its own.
    *
    * @throws RuntimeException if the matcher cannot be asked (the caller retries)

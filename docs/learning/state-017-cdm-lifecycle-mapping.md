@@ -29,7 +29,7 @@ Entry route: **combined**. Bring the knowledge from every declared predecessor.
 - **Carry forward:** Limit orders, the demonstration matcher, partial fills, cancellation of the remainder, and every 009 API, NATS subject and screen, unchanged in shape.
 - **Why move:** State 009 has a realistic order-to-trade flow, but its records share no industry model, so nothing outside TraderX can interpret an order, a fill or a counterparty without TraderX-specific knowledge.
 - **Add or revise:** Add a cdm-service on FINOS CDM 7.8.0 that is authoritative for parties, people and securities and mirrors every order and trade event into validated CDM workflow steps and trade states, with a cdmRef on each existing record and a CDM tab in the UI.
-- **Evidence to collect:** Existing 009 screens and APIs keep working and gain a cdmRef that resolves to a valid CDM object. One order appears in CDM as a proposal approved by the venue, a separate workflow per fill each producing its own trade state, and a cancel that corrects the order without touching its fills. An order or trade naming a security or account missing from the CDM-authoritative reference data is rejected before it exists; after that, lifecycle mirroring is asynchronous, so a cdm-service fault is recorded as a lifecycle failure instead of blocking a trade.
+- **Evidence to collect:** Existing 009 screens and APIs keep working and gain a cdmRef that resolves to a valid CDM object. One order appears in CDM as a proposal approved by the venue, a separate workflow per fill each producing its own trade state, and a cancel that corrects the order without touching its fills. An order or trade naming a security or account missing from the CDM-authoritative reference data is rejected before it exists; that synchronous reference-data check is an availability dependency on cdm-service. After it, lifecycle mirroring is asynchronous and never blocks trading: a mapping fault is recorded as a lifecycle failure, and events missed while cdm-service is down or disconnected from NATS are reconciled from the trades table and the matcher, except rejected requests, which have no durable record.
 - **Objectives:** `explain-adoption-boundary`, `trace-order-lineage`, `classify-gaps`
 
 | Before | After |
@@ -80,7 +80,7 @@ Objectives: `explain-adoption-boundary`, `classify-gaps`.
 
 Submit an order for a ticker that is not in reference data (for example ZZZZ) through POST /order-matcher/orders, then look for it in the order blotter and in the Rejections list on the CDM tab, and open its lineage. As a reading exercise, use the mapping specification's semantic-gap section to predict what happens to a trade submitted while cdm-service is down.
 
-**Expected observation and meaning:** The matcher rejects the order with 400 and the reason Security ZZZZ is not in reference data, as trade-service rejects a trade for an unknown ticker, so no order appears in the order blotter or admin screen. The rejection is in CDM as a proposed then rejected workflow, the venue's approval false with that reason. Two kinds of dependency are at work: the check against reference data, whose master is CDM, happens before the order exists and can refuse it; mirroring the order's lifecycle into CDM happens afterwards and never blocks trading. The reading exercise predicts that account, people and reference-data requests answer 503 and a trade submit fails, because those records are CDM-authoritative. This outage case is not exercised at runtime here.
+**Expected observation and meaning:** The matcher rejects the order with 400 and the reason Security ZZZZ is not in reference data, as trade-service rejects a trade for an unknown ticker, so no order appears in the order blotter or admin screen. The rejection is in CDM as a proposed then rejected workflow, the venue's approval false with that reason. Two kinds of dependency are at work: the check against reference data, whose master is CDM, happens before the order exists and can refuse it; mirroring the order's lifecycle into CDM happens afterwards and never blocks trading. The first is an availability dependency on cdm-service; the second only delays CDM, which reconciles what it missed from the trades table and the matcher. The reading exercise predicts that account, people and reference-data requests answer 503 and a trade submit fails, because those records are CDM-authoritative. This outage case is not exercised at runtime here.
 
 Supporting material: [cdm-mapping](/specs/cdm-lifecycle-mapping/contracts/cdm-mapping) · [spec](/specs/cdm-lifecycle-mapping/spec).
 
@@ -111,7 +111,7 @@ Use the [learning-partner protocol](/docs/learning/how-to-learn#learn-with-an-ag
 **Hints, in order:**
 
 1. Compare the account-service response with the resolved Party field by field; anything only in the Party is CDM content the projection leaves out.
-2. Ask which service answers when cdm-service is down: projections of authoritative data cannot, while mirrored lifecycles simply catch up later.
+2. Ask which service answers when cdm-service is down: projections of authoritative data cannot, so the reference-data lookups make trading depend on it, while mirrored lifecycles catch up later by reconciling from the trades table and the matcher (rejected requests excepted).
 
 **Misconception to probe (not a fact):** Adding CDM means every TraderX service now reads and writes CDM objects, so trading stops if CDM fails; or that the matching engine is the counterparty of every trade.
 
@@ -152,7 +152,7 @@ Use the [learning-partner protocol](/docs/learning/how-to-learn#learn-with-an-ag
 - CDM is mirrored after the fact for orders and trades: this state does not show CDM driving matching, validation or booking. Deeper integration, other products and other lifecycles are directions for further states.
 - ISIN and FIGI values are synthetic demo identifiers, and settlement terms (USD, T+2, delivery versus payment) are stated defaults, not observed. No settlement, clearing, allocation or confirmation events are modelled.
 - The matcher publishes booked trades only, so each fill's CDM proposal and acceptance are reconstructed together. That matches a central limit order book; on RFQ or block venues they would be separate messages.
-- The cdm-service outage behaviour and the missed-event backfill are described and covered by scenario tests, but the walkthrough does not ask the learner to stop cdm-service.
+- The cdm-service outage and NATS-reconnect recovery are described and covered by scenario tests (a restart in (g), a disconnect of only cdm-service's NATS connection in (k)), but the walkthrough does not ask the learner to stop cdm-service or cut its connection. A rejected order request published while cdm-service misses events is not recovered, because no service keeps a durable record of it.
 - This is an educational local demonstration. Passing its checks does not establish CDM conformance for production use, regulatory reporting correctness, or behaviour under every failure mode.
 
 

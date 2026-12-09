@@ -49,22 +49,27 @@ Runtime scripts:
   `--reset-data`, `--help`)
 - `scripts/status-state-017-cdm-lifecycle-mapping-generated.sh`
 - `scripts/stop-state-017-cdm-lifecycle-mapping-generated.sh`
-- `scripts/test-state-017-cdm-lifecycle-mapping.sh` (CDM scenarios (a)-(g), see `tests/smoke/README.md`)
+- `scripts/test-state-017-cdm-lifecycle-mapping.sh` (CDM scenarios (a)-(k), see `tests/smoke/README.md`)
 
 ## Capture / Refresh Patch
 
 Edits to inherited components are made in the generated tree and captured from it. Never re-run
 `generate-state.sh` over uncaptured edits — it wipes the target tree.
 
+Capture from a *nested* generation (`TRADERX_GENERATION_DEPTH=1`, as below). A top-level generation
+also runs `pipeline/runtime_storage.py`, which rewrites every Compose file in the tree (logging and
+retention bounds); a capture of that tree would record those rewrites, and the patch would then fail
+to apply. The nested run skips them (and the installers already excluded from capture).
+
 ```bash
-# 1. Start from a fresh 017 tree.
-bash pipeline/generate-state.sh 017-cdm-lifecycle-mapping
+# 1. Start from a fresh 017 tree (nested: without the Compose storage bounds).
+TRADERX_GENERATION_DEPTH=1 bash pipeline/generate-state.sh 017-cdm-lifecycle-mapping
 # 2. Edit files under generated/code/target-generated/ (not cdm-service/ — edit runtime-overrides instead).
 # 3. Capture the edited tree as the child (the parent 009 is regenerated and diffed against it).
 #    The script refuses to run unless ci/state-metadata.json says the tree is 017, never
 #    overwrites the patch with an empty diff, and regenerates 017 from the new patch afterwards,
 #    so the tree is left holding 017 output and repeated captures are safe.
-TRADERX_PATCHSET_CHILD_FROM_TARGET=1 \
+TRADERX_GENERATION_DEPTH=1 TRADERX_PATCHSET_CHILD_FROM_TARGET=1 \
   bash pipeline/create-state-patchset.sh 017-cdm-lifecycle-mapping 009-order-management-matcher
 ```
 

@@ -5,8 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
@@ -18,12 +22,17 @@ import io.nats.client.Dispatcher;
 import io.nats.client.MessageHandler;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 
 /**
  * Decoding of the 009 {@code NatsEnvelope} messages ({@code topic, payload, date, from, type}),
@@ -34,14 +43,33 @@ class NatsLifecycleListenerTest {
 
   private LifecycleAdapter adapter;
   private LifecycleFailures failures;
+  private LifecycleReconciler reconciler;
   private NatsLifecycleListener listener;
 
   @BeforeEach
   void setUp() {
     adapter = mock(LifecycleAdapter.class);
     failures = mock(LifecycleFailures.class);
-    listener = new NatsLifecycleListener(adapter, failures, List.of(() -> true),
-        "nats://nats-broker:4222");
+    reconciler = mock(LifecycleReconciler.class);
+    listener = listener(List.of(() -> true), "nats://nats-broker:4222");
+  }
+
+  private NatsLifecycleListener listener(List<finos.traderx.cdmservice.master.CdmMaster> masters,
+      String address) {
+    return new NatsLifecycleListener(adapter, failures, masters, reconciler, address,
+        Duration.ofSeconds(10));
+  }
+
+  /** A listener that is running but never connects by itself (its masters are never ready). */
+  private NatsLifecycleListener gated() {
+    return listener(List.of(() -> false), "nats://nowhere:4222");
+  }
+
+  private static Connection connection(Dispatcher dispatcher) {
+    Connection connection = mock(Connection.class);
+    when(connection.createDispatcher(any(MessageHandler.class))).thenReturn(dispatcher);
+    when(connection.getStatus()).thenReturn(Connection.Status.CONNECTED);
+    return connection;
   }
 
   private void deliver(String subject, String json) {
@@ -140,20 +168,20 @@ class NatsLifecycleListenerTest {
    */
   @Test
   void subscribesOnReconnectedWhenTheFirstConnectNeededRetries() {
-    AtomicInteger readinessChecks = new AtomicInteger();
-    NatsLifecycleListener gated = new NatsLifecycleListener(adapter, failures,
-        List.of(() -> readinessChecks.incrementAndGet() < 0), "nats://nowhere:4222");
-    Connection connection = mock(Connection.class);
+    NatsLifecycleListener gated = gated();
     Dispatcher dispatcher = mock(Dispatcher.class);
-    when(connection.createDispatcher(any(MessageHandler.class))).thenReturn(dispatcher);
+    Connection connection = connection(dispatcher);
     gated.start();
     try {
       gated.connectionEvent(connection, ConnectionListener.Events.RECONNECTED);
+      verify(reconciler, timeout(5000)).request("subscribed");
       assertThat(gated.isSubscribed()).isTrue();
 
       // Later reconnects (and a stray CONNECTED) reuse the dispatcher: jnats resubscribes.
       gated.connectionEvent(connection, ConnectionListener.Events.RECONNECTED);
       gated.connectionEvent(connection, ConnectionListener.Events.CONNECTED);
+      gated.connectionEvent(connection, ConnectionListener.Events.RESUBSCRIBED);
+      verify(reconciler, timeout(5000)).request("reconnected");
       verify(connection, times(1)).createDispatcher(any(MessageHandler.class));
       verify(dispatcher).subscribe("/orders");
       verify(dispatcher).subscribe("/orders/rejected");
@@ -166,7 +194,7 @@ class NatsLifecycleListenerTest {
   @Test
   void doesNotConnectUntilEveryMasterIsReady() throws Exception {
     AtomicInteger readinessChecks = new AtomicInteger();
-    NatsLifecycleListener gated = new NatsLifecycleListener(adapter, failures,
+    NatsLifecycleListener gated = listener(
         List.of(() -> true, () -> readinessChecks.incrementAndGet() < 0), "nats://nowhere:4222");
     gated.start();
     try {
@@ -178,5 +206,133 @@ class NatsLifecycleListenerTest {
       gated.stop();
     }
     assertThat(gated.isRunning()).isFalse();
+  }
+
+  // --- recovery after a (re)connect (Ruling R79) --------------------------------------------
+
+  /** Subscribe first, confirm the server has the subscriptions, and only then reconcile. */
+  @Test
+  void reconcilesOnlyAfterTheSubscriptionsAreConfirmed() throws Exception {
+    NatsLifecycleListener gated = gated();
+    Dispatcher dispatcher = mock(Dispatcher.class);
+    Connection connection = connection(dispatcher);
+    gated.start();
+    try {
+      gated.connectionEvent(connection, ConnectionListener.Events.CONNECTED);
+      verify(reconciler, timeout(5000)).request("subscribed");
+      assertThat(gated.connectionStatus()).isEqualTo("CONNECTED");
+      InOrder order = inOrder(dispatcher, connection, reconciler);
+      order.verify(dispatcher).subscribe("/orders");
+      order.verify(dispatcher).subscribe("/orders/rejected");
+      order.verify(dispatcher).subscribe("/trades/booked");
+      order.verify(connection).flush(NatsLifecycleListener.CONFIRM_TIMEOUT);
+      order.verify(reconciler).request("subscribed");
+
+      // A reconnect: RECONNECTED fires before jnats re-sends the subscriptions, so nothing is
+      // reconciled until RESUBSCRIBED; then confirm them again, then reconcile.
+      gated.connectionEvent(connection, ConnectionListener.Events.RECONNECTED);
+      Thread.sleep(300);
+      verify(reconciler, never()).request("reconnected");
+      verify(connection, times(1)).flush(NatsLifecycleListener.CONFIRM_TIMEOUT);
+      gated.connectionEvent(connection, ConnectionListener.Events.RESUBSCRIBED);
+      verify(reconciler, timeout(5000)).request("reconnected");
+      verify(connection, times(2)).flush(NatsLifecycleListener.CONFIRM_TIMEOUT);
+      verify(dispatcher, times(1)).subscribe("/orders");
+    } finally {
+      gated.stop();
+    }
+  }
+
+  @Test
+  void connectionStatusIsNotConnectedBeforeTheFirstConnect() {
+    assertThat(listener.connectionStatus()).isEqualTo("NOT_CONNECTED");
+  }
+
+  @Test
+  void anUnconfirmedSubscriptionIsRetriedBeforeReconciling() throws Exception {
+    NatsLifecycleListener gated = gated();
+    Connection connection = connection(mock(Dispatcher.class));
+    doThrow(new TimeoutException("no PONG")).doNothing().when(connection)
+        .flush(NatsLifecycleListener.CONFIRM_TIMEOUT);
+    gated.start();
+    try {
+      gated.connectionEvent(connection, ConnectionListener.Events.RECONNECTED);
+      verify(connection, timeout(1000)).flush(NatsLifecycleListener.CONFIRM_TIMEOUT);
+      verify(reconciler, never()).request(anyString());
+      verify(reconciler, timeout(5000)).request("subscribed");
+      verify(connection, times(2)).flush(NatsLifecycleListener.CONFIRM_TIMEOUT);
+    } finally {
+      gated.stop();
+    }
+  }
+
+  @Test
+  void aConnectionLostBeforeConfirmationWaitsForTheNextReconnect() throws Exception {
+    NatsLifecycleListener gated = gated();
+    Connection connection = connection(mock(Dispatcher.class));
+    when(connection.getStatus()).thenReturn(Connection.Status.RECONNECTING);
+    doThrow(new IllegalStateException("Connection is Closed")).when(connection)
+        .flush(NatsLifecycleListener.CONFIRM_TIMEOUT);
+    gated.start();
+    try {
+      gated.connectionEvent(connection, ConnectionListener.Events.CONNECTED);
+      verify(connection, timeout(1000)).flush(NatsLifecycleListener.CONFIRM_TIMEOUT);
+      Thread.sleep(NatsLifecycleListener.CONFIRM_RETRY.toMillis() + 500);
+      verify(connection, times(1)).flush(NatsLifecycleListener.CONFIRM_TIMEOUT);
+      verifyNoInteractions(reconciler);
+    } finally {
+      gated.stop();
+    }
+  }
+
+  /** The jnats callback thread is never blocked by subscribing, confirming or reconciling. */
+  @Test
+  void theConnectionCallbackReturnsAtOnce() throws Exception {
+    NatsLifecycleListener gated = gated();
+    Connection connection = connection(mock(Dispatcher.class));
+    CountDownLatch release = new CountDownLatch(1);
+    doAnswer(inv -> {
+      release.await(5, TimeUnit.SECONDS);
+      return null;
+    }).when(connection).flush(NatsLifecycleListener.CONFIRM_TIMEOUT);
+    gated.start();
+    try {
+      long started = System.nanoTime();
+      gated.connectionEvent(connection, ConnectionListener.Events.CONNECTED);
+      assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(1));
+      verifyNoInteractions(reconciler);
+      release.countDown();
+      verify(reconciler, timeout(5000)).request("subscribed");
+    } finally {
+      gated.stop();
+    }
+  }
+
+  @Test
+  void resubscribedBeforeAnySubscriptionDoesNotReconcile() throws Exception {
+    NatsLifecycleListener gated = gated();
+    Connection connection = connection(mock(Dispatcher.class));
+    gated.start();
+    try {
+      // A first connect that needed retries: jnats also reports RESUBSCRIBED (of nothing yet).
+      gated.connectionEvent(connection, ConnectionListener.Events.RESUBSCRIBED);
+      Thread.sleep(300);
+      verifyNoInteractions(reconciler);
+      gated.connectionEvent(connection, ConnectionListener.Events.RECONNECTED);
+      verify(reconciler, timeout(5000)).request("subscribed");
+    } finally {
+      gated.stop();
+    }
+  }
+
+  @Test
+  void aStoppedListenerClosesALateConnectionAndDoesNotReconcile() throws Exception {
+    NatsLifecycleListener gated = gated();
+    Connection connection = connection(mock(Dispatcher.class));
+    gated.start();
+    gated.stop();
+    gated.connectionEvent(connection, ConnectionListener.Events.CONNECTED);
+    verify(connection, timeout(1000)).close();
+    verifyNoInteractions(reconciler);
   }
 }

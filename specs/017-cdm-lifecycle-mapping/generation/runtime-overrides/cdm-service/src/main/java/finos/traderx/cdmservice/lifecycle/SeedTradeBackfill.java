@@ -2,28 +2,19 @@ package finos.traderx.cdmservice.lifecycle;
 
 import cdm.event.common.TradeState;
 import com.fasterxml.jackson.databind.JsonNode;
-import finos.traderx.cdmservice.master.CdmMaster;
 import finos.traderx.cdmservice.ref.CdmRef;
 import finos.traderx.cdmservice.store.CdmStore;
-import jakarta.annotation.PreDestroy;
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -61,13 +52,13 @@ import org.springframework.stereotype.Component;
  * proposal is skipped, and the adapter stores only a missing version); an order that cannot be
  * read is recorded with stage {@code backfill}, mapping and store failures by the adapter.
  *
- * <p>At startup ({@code cdm.lifecycle.backfill.enabled}, default true) it runs once on a daemon
- * thread after every CDM master is ready, alongside the NATS subscription (the adapter's per-ref
- * lock serialises it with a live event for the same trade or order). Each pass whose source
- * cannot be read (the {@code trades} table; the matcher, which in compose starts after
- * cdm-service) is retried with doubling backoff (1s to 30s) until it completes; a completed pass
- * is not repeated. A failed attempt logs one WARN line (the stack trace at DEBUG): it is
- * expected while the matcher starts.
+ * <p><b>When the passes run.</b> {@link LifecycleReconciler} runs them, in this order, on its own
+ * daemon thread once the NATS subscriptions are confirmed active and again after every reconnect
+ * (Ruling R79), so events missed while cdm-service was down <em>or</em> disconnected from NATS
+ * are recovered without a restart ({@code cdm.lifecycle.backfill.enabled}, default true). The
+ * adapter's per-ref lock serialises a pass with a live event for the same trade or order. A pass
+ * whose source cannot be read (the {@code trades} table; the matcher, which in compose starts
+ * after cdm-service) throws, and the reconciler retries it with doubling backoff (1s to 30s).
  *
  * <p><b>Missed order fills (Ruling R31).</b> A third pass, after the open orders, sends every
  * {@code trades} row with an {@code orderid} and no CDM trade state (booked while cdm-service
@@ -93,7 +84,6 @@ import org.springframework.stereotype.Component;
 public class SeedTradeBackfill {
 
   private static final Logger log = LoggerFactory.getLogger(SeedTradeBackfill.class);
-  private static final Duration MAX_DELAY = Duration.ofSeconds(30);
 
   /** What one pass did. */
   public record Result(int directTrades, int alreadyInCdm, int submitted, int stored) {
@@ -104,8 +94,8 @@ public class SeedTradeBackfill {
   }
 
   /**
-   * Progress of the startup passes, each {@code disabled}, {@code running} (not yet completed,
-   * including waiting for the masters or retrying) or {@code done}.
+   * Progress of the passes since startup, each {@code disabled}, {@code running} (not yet
+   * completed once, including waiting for the masters or retrying) or {@code done}.
    */
   public record Status(String directTrades, String openOrders, String orderFills,
       String canceledOrders) {
@@ -140,36 +130,26 @@ public class SeedTradeBackfill {
   private final LifecycleAdapter adapter;
   private final LifecycleFailures failures;
   private final OrderSource orders;
-  private final List<CdmMaster> masters;
-  private final boolean enabled;
-  private volatile ScheduledExecutorService scheduler;
-  private volatile boolean tradesDone;
-  private volatile boolean ordersDone;
-  private volatile boolean fillsDone;
-  private volatile boolean cancelsDone;
 
   @Autowired
   public SeedTradeBackfill(DataSource dataSource, CdmStore store, LifecycleAdapter adapter,
-      LifecycleFailures failures, OrderSource orders, List<CdmMaster> masters,
-      @Value("${cdm.lifecycle.backfill.enabled:true}") boolean enabled) {
+      LifecycleFailures failures, OrderSource orders) {
     this.jdbc = new JdbcTemplate(dataSource);
     this.store = store;
     this.adapter = adapter;
     this.failures = failures;
     this.orders = orders;
-    this.masters = List.copyOf(masters);
-    this.enabled = enabled;
   }
 
   /** Without a matcher: backfills direct trades only. */
   public SeedTradeBackfill(DataSource dataSource, CdmStore store, LifecycleAdapter adapter,
-      LifecycleFailures failures, List<CdmMaster> masters, boolean enabled) {
-    this(dataSource, store, adapter, failures, OrderSource.NONE, masters, enabled);
+      LifecycleFailures failures) {
+    this(dataSource, store, adapter, failures, OrderSource.NONE);
   }
 
   /**
    * One pass: sends every direct trade of the {@code trades} table that has no CDM trade state
-   * through the adapter. Throws only if the table cannot be read (the startup runner retries).
+   * through the adapter. Throws only if the table cannot be read (the reconciler retries).
    */
   public Result backfill() {
     List<Row> rows = rows("where orderid is null");
@@ -185,7 +165,7 @@ public class SeedTradeBackfill {
         continue;
       }
       if ("Cancelled".equals(row.state())) {
-        log.info("Trade {} is Cancelled; not backfilled into CDM", row.id());
+        log.debug("Trade {} is Cancelled; not backfilled into CDM", row.id());
         continue;
       }
       BookedTrade trade;
@@ -209,7 +189,7 @@ public class SeedTradeBackfill {
   /**
    * One pass over the matcher's open orders: stores the proposal and approval of every open
    * order that has no approved proposal. Throws only if the matcher cannot be asked (the
-   * startup runner retries).
+   * reconciler retries).
    */
   public OrderResult backfillOpenOrders() {
     List<JsonNode> open = orders.openOrders();
@@ -287,7 +267,7 @@ public class SeedTradeBackfill {
    * canceled order whose chain has none (the {@code CANCELED} event was missed while
    * cdm-service was down), first storing the proposal and approval of an order that has
    * no approved proposal at all (created and canceled during the outage). Throws only if the matcher
-   * cannot be asked (the startup runner retries).
+   * cannot be asked (the reconciler retries).
    */
   public CancelResult backfillCanceledOrders() {
     List<JsonNode> canceled = orders.canceledOrders();
@@ -348,76 +328,5 @@ public class SeedTradeBackfill {
     Instant created = row.created().toInstant(ZoneOffset.UTC);
     return new BookedTrade(row.id(), row.orderId(), row.accountId(), row.security(), row.side(),
         row.quantity(), row.price(), created, row.state());
-  }
-
-  // --- startup runner ------------------------------------------------------------------------
-
-  /** The startup passes' progress (for {@code /cdm/validation-summary}). */
-  public Status status() {
-    if (!enabled) {
-      return Status.DISABLED;
-    }
-    return new Status(tradesDone ? "done" : "running", ordersDone ? "done" : "running",
-        fillsDone ? "done" : "running", cancelsDone ? "done" : "running");
-  }
-
-  @EventListener(ApplicationReadyEvent.class)
-  public synchronized void onApplicationReady() {
-    if (!enabled || scheduler != null) {
-      return;
-    }
-    ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(r -> {
-      Thread thread = new Thread(r, "cdm-backfill");
-      thread.setDaemon(true);
-      return thread;
-    });
-    scheduler = executor;
-    executor.execute(() -> attempt(1, Duration.ofSeconds(1)));
-  }
-
-  private void attempt(int number, Duration delay) {
-    ScheduledExecutorService executor = scheduler;
-    if (executor == null || executor.isShutdown()) {
-      return;
-    }
-    if (!masters.stream().allMatch(CdmMaster::isReady)) {
-      executor.schedule(() -> attempt(number, delay), 1, TimeUnit.SECONDS);
-      return;
-    }
-    try {
-      if (!tradesDone) {
-        backfill();
-        tradesDone = true;
-      }
-      if (!ordersDone) {
-        backfillOpenOrders();
-        ordersDone = true;
-      }
-      if (!fillsDone) {
-        backfillOrderFills();
-        fillsDone = true;
-      }
-      if (!cancelsDone) {
-        backfillCanceledOrders();
-        cancelsDone = true;
-      }
-      executor.shutdown();
-    } catch (RuntimeException e) {
-      // Expected while the matcher is still starting: one line at WARN, the stack at DEBUG.
-      log.warn("CDM backfill attempt {} failed ({}); retrying in {} ms", number, e.toString(),
-          delay.toMillis());
-      log.debug("CDM backfill attempt {} failure", number, e);
-      Duration doubled = delay.multipliedBy(2);
-      Duration next = doubled.compareTo(MAX_DELAY) > 0 ? MAX_DELAY : doubled;
-      executor.schedule(() -> attempt(number + 1, next), delay.toMillis(),
-          TimeUnit.MILLISECONDS);
-    }
-  }
-
-  @PreDestroy
-  public synchronized void stop() {
-    if (scheduler != null) {
-      scheduler.shutdownNow();
-    }
   }
 }

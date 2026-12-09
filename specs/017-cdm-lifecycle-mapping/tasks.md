@@ -41,6 +41,11 @@ Each task was reviewed before the next started; rulings that changed the plan ar
   (`Account.servicingParty`), dealer `Party1`, client `Party2`, venue as execution facility only, direct
   trades `OffFacility`; servicing-party endpoint, CDM tab selector, scenario (h) (FR-01727, Rulings
   R69–R73).
+- [x] T01721 Review follow-up (PR #525): reconcile the lifecycle after every NATS reconnect, not only
+  at startup (`LifecycleReconciler`, confirmed subscriptions, coalesced and retried runs, progress in
+  `/cdm/validation-summary`), scenario (k) isolating only cdm-service's NATS connection, and a
+  `cdm-generation-and-tests` CI job that generates 017 and tests its cdm-service and order-matcher
+  (FR-01728, NFR-01702, Ruling R79, gap G9).
 - [ ] T01716 (On merge) Publish the generated snapshot branch and GHCR images. Proposing `cdmRef` on
   the baseline contracts is left to a further state.
 - [ ] T01719 (Further states on 017) More comprehensive use of CDM: other products, other lifecycles,

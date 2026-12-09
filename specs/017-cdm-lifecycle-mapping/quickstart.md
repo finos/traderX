@@ -65,7 +65,7 @@ Notes:
 ## 3) Run the Tests
 
 ```bash
-./scripts/test-state-017-cdm-lifecycle-mapping.sh                 # CDM scenarios (a)-(g)
+./scripts/test-state-017-cdm-lifecycle-mapping.sh                 # CDM scenarios (a)-(k)
 ```
 
 It prints a `[pass]`/`[fail]` line per assertion and exits non-zero on any failure, and ends with example

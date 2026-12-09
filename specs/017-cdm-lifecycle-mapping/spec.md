@@ -246,7 +246,7 @@ in `scripts/test-state-017-cdm-lifecycle-mapping.sh` (see `tests/smoke/README.md
   `bash pipeline/generate-state.sh 017-cdm-lifecycle-mapping`,
   `./scripts/start-state-017-cdm-lifecycle-mapping-generated.sh [--reset-data]`,
   `./scripts/test-state-017-cdm-lifecycle-mapping.sh` and
-  `./scripts/stop-state-017-cdm-lifecycle-mapping-generated.sh`. Tests: scenarios (a)–(g);
+  `./scripts/stop-state-017-cdm-lifecycle-mapping-generated.sh`. Tests: scenarios (a)–(k);
   `pipeline/validate-lifecycle-script-contract.sh`.
 - FR-01725: Seed data SHALL load at startup: 509 securities, the 009 accounts, users and people as CDM
   masters; the matcher seeds only `NEW` demo orders (`ORDER_MATCHER_SEED_STATUSES=NEW`, Ruling R32); and
@@ -259,6 +259,24 @@ in `scripts/test-state-017-cdm-lifecycle-mapping.sh` (see `tests/smoke/README.md
   `.openMatcherOrdersAreBackfilledAsAcceptedProposals`, `.missedOrderFillsAreBackfilledIntoTheOrderChain`,
   `.orderFillBackfillIsIdempotent`, `.missedCancelIsBackfilled`,
   `.orderCreatedAndCanceledDuringOutageIsBackfilled`, `.backfillProducesSameDocumentsAsLive`, scenario (g).
+- FR-01728: cdm-service SHALL reconcile its CDM lifecycle with the authoritative records (the `trades`
+  table and the matcher's orders) after its NATS subscriptions are confirmed active at startup and
+  again after every NATS reconnect, without a restart, so trades, fills, orders and cancels published
+  while only its NATS connection was down reach CDM (Ruling R79, gap G9). The reconciliation SHALL run
+  off the NATS callback and trading paths, coalesce triggers without losing one received during a run,
+  run one pass at a time, retry a pass whose source cannot be read with bounded backoff, and report its
+  progress (`reconciliation` in `/cdm/validation-summary`) apart from reference-data readiness; the
+  lifecycle NATS client's status is reported as `nats.status`. Rejected requests (`/orders/rejected`)
+  have no durable source and SHALL be listed as not recovered. Tests:
+  `LifecycleReconcilerTest.triggersDuringARunAreCoalescedIntoOneMoreRun`,
+  `.aFailedPassIsRetriedWithBackoffFromWhereItFailed`, `.aTriggerDuringBackoffRestartsFromTheFirstPass`,
+  `.nothingRunsBeforeTheMastersAreReady`,
+  `NatsLifecycleListenerTest.reconcilesOnlyAfterTheSubscriptionsAreConfirmed`,
+  `.anUnconfirmedSubscriptionIsRetriedBeforeReconciling`, `.theConnectionCallbackReturnsAtOnce`,
+  `.resubscribedBeforeAnySubscriptionDoesNotReconcile`,
+  `SeedTradeBackfillTest.aReconnectRecoversEventsMissedWhileDisconnected`,
+  `DiagnosticsControllerTest.validationSummaryReportsReconciliationApartFromBackfillProgress`,
+  scenario (k).
 - FR-01726: Existing 009 flows SHALL remain compatible: REST paths, subjects, payload fields and UI
   routes keep their 009 behaviour, and new fields are optional. Tests:
   `PositionTest.jsonKeepsThe009FieldsAndAddsCdmRef`, `AccountServiceCdmTest.addAccountUserToAnUnknownAccountIs404WithTheOldMessage`,
@@ -274,8 +292,10 @@ in `scripts/test-state-017-cdm-lifecycle-mapping.sh` (see `tests/smoke/README.md
 ## Non-Functional Requirements
 
 - NFR-01701 (non-blocking lifecycle mirroring): A failure in the CDM lifecycle mirroring SHALL never
-  block or fail an order or trade. This covers the lifecycle path only: master data (accounts, people,
-  reference data) is CDM-authoritative and depends on cdm-service being available (gap G8 in
+  block or fail an order or trade, and events it misses are reconciled later (FR-01728). This covers
+  the lifecycle path only: master data (accounts, people, reference data) is CDM-authoritative, and the
+  synchronous reference-data lookups that trade-service and the matcher make are an availability
+  dependency on cdm-service (gap G8 in
   `contracts/cdm-mapping.md`: while cdm-service is down those services answer 503 and a trade submit
   fails with 500). Lifecycle CDM objects are built asynchronously from NATS events; mapper exceptions, undecodable messages and invalid
   objects are logged, counted (`traderx_cdm_failures_total`, `traderx_cdm_objects_total`), stored in
@@ -287,13 +307,16 @@ in `scripts/test-state-017-cdm-lifecycle-mapping.sh` (see `tests/smoke/README.md
   `.adapterExceptionNeverEscapesTheHandler`,
   `TradeServiceBookedTopicTest.bookedTopicFailureDoesNotFailBookingOrOtherPublishes`,
   `OrderMatcherServiceCdmLinkTest.rejectionPublishFailureDoesNotChangeThe400`.
-- NFR-01702 (idempotency): Redelivered events and repeated startup imports SHALL store nothing new;
+- NFR-01702 (idempotency): Redelivered events and repeated reconciliation runs (at startup and after
+  every reconnect, including a run overlapping live events for the same trade) SHALL store nothing new;
   identical content with the same previous version is a no-op, so a restart or replay never forks the
   lineage. Tests: `CdmStoreTest.putIsIdempotentForIdenticalContent`,
   `.retryingTheSameVersionIsIdempotentButAChangedPreviousKeyIsNot`, `.putNextChainsFromTheLatestVersionAndSkipsUnchangedContent`,
   `LifecycleAdapterTest.redeliveredFillWritesNothing`, `.fillResumesAfterPartialWrite`,
   `SeedTradeBackfillTest.backfillIsIdempotentAcrossRestarts`,
-  `.openOrderBackfillIsIdempotentAcrossRestarts`, `WorkflowMapperTest.mappingIsDeterministic`.
+  `.openOrderBackfillIsIdempotentAcrossRestarts`, `.aReconnectRecoversEventsMissedWhileDisconnected`,
+  `.aPassOverlappingTheLiveEventStoresTheTradeOnce`, `WorkflowMapperTest.mappingIsDeterministic`,
+  scenario (k) cycle 2.
 - NFR-01703 (prerequisites and ordering): Events SHALL be applied in lifecycle order even when they
   arrive out of order or after a cdm-service outage: fills wait for their order's approved proposal, cancels wait
   for their fills, and a missing proposal is recovered from the matcher (Ruling R26); parked items older
@@ -305,12 +328,14 @@ in `scripts/test-state-017-cdm-lifecycle-mapping.sh` (see `tests/smoke/README.md
   `.directTradeResumesAfterPartialWrite`.
 - NFR-01704 (readiness): cdm-service `/health` SHALL be 200 only when the security and party masters are
   completely seeded (503 `starting` before); masters serve nothing partial; the NATS listener subscribes
-  only when every master is ready and again after a reconnect; dependants start after cdm-service is
+  only when every master is ready, and reconciles only once its subscriptions are confirmed (and again
+  after a reconnect); dependants start after cdm-service is
   healthy. Tests: `CdmServiceApplicationTest.healthIsStartingUntilEveryMasterIsReady`,
   `SecurityMasterTest.seedIfEmptyReportsFailureAndStaysNotReady`,
   `PartyMasterTest.seedFailureKeepsMasterNotReadyUntilACompleteSeed`,
   `NatsLifecycleListenerTest.doesNotConnectUntilEveryMasterIsReady`,
-  `.subscribesOnReconnectedWhenTheFirstConnectNeededRetries`.
+  `.subscribesOnReconnectedWhenTheFirstConnectNeededRetries`,
+  `.reconcilesOnlyAfterTheSubscriptionsAreConfirmed`.
 - NFR-01705 (CDM validity): Every stored CDM object SHALL be validated with cdm-java type, cardinality
   and data-rule validation, and every execution event with `Qualify_Execution`; the result is stored,
   exported as a metric and shown in the CDM view. The smoke run SHALL find no `INVALID` or
@@ -402,11 +427,17 @@ Run by `scripts/test-state-017-cdm-lifecycle-mapping.sh` against a running stack
   at the market price, its CDM lineage is `filled` with one full fill at that price, the CDM proposal
   carries no price and the lineage reads it as `Market`, every step is `VALID`, a force-fill of it is
   refused with 400 (as in 009), and a market order for `ZZZZ` is rejected like a limit order (Ruling R78).
+- **(k) NATS reconnect.** When only cdm-service's NATS connection is cut (its HTTP endpoints, its
+  database and every other service stay up) and, meanwhile, a direct trade is booked, an order is
+  placed, partly filled and cancelled, and another order is left open, then none of them is in CDM
+  while it is disconnected; once it reconnects, without a restart, a reconciliation run rebuilds them
+  in the same shape as the live (c) order, every object `VALID`, nothing pending or failed. A second
+  disconnect and reconnect stores nothing twice (Ruling R79).
 
 ## Success Criteria
 
 - SC-01701: Generation hook exists and is runnable (`pipeline/generate-state-017-cdm-lifecycle-mapping.sh`).
-- SC-01702: `scripts/test-state-017-cdm-lifecycle-mapping.sh` passes scenarios (a)–(j) on a fresh
+- SC-01702: `scripts/test-state-017-cdm-lifecycle-mapping.sh` passes scenarios (a)–(k) on a fresh
   stack.
 - SC-01703: Generated snapshot branch and tag strategy are defined in the state catalog
   (`code/generated-state-017-cdm-lifecycle-mapping`); publishing is deferred to the upstream PR

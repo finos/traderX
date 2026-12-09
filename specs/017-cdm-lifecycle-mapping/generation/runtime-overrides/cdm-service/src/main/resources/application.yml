@@ -34,6 +34,9 @@ cdm:
     nats:
       enabled: ${CDM_LIFECYCLE_NATS_ENABLED:true}
       address: ${NATS_ADDRESS:nats://${NATS_BROKER_HOST:nats-broker}:4222}
+      # A client PING this often notices a dead connection, so the reconnect (and the
+      # reconciliation of events missed meanwhile, Ruling R79) follows promptly.
+      ping-interval: ${CDM_LIFECYCLE_NATS_PING_INTERVAL:10s}
     # Read back an order whose NEW event was missed (Ruling R26).
     order-matcher-url: ${ORDER_MATCHER_URL:http://order-matcher:18110}
 

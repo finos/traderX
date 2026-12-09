@@ -22,7 +22,8 @@ spring:
     hibernate:
       ddl-auto: validate
 # The NATS lifecycle listener never starts in tests (the adapter is tested directly).
-# The seed-trade backfill does not run at startup in tests (SeedTradeBackfillTest calls it).
+# The reconciliation passes never run by themselves in tests (SeedTradeBackfillTest and
+# LifecycleReconcilerTest call them).
 cdm:
   lifecycle:
     nats:

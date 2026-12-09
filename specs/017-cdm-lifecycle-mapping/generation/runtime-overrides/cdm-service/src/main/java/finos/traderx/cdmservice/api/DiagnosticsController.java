@@ -11,6 +11,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import finos.traderx.cdmservice.lifecycle.LifecycleFailureRepository;
+import finos.traderx.cdmservice.lifecycle.LifecycleReconciler;
+import finos.traderx.cdmservice.lifecycle.NatsLifecycleListener;
 import finos.traderx.cdmservice.lifecycle.PendingCancelRepository;
 import finos.traderx.cdmservice.lifecycle.PendingTradeRepository;
 import finos.traderx.cdmservice.lifecycle.SeedTradeBackfill;
@@ -24,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Supplier;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.PageRequest;
@@ -51,7 +54,14 @@ import org.springframework.web.bind.annotation.RestController;
  *       count; the parked (pending) trades and cancels; and the startup backfill's progress
  *       ({@code backfill.complete} is true once the seed trades and open matcher orders are
  *       in, along with order fills missed while cdm-service was down, so callers can wait for it
- *       before taking a baseline). Positions are derived on read and
+ *       before taking a baseline); and the reconciliation runs' progress
+ *       ({@code reconciliation}: {@code state}, {@code requested}, {@code completedRuns},
+ *       {@code lastTrigger}, {@code lastCompletedAt}, {@code lastFailure},
+ *       {@code consecutiveFailures}), which re-run the same passes after every NATS reconnect
+ *       (Ruling R79) and are reported apart from reference-data readiness; and the lifecycle
+ *       NATS client's connection status ({@code nats.status}: {@code CONNECTED},
+ *       {@code RECONNECTING}, ..., or {@code disabled}). Positions are derived
+ *       on read and
  *       not stored, so they are not counted here; {@code /cdm/positions/{accountId}} returns
  *       their validation.</li>
  * </ul>
@@ -69,21 +79,29 @@ public class DiagnosticsController {
   private final PendingCancelRepository pendingCancels;
   private final ObjectMapper cdmObjectMapper;
   private final Supplier<SeedTradeBackfill.Status> backfill;
+  private final Supplier<LifecycleReconciler.Status> reconciliation;
+  private final Supplier<String> natsStatus;
   private final CdmApiSupport support;
 
   @Autowired
   public DiagnosticsController(CdmStore store, CdmDocumentRepository documents,
       LifecycleFailureRepository failures, PendingTradeRepository pendingTrades,
       PendingCancelRepository pendingCancels,
-      @Qualifier("cdmObjectMapper") ObjectMapper cdmObjectMapper, SeedTradeBackfill backfill) {
+      @Qualifier("cdmObjectMapper") ObjectMapper cdmObjectMapper,
+      LifecycleReconciler reconciler, ObjectProvider<NatsLifecycleListener> listener) {
     this(store, documents, failures, pendingTrades, pendingCancels, cdmObjectMapper,
-        backfill::status);
+        reconciler::startupStatus, reconciler::status,
+        () -> {
+          NatsLifecycleListener nats = listener.getIfAvailable();
+          return nats == null ? "disabled" : nats.connectionStatus();
+        });
   }
 
   DiagnosticsController(CdmStore store, CdmDocumentRepository documents,
       LifecycleFailureRepository failures, PendingTradeRepository pendingTrades,
       PendingCancelRepository pendingCancels, ObjectMapper cdmObjectMapper,
-      Supplier<SeedTradeBackfill.Status> backfill) {
+      Supplier<SeedTradeBackfill.Status> backfill,
+      Supplier<LifecycleReconciler.Status> reconciliation, Supplier<String> natsStatus) {
     this.store = store;
     this.documents = documents;
     this.failures = failures;
@@ -91,6 +109,8 @@ public class DiagnosticsController {
     this.pendingCancels = pendingCancels;
     this.cdmObjectMapper = cdmObjectMapper;
     this.backfill = backfill;
+    this.reconciliation = reconciliation;
+    this.natsStatus = natsStatus;
     this.support = new CdmApiSupport(store, cdmObjectMapper);
   }
 
@@ -212,6 +232,16 @@ public class DiagnosticsController {
         .put("orderFills", progress.orderFills())
         .put("canceledOrders", progress.canceledOrders())
         .put("complete", progress.complete());
+    LifecycleReconciler.Status run = reconciliation.get();
+    body.putObject("reconciliation")
+        .put("state", run.state())
+        .put("requested", run.requested())
+        .put("completedRuns", run.completedRuns())
+        .put("lastTrigger", run.lastTrigger())
+        .put("lastCompletedAt", run.lastCompletedAt())
+        .put("lastFailure", run.lastFailure())
+        .put("consecutiveFailures", run.consecutiveFailures());
+    body.putObject("nats").put("status", natsStatus.get());
     return json(body);
   }
 

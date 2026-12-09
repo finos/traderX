@@ -28,7 +28,7 @@ Design:
 
 - Spec and tasks are complete and reviewed.
 - Generation hook produces the expected tree from a clean clone.
-- Scenario tests (a)–(g) pass on a fresh stack.
+- Scenario tests (a)–(k) pass on a fresh stack.
 - Repository quality gates pass.
 - Publishing to `code/generated-state-017-cdm-lifecycle-mapping` (with GHCR images and a deployment
   bundle) is deferred to the upstream PR.

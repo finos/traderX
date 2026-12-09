@@ -80,9 +80,11 @@ flowchart LR
 4. The rest of the 009 services start as before (trade-service, trade-processor, position-service,
    order-matcher, price-publisher, UI, ingress, observability).
 5. Once the masters are ready, cdm-service subscribes to `/orders`, `/orders/rejected` and
-   `/trades/booked` (and again after any NATS reconnect) and runs its startup backfill: seed trades as
-   direct trades, open matcher orders as proposals (retrying until the matcher answers), and fills
-   booked while it was down. Progress is reported at `/cdm/validation-summary` (`backfill.complete`).
+   `/trades/booked` (jnats restores them after any NATS reconnect). Once the subscriptions are
+   confirmed, and again after every reconnect, it runs its reconciliation passes (Ruling R79): seed
+   trades and trades booked while it missed events as direct trades or fills, open matcher orders as
+   proposals and missed cancels (retrying until the matcher answers). Progress is reported at
+   `/cdm/validation-summary` (`backfill.complete`, `reconciliation`, `nats.status`).
 6. The start script waits for cdm-service on `18120` and through the ingress at `/cdm-service/health`.
 
 `./scripts/status-state-017-cdm-lifecycle-mapping-generated.sh` reports cdm-service health, its ingress

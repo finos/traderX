@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
@@ -30,7 +31,19 @@ import org.springframework.stereotype.Component;
  * tests). It subscribes only once every CDM master is ready; the connection is made in the
  * background and retried forever, before and after the first connect, so cdm-service starts
  * whether or not the broker is up and survives broker restarts. It also runs the adapter's
- * {@link LifecycleAdapter#sweep} of parked events every {@value #SWEEP_SECONDS}s. One
+ * {@link LifecycleAdapter#sweep} of parked events every {@value #SWEEP_SECONDS}s.
+ *
+ * <p><b>Recovery after a disconnect (Ruling R79).</b> 009's subjects are core NATS: a message
+ * published while this connection is down is never delivered to it. So after the first subscribe
+ * and after every reconnect, once the subscriptions are confirmed active on the server (a
+ * {@code flush} round-trip after they are sent; on a reconnect, after jnats reports
+ * {@code RESUBSCRIBED}, which it fires only once it has re-sent and flushed them, whereas
+ * {@code RECONNECTED} fires before), it asks the {@link LifecycleReconciler} to run
+ * its idempotent passes, which rebuild the missed trades, fills, orders and cancels from the
+ * {@code trades} table and the matcher. Subscribing before reconciling means an event published
+ * during a pass is either delivered live or found by the pass. This work runs on this class's
+ * own thread, never on the jnats callback thread. A client PING every
+ * {@code cdm.lifecycle.nats.ping-interval} (default 10s) notices a dead connection promptly. One
  * dispatcher thread handles every message in arrival order, so the events of
  * one order are processed one at a time. Nothing a message does can escape
  * {@link #handle}: undecodable messages and adapter errors are recorded as failures.
@@ -47,10 +60,15 @@ public class NatsLifecycleListener implements CdmPublisher, SmartLifecycle {
 
   private static final Logger log = LoggerFactory.getLogger(NatsLifecycleListener.class);
 
+  static final Duration CONFIRM_TIMEOUT = Duration.ofSeconds(5);
+  static final Duration CONFIRM_RETRY = Duration.ofSeconds(2);
+
   private final LifecycleAdapter adapter;
   private final LifecycleFailures failures;
   private final List<CdmMaster> masters;
+  private final LifecycleReconciler reconciler;
   private final String address;
+  private final Duration pingInterval;
   private volatile ScheduledExecutorService scheduler;
   private volatile boolean waitingLogged;
   private volatile Connection connection;
@@ -58,12 +76,15 @@ public class NatsLifecycleListener implements CdmPublisher, SmartLifecycle {
   private volatile boolean running;
 
   public NatsLifecycleListener(LifecycleAdapter adapter, LifecycleFailures failures,
-      List<CdmMaster> masters,
-      @Value("${cdm.lifecycle.nats.address:nats://nats-broker:4222}") String address) {
+      List<CdmMaster> masters, LifecycleReconciler reconciler,
+      @Value("${cdm.lifecycle.nats.address:nats://nats-broker:4222}") String address,
+      @Value("${cdm.lifecycle.nats.ping-interval:10s}") Duration pingInterval) {
     this.adapter = adapter;
     this.failures = failures;
     this.masters = List.copyOf(masters);
+    this.reconciler = reconciler;
     this.address = address;
+    this.pingInterval = pingInterval;
   }
 
   // --- consuming -----------------------------------------------------------------------------
@@ -127,7 +148,7 @@ public class NatsLifecycleListener implements CdmPublisher, SmartLifecycle {
    * the subscriptions are made on the first {@code CONNECTED} or {@code RECONNECTED} event
    * (with reconnect-on-connect, jnats reports a first connect that needed retries as
    * {@code RECONNECTED}). Once subscribed, {@link LifecycleAdapter#sweep} runs every
-   * {@value #SWEEP_SECONDS}s.
+   * {@value #SWEEP_SECONDS}s, and each confirmed (re)subscription requests a reconciliation run.
    */
   @Override
   public synchronized void start() {
@@ -162,6 +183,7 @@ public class NatsLifecycleListener implements CdmPublisher, SmartLifecycle {
         .maxReconnects(-1)
         .reconnectWait(Duration.ofSeconds(2))
         .connectionTimeout(Duration.ofSeconds(5))
+        .pingInterval(pingInterval)
         .connectionListener(this::connectionEvent)
         .build();
     try {
@@ -173,19 +195,86 @@ public class NatsLifecycleListener implements CdmPublisher, SmartLifecycle {
     }
   }
 
+  /** jnats callback: hands (re)connects to this class's thread and returns at once. */
   void connectionEvent(Connection conn, ConnectionListener.Events event) {
     log.info("NATS {} ({})", event, address);
+    Runnable task;
     if (event == ConnectionListener.Events.CONNECTED
         || event == ConnectionListener.Events.RECONNECTED) {
-      subscribe(conn);
+      task = () -> onConnected(conn);
+    } else if (event == ConnectionListener.Events.RESUBSCRIBED) {
+      task = () -> onResubscribed(conn);
+    } else {
+      return;
     }
-  }
-
-  private synchronized void subscribe(Connection conn) {
-    if (!running) {
+    ScheduledExecutorService current = scheduler;
+    if (current == null) {
       closeQuietly(conn); // stopped before the background connect completed
       return;
     }
+    try {
+      current.execute(task);
+    } catch (RejectedExecutionException e) {
+      closeQuietly(conn); // stopped meanwhile
+    }
+  }
+
+  /**
+   * On this class's thread after a connect: the first time, subscribes, confirms the server has
+   * the subscriptions with a {@code flush} round-trip, then requests the first reconciliation run.
+   * After a reconnect jnats restores the subscriptions itself and reports {@code RESUBSCRIBED}
+   * ({@link #onResubscribed}). If the confirmation fails and the connection is still up, it is
+   * retried; if the connection dropped meanwhile, the next connect starts over.
+   */
+  void onConnected(Connection conn) {
+    synchronized (this) {
+      if (!running) {
+        closeQuietly(conn);
+        return;
+      }
+      boolean first = dispatcher == null;
+      subscribe(conn);
+      if (!first) {
+        return; // a reconnect: reconciled once jnats has resubscribed
+      }
+    }
+    confirmThenReconcile(conn, "subscribed");
+  }
+
+  /**
+   * On this class's thread once jnats has re-sent (and flushed) the subscriptions after a
+   * reconnect: confirms them, then requests reconciliation of anything missed while disconnected.
+   */
+  void onResubscribed(Connection conn) {
+    synchronized (this) {
+      if (!running || dispatcher == null) {
+        return; // nothing was subscribed before: the connect path reconciles
+      }
+      connection = conn;
+    }
+    confirmThenReconcile(conn, "reconnected");
+  }
+
+  private void confirmThenReconcile(Connection conn, String trigger) {
+    try {
+      conn.flush(CONFIRM_TIMEOUT);
+    } catch (Exception e) {
+      if (e instanceof InterruptedException) {
+        Thread.currentThread().interrupt();
+        return;
+      }
+      log.warn("NATS subscriptions not confirmed ({}); retrying", e.toString());
+      ScheduledExecutorService current = scheduler;
+      if (current != null && conn.getStatus() == Connection.Status.CONNECTED) {
+        current.schedule(() -> confirmThenReconcile(conn, trigger), CONFIRM_RETRY.toMillis(),
+            TimeUnit.MILLISECONDS);
+      }
+      return;
+    }
+    reconciler.request(trigger);
+  }
+
+  private void subscribe(Connection conn) {
     connection = conn;
     if (dispatcher != null) {
       return; // subscriptions are restored by jnats on reconnect
@@ -209,6 +298,15 @@ public class NatsLifecycleListener implements CdmPublisher, SmartLifecycle {
     } catch (RuntimeException e) {
       log.error("CDM lifecycle sweep failed", e); // the adapter never throws; defensive only
     }
+  }
+
+  /**
+   * The NATS client's connection status ({@code CONNECTED}, {@code RECONNECTING},
+   * {@code DISCONNECTED}, ...), or {@code NOT_CONNECTED} before the first connect.
+   */
+  public String connectionStatus() {
+    Connection current = connection;
+    return current == null ? "NOT_CONNECTED" : current.getStatus().name();
   }
 
   /** True once subscribed to the TraderX subjects. */

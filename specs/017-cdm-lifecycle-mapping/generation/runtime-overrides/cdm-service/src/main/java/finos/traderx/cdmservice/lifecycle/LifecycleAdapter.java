@@ -504,12 +504,12 @@ public class LifecycleAdapter {
     }
   }
 
-  /** Whether the order's approved proposal version is stored (for the startup backfill). */
+  /** Whether the order's approved proposal version is stored (for the reconciliation passes). */
   boolean hasApprovedProposal(String orderId) {
     return chain(orderRef(orderId)).approved() != null;
   }
 
-  /** Whether the order's cancel is stored (for the startup backfill). */
+  /** Whether the order's cancel is stored (for the reconciliation passes). */
   boolean hasCancel(String orderId) {
     return chain(orderRef(orderId)).cancel() != null;
   }

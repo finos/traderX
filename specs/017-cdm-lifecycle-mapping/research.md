@@ -636,8 +636,9 @@ and records its failures like live events.
   (`SeedTradeBackfillTest.backfillProducesSameDocumentsAsLive`). One listing covers both cases, so no
   per-order request is needed.
 - Progress of the four passes (`directTrades`, `openOrders`, `orderFills`, `canceledOrders`) is reported
-  in `/cdm/validation-summary` under `backfill`. What is still not recovered is listed under gap G9 in
-  `contracts/cdm-mapping.md`.
+  in `/cdm/validation-summary` under `backfill`. They run once the NATS subscriptions are confirmed and
+  again after every reconnect (Ruling R79), so a disconnect while cdm-service stays up is recovered
+  too. What is still not recovered is listed under gap G9 in `contracts/cdm-mapping.md`.
 
 ## Risks and Mitigations
 
@@ -919,3 +920,26 @@ decision — why — the cost if it turns out wrong.
   reading it from the CDM object keeps the screen honest to what was stored — *cost if wrong:* a
   consumer that expects every proposal to carry a price must treat a missing one as market; a rejected
   request with no price is not labelled `Market`, since it may be a limit order missing its price.
+- **R79. Reconcile after every NATS reconnect, not only at startup.** Review of PR #525 found that a
+  disconnect of cdm-service's NATS connection while the service stays up lost events: jnats restores
+  the subscriptions, but core NATS does not replay what was published meanwhile, the parked-event
+  sweep only retries events already received, and the backfill passes ran once at startup. Now a
+  `LifecycleReconciler` runs the same idempotent passes after the subscriptions are confirmed active
+  (a `flush` after subscribing, so an event published during a pass is either delivered live or found
+  by the pass) at startup and after every reconnect (on jnats' `RESUBSCRIBED`, which it fires once it
+  has re-sent and flushed the subscriptions; its `RECONNECTED` comes before that), on its own thread: triggers are coalesced (one
+  received during a run causes exactly one more run), runs are serialised, a failing pass is retried
+  with backoff (1s to 30s) and a new trigger restarts from the first pass. Progress is reported apart
+  from reference-data readiness (`reconciliation`, `nats.status` in `/cdm/validation-summary`); a client
+  PING every 10s (`CDM_LIFECYCLE_NATS_PING_INTERVAL`) notices a dead connection. Scenario (k) cuts only
+  cdm-service's NATS socket (an `iptables` reject in its network namespace, from a short-lived helper
+  container), trades through the gap, and checks the rebuilt lineage and a second, idempotent
+  reconnect — *why:* the authoritative records (the `trades` table and the matcher) already hold
+  everything except rejected requests, and the passes were already proven to store what live events
+  store, so reusing them needs no new infrastructure; this keeps 017 an asynchronous mirror —
+  *alternatives rejected:* JetStream or another durable subscription (new infrastructure and a change
+  to 009's messaging, out of scope for this adoption step); a periodic full reconciliation (repeats
+  reads on a timer whether or not anything was missed) — *cost if wrong:* each reconnect re-reads
+  every trade row and the matcher's open and canceled orders, which is fine at demonstration scale
+  but would need watermarks for a large book; a rejected request published while disconnected stays
+  missing from CDM (stated in G9).

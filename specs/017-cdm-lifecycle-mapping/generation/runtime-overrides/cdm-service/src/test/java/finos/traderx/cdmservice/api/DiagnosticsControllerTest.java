@@ -20,6 +20,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import finos.traderx.cdmservice.lifecycle.LifecycleAdapter;
 import finos.traderx.cdmservice.lifecycle.LifecycleFailure;
 import finos.traderx.cdmservice.lifecycle.LifecycleFailureRepository;
+import finos.traderx.cdmservice.lifecycle.LifecycleReconciler;
 import finos.traderx.cdmservice.lifecycle.LifecycleFixtures;
 import finos.traderx.cdmservice.lifecycle.PendingCancelRepository;
 import finos.traderx.cdmservice.lifecycle.PendingTrade;
@@ -73,6 +74,9 @@ class DiagnosticsControllerTest {
   private MockMvc mvc;
   private SeedTradeBackfill.Status backfillStatus =
       new SeedTradeBackfill.Status("done", "done", "done", "done");
+  private String natsStatus = "CONNECTED";
+  private LifecycleReconciler.Status reconciliation =
+      new LifecycleReconciler.Status("idle", 1, 1, "subscribed", "2026-12-09T10:00:00Z", null, 0);
 
   @BeforeEach
   void setUp() {
@@ -81,7 +85,7 @@ class DiagnosticsControllerTest {
     adapter = LifecycleFixtures.adapter(store, pendingTrades, pendingCancels, failureRows);
     mvc = MockMvcBuilders.standaloneSetup(
         new DiagnosticsController(store, documents, failureRows, pendingTrades, pendingCancels,
-            CDM_JSON, () -> backfillStatus),
+            CDM_JSON, () -> backfillStatus, () -> reconciliation, () -> natsStatus),
         new TradeLineageController(store, CDM_JSON)).build();
   }
 
@@ -186,6 +190,35 @@ class DiagnosticsControllerTest {
 
     backfillStatus = SeedTradeBackfill.Status.DISABLED;
     assertThat(json("/cdm/validation-summary").at("/backfill/complete").asBoolean()).isTrue();
+  }
+
+  @Test
+  void validationSummaryReportsReconciliationApartFromBackfillProgress() throws Exception {
+    JsonNode idle = json("/cdm/validation-summary").at("/reconciliation");
+    assertThat(idle.at("/state").asText()).isEqualTo("idle");
+    assertThat(idle.at("/completedRuns").asLong()).isEqualTo(1);
+    assertThat(idle.at("/lastTrigger").asText()).isEqualTo("subscribed");
+    assertThat(idle.at("/lastFailure").isNull()).isTrue();
+
+    reconciliation = new LifecycleReconciler.Status("retrying", 3, 1, "reconnected",
+        "2026-12-09T10:00:00Z", "openOrders: java.lang.IllegalStateException: matcher down", 2);
+    JsonNode summary = json("/cdm/validation-summary");
+    JsonNode retrying = summary.at("/reconciliation");
+    assertThat(retrying.at("/state").asText()).isEqualTo("retrying");
+    assertThat(retrying.at("/requested").asLong()).isEqualTo(3);
+    assertThat(retrying.at("/lastTrigger").asText()).isEqualTo("reconnected");
+    assertThat(retrying.at("/lastFailure").asText()).contains("matcher down");
+    assertThat(retrying.at("/consecutiveFailures").asInt()).isEqualTo(2);
+    assertThat(summary.at("/backfill/complete").asBoolean())
+        .as("startup progress is not reset by a later reconciliation").isTrue();
+  }
+
+  @Test
+  void validationSummaryReportsTheNatsClientStatus() throws Exception {
+    assertThat(json("/cdm/validation-summary").at("/nats/status").asText()).isEqualTo("CONNECTED");
+    natsStatus = "RECONNECTING";
+    assertThat(json("/cdm/validation-summary").at("/nats/status").asText())
+        .isEqualTo("RECONNECTING");
   }
 
   @Test

@@ -118,21 +118,26 @@ class SeedTradeBackfillTest {
   }
 
   /** A "restart": new store, adapter and backfill over the same database. */
-  private SeedTradeBackfill backfill(List<CdmMaster> masters, boolean enabled) {
-    return backfill(OrderSource.NONE, masters, enabled);
-  }
-
   private SeedTradeBackfill backfill(OrderSource matcher) {
-    return backfill(matcher, List.of(), false);
-  }
-
-  private SeedTradeBackfill backfill(OrderSource matcher, List<CdmMaster> masters,
-      boolean enabled) {
     CdmStore store = store();
     LifecycleFailures failures = new LifecycleFailures(failureRows,
         new CdmMetrics(new SimpleMeterRegistry()));
     return new SeedTradeBackfill(dataSource, store, adapter(store, failures, matcher), failures,
-        matcher, masters, enabled);
+        matcher);
+  }
+
+  /** The production reconciler over the backfill's passes, as the NATS listener triggers it. */
+  private static LifecycleReconciler reconciler(SeedTradeBackfill backfill,
+      List<CdmMaster> masters) {
+    return new LifecycleReconciler(backfill, masters, true, true);
+  }
+
+  private static void awaitTrue(java.util.function.BooleanSupplier condition) throws Exception {
+    Instant deadline = Instant.now().plusSeconds(10);
+    while (!condition.getAsBoolean() && Instant.now().isBefore(deadline)) {
+      Thread.sleep(50);
+    }
+    assertThat(condition.getAsBoolean()).isTrue();
   }
 
   /** The live adapter over the same database, with the seed reference data. */
@@ -146,7 +151,7 @@ class SeedTradeBackfillTest {
   }
 
   private SeedTradeBackfill backfill() {
-    return backfill(List.of(), false);
+    return backfill(OrderSource.NONE);
   }
 
   private void insert(String id, int account, String security, String side, int quantity,
@@ -315,12 +320,12 @@ class SeedTradeBackfillTest {
   }
 
   @Test
-  void startupRunWaitsForTheMastersThenBackfills() throws Exception {
+  void reconciliationWaitsForTheMastersThenBackfills() throws Exception {
     insertSeed();
     AtomicBoolean ready = new AtomicBoolean(false);
-    SeedTradeBackfill backfill = backfill(List.of(ready::get), true);
+    LifecycleReconciler backfill = reconciler(backfill(), List.of(ready::get));
     try {
-      backfill.onApplicationReady();
+      backfill.request("subscribed");
       Thread.sleep(300);
       assertThat(documents.count()).as("nothing before the masters are ready").isZero();
       ready.set(true);
@@ -395,7 +400,7 @@ class SeedTradeBackfillTest {
   }
 
   @Test
-  void startupRunRetriesTheMatcherUntilItAnswers() throws Exception {
+  void reconciliationRetriesTheMatcherUntilItAnswers() throws Exception {
     insertSeed();
     java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
     JsonNode order = openOrder("ord-013-0001", 22214, "IBM", "Buy", 1800, "187.250");
@@ -413,9 +418,9 @@ class SeedTradeBackfillTest {
         return List.of(order);
       }
     };
-    SeedTradeBackfill backfill = backfill(flaky, List.of(() -> true), true);
+    LifecycleReconciler backfill = reconciler(backfill(flaky), List.of(() -> true));
     try {
-      backfill.onApplicationReady();
+      backfill.request("subscribed");
       CdmRef ref = CdmRef.parse("cdm:order:ord-013-0001");
       Instant deadline = Instant.now().plusSeconds(10);
       while (store().history(ref).size() < 2 && Instant.now().isBefore(deadline)) {
@@ -693,5 +698,107 @@ class SeedTradeBackfillTest {
 
     assertThat(documentsByRef()).isEqualTo(fromLive);
     assertThat(failureRows.count()).isZero();
+  }
+
+  // --- recovery after a NATS reconnect (Ruling R79) ------------------------------------------
+
+  /**
+   * cdm-service stays up; its NATS connection drops while trading goes on, so a direct trade,
+   * an order's fill and its cancel are never delivered. The reconnect's reconciliation run
+   * rebuilds them from the trades table and the matcher; a second reconnect stores nothing new.
+   */
+  @Test
+  void aReconnectRecoversEventsMissedWhileDisconnected() throws Exception {
+    insertSeed();
+    java.util.concurrent.atomic.AtomicReference<List<JsonNode>> canceled =
+        new java.util.concurrent.atomic.AtomicReference<>(List.of());
+    OrderSource matcher = new OrderSource() {
+      @Override
+      public Optional<OrderEvent> submitted(String orderId) {
+        return LifecycleFixtures.ORDER_ID.equals(orderId)
+            ? Optional.of(LifecycleFixtures.newOrder()) : Optional.empty();
+      }
+
+      @Override
+      public List<JsonNode> canceledOrders() {
+        return canceled.get();
+      }
+    };
+    LifecycleReconciler reconciler = reconciler(backfill(matcher), List.of(() -> true));
+    try {
+      reconciler.request("subscribed");
+      awaitTrue(() -> reconciler.status().completedRuns() == 1);
+      assertThat(store().refs(TradeState.class)).hasSize(4);
+
+      // Disconnected: trading continues and its events are published to nobody.
+      insert("TRADE-DIRECT-OUTAGE", 52355, "BAC", "Buy", 300, "41.000", "Settled", null,
+          java.sql.Timestamp.valueOf("2026-10-29 14:29:00"));
+      insert("TRADE-FILL-1", 22214, "IBM", "Buy", 750, "179.500", "Settled",
+          LifecycleFixtures.ORDER_ID, java.sql.Timestamp.valueOf("2026-10-29 14:30:05"));
+      canceled.set(List.of(canceledOrder(LifecycleFixtures.ORDER_ID, 1500, 750)));
+
+      reconciler.request("reconnected");
+      awaitTrue(() -> reconciler.status().completedRuns() == 2);
+      assertThat(store().latest(CdmRef.parse("cdm:trade:TRADE-DIRECT-OUTAGE"),
+          TradeState.class)).isPresent();
+      assertThat(chain(LifecycleFixtures.ORDER_ID)).extracting(SeedTradeBackfillTest::key)
+          .containsExactly(LifecycleFixtures.ORDER_ID + ":proposed",
+              LifecycleFixtures.ORDER_ID + ":approved", "TRADE-FILL-1:proposed",
+              "TRADE-FILL-1:accepted", LifecycleFixtures.ORDER_ID + ":cancel");
+      assertThat(failureRows.count()).isZero();
+      assertThat(pendingTrades.count()).isZero();
+      assertThat(pendingCancels.count()).isZero();
+      long stored = documents.count();
+
+      reconciler.request("reconnected");
+      awaitTrue(() -> reconciler.status().completedRuns() == 3);
+      assertThat(documents.count()).as("a repeated reconnect stores nothing new")
+          .isEqualTo(stored);
+      assertThat(failureRows.count()).isZero();
+    } finally {
+      reconciler.stop();
+    }
+  }
+
+  /**
+   * A reconciliation pass and the live event for the same trade, at the same time (the event
+   * arrived just after the subscription was confirmed): the adapter's per-ref lock and the
+   * already-in-CDM checks store the trade once.
+   */
+  @Test
+  void aPassOverlappingTheLiveEventStoresTheTradeOnce() throws Exception {
+    insert("TRADE-RACE-1", 22214, "IBM", "Sell", 100, "136.250", "Settled", null);
+    BookedTrade live = new BookedTrade("TRADE-RACE-1", null, 22214, "IBM", "Sell", 100,
+        new BigDecimal("136.250"), SEEDED_AT.toInstant(ZoneOffset.UTC), "Settled");
+    CdmStore store = store();
+    LifecycleFailures failures = new LifecycleFailures(failureRows,
+        new CdmMetrics(new SimpleMeterRegistry()));
+    LifecycleAdapter adapter = adapter(store, failures, OrderSource.NONE);
+    SeedTradeBackfill backfill = new SeedTradeBackfill(dataSource, store, adapter, failures);
+    for (int round = 0; round < 5; round++) {
+      documents.deleteAll();
+      java.util.concurrent.CyclicBarrier start = new java.util.concurrent.CyclicBarrier(2);
+      Thread pass = new Thread(() -> {
+        awaitQuietly(start);
+        backfill.backfill();
+      });
+      pass.start();
+      awaitQuietly(start);
+      adapter.onBookedTrade(live);
+      pass.join(10_000);
+      CdmRef ref = CdmRef.parse("cdm:trade:TRADE-RACE-1");
+      assertThat(store.history(ref)).as("round %d", round).hasSize(1);
+      assertThat(store.history(CdmRef.parse("cdm:direct:TRADE-RACE-1")))
+          .as("round %d: proposed and accepted, once", round).hasSize(2);
+      assertThat(failureRows.count()).as("round %d", round).isZero();
+    }
+  }
+
+  private static void awaitQuietly(java.util.concurrent.CyclicBarrier barrier) {
+    try {
+      barrier.await(5, java.util.concurrent.TimeUnit.SECONDS);
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
+    }
   }
 }

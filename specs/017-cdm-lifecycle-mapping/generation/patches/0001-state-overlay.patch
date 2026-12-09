@@ -1018,10 +1018,10 @@ index 0000000..a388548
 +}
 diff --git a/cdm-lifecycle-mapping/README.md b/cdm-lifecycle-mapping/README.md
 new file mode 100644
-index 0000000..b4d0572
+index 0000000..ef9e139
 --- /dev/null
 +++ b/cdm-lifecycle-mapping/README.md
-@@ -0,0 +1,65 @@
+@@ -0,0 +1,69 @@
 +## TraderX State 017 Runtime
 +
 +This directory defines the compose runtime for:
@@ -1047,9 +1047,13 @@ index 0000000..b4d0572
 +- The order matcher seeds only its `NEW` demo orders (`ORDER_MATCHER_SEED_STATUSES=NEW`; blank
 +  = every status, the 009 seed). Seeded partially filled or filled orders have no booked trades,
 +  so their CDM lineage could not be consistent.
-+- At cdm-service startup (`CDM_LIFECYCLE_BACKFILL_ENABLED=true`) the seed trades in the `trades`
-+  table are imported into CDM as direct trades, and the matcher's open orders
-+  (`GET /orders?status=open`) that have no CDM proposal get proposed and accepted workflow steps.
++- Once cdm-service's NATS subscriptions are confirmed, and again after every reconnect
++  (`CDM_LIFECYCLE_BACKFILL_ENABLED=true`), it reconciles CDM with the authoritative records: the
++  seed trades and any trades or fills booked while it was down or disconnected (`trades` table),
++  and the matcher's open and canceled orders (`GET /orders?status=open|canceled`). The NATS
++  subjects are core NATS (no replay), so this is how missed events are recovered without a
++  restart. Rejected requests have no durable source and are not recovered. A client PING every
++  `CDM_LIFECYCLE_NATS_PING_INTERVAL` (default `10s`) notices a dead connection promptly.
 +- cdm-service runs in UTC (`TZ=UTC`, `-Duser.timezone=UTC`) because it reads the zone-less
 +  `trades.created` timestamps as UTC.
 +
@@ -3832,10 +3836,10 @@ index f63d341..fdaf735 100644
          String orderId,
          int accountId,
 diff --git a/order-matcher/src/main/resources/application.properties b/order-matcher/src/main/resources/application.properties
-index a4dc884..b668333 100644
+index 13dcd5d..c0dffe7 100644
 --- a/order-matcher/src/main/resources/application.properties
 +++ b/order-matcher/src/main/resources/application.properties
-@@ -12,9 +12,14 @@ spring.threads.virtual.enabled=true
+@@ -18,9 +18,14 @@ spring.threads.virtual.enabled=true
  
  order.matcher.price-service-url=${PRICE_SERVICE_URL:http://${PRICE_SERVICE_HOST:localhost}:18100}
  order.matcher.trade-service-url=${TRADE_SERVICE_URL:http://${TRADE_SERVICE_HOST:localhost}:18092/trade/}
@@ -6079,7 +6083,7 @@ index 0000000..6079949
 +  }
 +}
 diff --git a/trade-processor/src/test/resources/booking-schema.sql b/trade-processor/src/test/resources/booking-schema.sql
-index e819cf9..2fbf8b6 100644
+index 8842c35..21a9155 100644
 --- a/trade-processor/src/test/resources/booking-schema.sql
 +++ b/trade-processor/src/test/resources/booking-schema.sql
 @@ -20,7 +20,8 @@ CREATE TABLE Trades (
@@ -10031,10 +10035,10 @@ index 1198026..71f8d1c 100644
 +    servicingPartyName?: string;
  }
 diff --git a/web-front-end/angular/main/app/model/order.model.ts b/web-front-end/angular/main/app/model/order.model.ts
-index a2d96f0..b9ad540 100644
+index 03b9041..a77532a 100644
 --- a/web-front-end/angular/main/app/model/order.model.ts
 +++ b/web-front-end/angular/main/app/model/order.model.ts
-@@ -12,6 +12,12 @@ export interface OrderRecord {
+@@ -14,6 +14,12 @@ export interface OrderRecord {
      status: OrderStatus;
      createdAt: string;
      updatedAt: string;
@@ -10264,7 +10268,7 @@ index 3a63d18..8645021 100644
          <link rel="icon" type="image/png" href="assets/img/traderx-icon.png">
          <link rel="apple-touch-icon" sizes="180x180" href="assets/img/traderx-apple-touch-icon.png">
 diff --git a/web-front-end/angular/package.json b/web-front-end/angular/package.json
-index 0c30e1d..a1db0e3 100644
+index ed64045..c0500f3 100644
 --- a/web-front-end/angular/package.json
 +++ b/web-front-end/angular/package.json
 @@ -5,9 +5,9 @@

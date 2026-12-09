@@ -68,7 +68,7 @@ key, see `cdm-mapping.md` section 8.2).
 | Method and path | Answer |
 |---|---|
 | `GET /cdm/rejections[?accountId=]` | `{accountId, rejections[]}`: rejected order requests, oldest first, each with `rejectionId`, `cdmRef`, `accountId`, `quantity`, `reason` (the venue approval's `rejectedReason`, else the rejected step's comment), `rejectedAt`, `storeGlobalKey`, `cdmGlobalKey`, `validation` and a `lineage` link. |
-| `GET /cdm/validation-summary` | Validation counts by status over every stored object version (`objects`) and over the latest version per ref and type (`latest`); the first 50 not-valid objects (`notValid`); `failures.total` and the 50 most recent `failures.recent`; `pending.trades`, `pending.cancels`; startup backfill progress `backfill.directTrades`, `backfill.openOrders`, `backfill.orderFills`, `backfill.canceledOrders` (`running`, `done` or `disabled`) and `backfill.complete`. |
+| `GET /cdm/validation-summary` | Validation counts by status over every stored object version (`objects`) and over the latest version per ref and type (`latest`); the first 50 not-valid objects (`notValid`); `failures.total` and the 50 most recent `failures.recent`; `pending.trades`, `pending.cancels`; progress of the reconciliation passes since startup `backfill.directTrades`, `backfill.openOrders`, `backfill.orderFills`, `backfill.canceledOrders` (`running`, `done` or `disabled`) and `backfill.complete`; the reconciliation runs (Ruling R79) `reconciliation.state` (`idle`, `scheduled`, `waiting`, `running`, `retrying`, `disabled`), `requested`, `completedRuns`, `lastTrigger` (`subscribed`, `reconnected`, `startup`), `lastCompletedAt`, `lastFailure`, `consecutiveFailures`; and the lifecycle NATS client's `nats.status` (`CONNECTED`, `RECONNECTING`, ..., `NOT_CONNECTED`, or `disabled`). |
 
 ### Projections (used by the existing services)
 
@@ -213,7 +213,8 @@ First-build data is not migrated (Ruling R57).
 | `DATABASE_PG_HOST`, `DATABASE_PG_PORT`, `DATABASE_NAME`, `DATABASE_DBUSER`, `DATABASE_DBPASS` | cdm-service | `localhost`, `5432`, `traderx` ×3 | Shared Postgres. |
 | `NATS_BROKER_HOST` / `NATS_ADDRESS` | cdm-service | `nats-broker` / `nats://<host>:4222` | NATS broker. |
 | `CDM_LIFECYCLE_NATS_ENABLED` | cdm-service | `true` | Subscribe to the TraderX subjects and publish `cdm.*`. |
-| `CDM_LIFECYCLE_BACKFILL_ENABLED` | cdm-service | `true` | Startup import of seed trades, open orders, missed fills and missed cancels. |
+| `CDM_LIFECYCLE_BACKFILL_ENABLED` | cdm-service | `true` | Reconciliation of seed trades, open orders, missed fills and missed cancels once subscribed and after every NATS reconnect (Ruling R79). |
+| `CDM_LIFECYCLE_NATS_PING_INTERVAL` | cdm-service | `10s` | Client PING interval of the lifecycle NATS connection, so a dead connection is noticed and reconnected promptly. |
 | `ORDER_MATCHER_URL` | cdm-service | `http://order-matcher:18110` | Read-back of orders whose `NEW` event was missed (Ruling R26); startup listing of open and canceled orders (`GET /orders?status=open`, `?status=canceled`). |
 | `TZ`, `JAVA_TOOL_OPTIONS=-Duser.timezone=UTC` | cdm-service | `UTC` (compose) | Zone-less `trades.created` values are read as UTC. |
 | `ORDER_MATCHER_SEED_STATUSES` | order-matcher | blank (all); 017 compose `NEW` | Statuses of the seeded demo orders. |
