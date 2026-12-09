@@ -47,7 +47,7 @@ class ImagePolicyTests(unittest.TestCase):
             self.assertEqual(p.read_text(), 'FROM example/h2:original\n')
 
     def test_compose_states_render_pinned_images_and_compatible_configs(self):
-        for number in (5, 6, 7, 8, 9):
+        for number in (5, 6, 7, 8, 9, 17):
             with self.subTest(state=number):
                 patch_fixture(self.target, number)
                 runtime = self.target / policy_module.COMPOSE_DIRS[number]
