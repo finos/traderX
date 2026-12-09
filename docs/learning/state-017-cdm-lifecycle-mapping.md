@@ -172,7 +172,7 @@ Use the [learning-partner protocol](/docs/learning/how-to-learn#learn-with-an-ag
 
 ## Rendered Code
 
-- Generated branch: [code/generated-state-017-cdm-lifecycle-mapping](https://github.com/finos/traderX/tree/code/generated-state-017-cdm-lifecycle-mapping) (published when the state is merged)
+- Generated branch: [code/generated-state-017-cdm-lifecycle-mapping](https://github.com/finos/traderX/tree/code/generated-state-017-cdm-lifecycle-mapping)
 - Authoring branch (spec source): [main](https://github.com/finos/traderX/tree/main)
 
 ## Code Comparison With Previous State

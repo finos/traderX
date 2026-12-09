@@ -148,7 +148,8 @@ class LifecycleReconcilerTest {
     LifecycleReconciler r = reconciler(List.of(recording("a"), flaky, recording("c")),
         List.of(() -> true));
     r.request("subscribed");
-    await(() -> r.status().consecutiveFailures() >= 1);
+    // The worker publishes the counter and failure detail separately.
+    await(() -> r.status().consecutiveFailures() >= 1 && r.status().lastFailure() != null);
     LifecycleReconciler.Status failing = r.status();
     assertThat(failing.lastFailure()).contains("flaky").contains("order matcher unreachable");
     assertThat(r.startupStatus().directTrades()).isEqualTo("running");

@@ -159,6 +159,10 @@ if [[ -d "${CDM_SERVICE_SOURCE_DIR}" ]] \
   && [[ -n "$(find "${CDM_SERVICE_SOURCE_DIR}" -mindepth 1 ! -name '.gitkeep' -print -quit)" ]]; then
   mkdir -p "${CDM_SERVICE_TARGET_DIR}"
   rsync -a --exclude='.gitkeep' --exclude='/build/' --exclude='/.gradle/' "${CDM_SERVICE_SOURCE_DIR}/" "${CDM_SERVICE_TARGET_DIR}/"
+  # A published snapshot has no canonical specs tree. Keep golden test inputs
+  # with the generated service so clean-clone tests remain reproducible.
+  mkdir -p "${CDM_SERVICE_TARGET_DIR}/contracts/examples"
+  cp "${ROOT}/specs/${STATE_ID}/contracts/examples/"*.json "${CDM_SERVICE_TARGET_DIR}/contracts/examples/"
   echo "[info] copied cdm-service from ${CDM_SERVICE_SOURCE_DIR}"
 else
   echo "[info] no cdm-service source in ${CDM_SERVICE_SOURCE_DIR} yet; skipping copy"

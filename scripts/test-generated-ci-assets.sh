@@ -306,14 +306,24 @@ if command -v actionlint >/dev/null 2>&1; then
   actionlint -shellcheck= "${TARGET_ROOT}/.github/workflows/security.yml" "${TARGET_ROOT}/.github/workflows/build-container-images.yml"
 fi
 
-for mapping in '005-postgres-database-replacement:postgres-database-replacement' '006-messaging-nats-replacement:messaging-nats-replacement' '008-pricing-awareness-market-data:pricing-awareness-market-data'; do
+for mapping in '005-postgres-database-replacement:postgres-database-replacement' '006-messaging-nats-replacement:messaging-nats-replacement' '008-pricing-awareness-market-data:pricing-awareness-market-data' '017-cdm-lifecycle-mapping:cdm-lifecycle-mapping'; do
   state="${mapping%%:*}"
   runtime="${mapping#*:}"
   local_target="${TMP_DIR}/${state}"
   mkdir -p "${local_target}/reference-data" "${local_target}/${runtime}"
   printf '%s\n' 'FROM scratch' > "${local_target}/reference-data/Dockerfile.compose"
   printf '%s\n' 'services:' '  app:' '    build:' '      context: ../reference-data' '      dockerfile: Dockerfile.compose' > "${local_target}/${runtime}/docker-compose.yml"
+  if [[ "${state}" == "017-cdm-lifecycle-mapping" ]]; then
+    mkdir -p "${local_target}/cdm-service" "${local_target}/trade-feed"
+    printf '%s\n' 'plugins { id "java" }' > "${local_target}/cdm-service/build.gradle"
+    printf '%s\n' 'FROM scratch' > "${local_target}/cdm-service/Dockerfile.compose"
+    printf '%s\n' '{"name":"excluded-inherited-service"}' > "${local_target}/trade-feed/package.json"
+  fi
   bash "${ROOT}/pipeline/install-generated-ci-assets.sh" "${state}" "${local_target}"
+  if [[ "${state}" == "017-cdm-lifecycle-mapping" ]]; then
+    jq -e '.modules.gradle | index("cdm-service") != null' "${local_target}/ci/state-metadata.json" >/dev/null
+    jq -e '.modules.node | index("trade-feed") == null' "${local_target}/ci/state-metadata.json" >/dev/null
+  fi
   jq -e --arg path "${runtime}/docker-compose.yml" '.runtime.kind == "compose" and .runtime.path == $path' "${local_target}/ci/state-metadata.json" >/dev/null
   grep -q 'Runtime Image Security (build only)' "${local_target}/.github/workflows/security.yml"
   [[ ! -f "${local_target}/.github/workflows/build-and-publish.yml" ]]

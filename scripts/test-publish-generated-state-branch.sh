@@ -160,3 +160,15 @@ STATE_ID="001-baseline-uncontainerized-parity"
 baseline_fixture="${TMP_DIR}/baseline"
 mkdir -p "${baseline_fixture}/api-explorer" "${baseline_fixture}/catalog" "${baseline_fixture}/generated" "${baseline_fixture}/scripts"
 TRADERX_SKIP_RUNTIME_PREFLIGHT=1 run_publish_fixture "${baseline_fixture}" >/dev/null
+
+
+echo "[check] state 017 retains CDM runtime and standalone golden inputs"
+STATE_ID="017-cdm-lifecycle-mapping"
+cdm_fixture="${TMP_DIR}/cdm"
+make_state_012_fixture "${cdm_fixture}"
+mkdir -p "${cdm_fixture}/cdm-service/contracts/examples" "${cdm_fixture}/cdm-lifecycle-mapping" "${cdm_fixture}/postgres-database-replacement" "${cdm_fixture}/order-management-matcher"
+touch "${cdm_fixture}/cdm-service/build.gradle" "${cdm_fixture}/cdm-lifecycle-mapping/docker-compose.yml"
+cp "${ROOT}/specs/${STATE_ID}/contracts/examples/order-proposed.json" "${cdm_fixture}/cdm-service/contracts/examples/"
+run_publish_fixture "${cdm_fixture}" >/dev/null
+rm "${cdm_fixture}/cdm-service/contracts/examples/order-proposed.json"
+expect_publish_fixture_failure "${cdm_fixture}" "missing published CDM input"

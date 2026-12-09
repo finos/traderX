@@ -171,6 +171,9 @@ case "${STATE_ID}" in
   009-order-management-matcher)
     state_allowed_roots=("${ORDER_COMPONENT_DIRS[@]}" "ingress" "order-management-matcher" "postgres-database-replacement")
     ;;
+  017-cdm-lifecycle-mapping)
+    state_allowed_roots=("${ORDER_COMPONENT_DIRS[@]}" "ingress" "order-management-matcher" "postgres-database-replacement" "cdm-lifecycle-mapping" "cdm-service")
+    ;;
   010-kubernetes-runtime)
     state_allowed_roots=("${C2_COMPONENT_DIRS[@]}" "api-explorer" "kubernetes-runtime")
     ;;
