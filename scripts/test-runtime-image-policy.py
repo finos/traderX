@@ -39,6 +39,24 @@ class ImagePolicyTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_people_runtime_refresh_preserves_nonroot_execution(self):
+        patch = next((ROOT / 'specs').glob('004-*/generation/patches/0001-state-overlay.patch')).read_text()
+        block = patch.split('diff --git a/people-service/Dockerfile.compose ', 1)[1].split('diff --git ', 1)[0]
+        recipe = '\n'.join(line[1:] for line in block.splitlines()
+                           if line.startswith('+') and not line.startswith('+++')) + '\n'
+        path = self.target / 'people-service/Dockerfile.compose'
+        path.parent.mkdir()
+        path.write_text(recipe)
+        policy_module.normalize_base_images(self.target, self.policy)
+        rendered = path.read_text()
+        runtime = rendered.split('FROM ' + self.policy['docker']['runtimeImages']['people-service'], 1)[1]
+        self.assertIn('apt-get upgrade -y', runtime)
+        self.assertIn('USER $APP_UID', runtime)
+        self.assertLess(runtime.index('apt-get upgrade -y'), runtime.index('USER $APP_UID'))
+        self.assertIn('ENTRYPOINT ["dotnet", "PeopleService.WebApi.dll"]', runtime)
+        policy_module.normalize_base_images(self.target, self.policy)
+        self.assertEqual(rendered, path.read_text())
+
     def test_h2_states_are_untouched(self):
         p = self.target / 'database/Dockerfile.compose'
         p.parent.mkdir();p.write_text('FROM example/h2:original\n')
@@ -70,7 +88,7 @@ class ImagePolicyTests(unittest.TestCase):
                 self.assertIn(f'traderx-remediation/postgres:{number:03d}', compose)
                 self.assertIn('FROM postgres:16-alpine@sha256:', (self.target / 'database/Dockerfile.compose').read_text())
                 if number >= 7:
-                    self.assertIn('timberio/vector:0.61.0-alpine@sha256:', compose)
+                    self.assertIn(self.policy['docker']['infrastructure']['promtail']['image'], compose)
                     self.assertNotIn('image: grafana/promtail:', compose)
                     self.assertIn('--web.external-url=/prometheus', compose)
                     self.assertIn('--web.route-prefix=/', compose)
@@ -152,7 +170,7 @@ class ImagePolicyTests(unittest.TestCase):
         path.write_text(text)
         policy_module.install('010-fixture',self.target,self.policy)
         self.assertIn('image: example/sidecar:original',path.read_text())
-        self.assertIn(self.policy['docker']['infrastructure']['grafana']['image'],path.read_text())
+        self.assertIn(policy_module.image_ref(self.policy, 'grafana', 10),path.read_text())
 
     def test_all_application_build_stages_use_selected_digests(self):
         path = self.target / 'example/Dockerfile.compose'
@@ -173,9 +191,9 @@ class ImagePolicyTests(unittest.TestCase):
         self.assertLess(result.rindex('RUN apt-get'), result.index('USER 1001'))
         policy_module.install('004-fixture', self.target, self.policy)
         self.assertEqual(path.read_text(), result)
-        path.write_text('FROM nginx:alpine\nFROM mcr.microsoft.com/dotnet/sdk:9.0 AS build\nFROM scratch\n')
+        path.write_text('FROM nginx:alpine\nFROM nginx:1.27-alpine AS ingress\nFROM mcr.microsoft.com/dotnet/sdk:9.0 AS build\nFROM scratch\n')
         policy_module.install('004-fixture', self.target, self.policy)
-        self.assertIn('RUN apk upgrade --no-cache', path.read_text())
+        self.assertEqual(path.read_text().count('RUN apk upgrade --no-cache'), 2)
         self.assertIn('FROM mcr.microsoft.com/dotnet/sdk:9.0-noble@sha256:', path.read_text())
         self.assertEqual(path.read_text().count('RUN apt-get'), 1)
 

@@ -16,6 +16,19 @@ The non-GHCR bundle path and clone-first scripts remain available for local deve
 
 Build-only container states also require complete runtime inventory scans. Their Docker scan matrix records immutable local image IDs, raw reports and exact snapshot/run/attempt evidence. A dependent job validates every built-image record and scans all pulled runtime images, including Kubernetes init containers, sidecars and the Sail companion. These reports do not grant publication or deployment authorization. API Explorer is included wherever Kubernetes runs it as a separate image.
 
+## Shared infrastructure image refresh
+
+The state-017 security refresh moves Grafana to 13.4, NATS to the 2.14.10
+scratch image, and Vector 0.61 to its distroless-static image. These pins also
+apply to other generated states that use the shared runtime policy. Back up an
+existing Grafana database before upgrading its volume; roll back using the
+matching database backup rather than attaching an upgraded database to Grafana 12.
+NATS and Vector retain their configured binary entrypoints, ports and config
+mounts, but no longer provide an Alpine shell for interactive diagnostics.
+
+Grafana 13 deprecates the legacy HTTP APIs used by the dashboard helper without
+removing them; see [Grafana's API migration guidance](https://grafana.com/docs/grafana/latest/developer-resources/api-reference/http-api/apis-migration/).
+
 ## Failure recovery
 
 Use the workflow's `preflight_only=true` input to authorize the exact snapshot,
@@ -132,3 +145,10 @@ already completed database refresh. Diagnostic project matching covers the
 explicit state-004/state-009 canonical, GHCR and start-script aliases. Kernel
 history queries include retained prior boots; systemd-manager startup failures
 are counted through their allowlisted `UNIT` metadata.
+
+The People Service runtime uses the pinned .NET 9 Noble image with an OS package
+refresh and explicit `USER $APP_UID`. This replaces the chiseled runtime because
+its current published libc is vulnerable and it has no package manager to apply
+the Ubuntu fix. ICU/timezone support and non-root execution are preserved; the
+full Noble runtime has a larger package footprint and remains subject to the
+same image scan.

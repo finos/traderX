@@ -114,7 +114,6 @@ jobs:
     permissions:
       contents: read
     env:
-      TRADERX_SKIP_LOCKFILE_REFRESH: '1'
       STATE_ID: 017-cdm-lifecycle-mapping
     steps:
       - uses: actions/checkout@v7
@@ -152,6 +151,17 @@ jobs:
         if: ${{ !cancelled() && steps.generate.outcome == 'success' }}
         working-directory: generated/code/target-generated/order-matcher
         run: bash ./gradlew test --no-daemon
+      - name: Test generated Node services and Angular UI
+        if: ${{ !cancelled() && steps.generate.outcome == 'success' }}
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: |
+          cd generated/code/target-generated/reference-data
+          npm ci --no-audit --no-fund
+          npm test -- --runInBand
+          cd ../web-front-end/angular
+          npm ci --no-audit --no-fund
+          npm test -- --watch=false --browsers=ChromeHeadlessNoSandbox
       - name: Upload test reports and logs
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4
