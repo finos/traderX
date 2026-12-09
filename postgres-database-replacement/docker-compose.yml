@@ -2,6 +2,11 @@ name: traderx-state-009
 
 services:
   database:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: "traderx"
@@ -19,6 +24,11 @@ services:
       - ./postgres-init/initialSchema.sql:/docker-entrypoint-initdb.d/001-initialSchema.sql:ro
 
   reference-data:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     build:
       context: ../reference-data
       dockerfile: Dockerfile.compose
@@ -31,6 +41,11 @@ services:
       - database
 
   trade-feed:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     build:
       context: ../trade-feed
       dockerfile: Dockerfile.compose
@@ -41,6 +56,11 @@ services:
       - "18086:18086"
 
   people-service:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     build:
       context: ../people-service
       dockerfile: Dockerfile.compose
@@ -51,6 +71,11 @@ services:
       - "18089:18089"
 
   account-service:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     build:
       context: ../account-service
       dockerfile: Dockerfile.compose
@@ -72,6 +97,11 @@ services:
         condition: service_started
 
   position-service:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     build:
       context: ../position-service
       dockerfile: Dockerfile.compose
@@ -90,6 +120,11 @@ services:
         condition: service_healthy
 
   trade-processor:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     build:
       context: ../trade-processor
       dockerfile: Dockerfile.compose
@@ -111,6 +146,11 @@ services:
         condition: service_started
 
   trade-service:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     build:
       context: ../trade-service
       dockerfile: Dockerfile.compose
@@ -131,6 +171,11 @@ services:
       - trade-processor
 
   web-front-end-angular:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     build:
       context: ../web-front-end/angular
       dockerfile: Dockerfile.compose
@@ -147,6 +192,11 @@ services:
       - trade-feed
 
   ingress:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     build:
       context: ../ingress
       dockerfile: Dockerfile.compose

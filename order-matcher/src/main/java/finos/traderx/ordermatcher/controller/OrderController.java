@@ -1,5 +1,6 @@
 package finos.traderx.ordermatcher.controller;
 
+import finos.traderx.ordermatcher.api.ForceFillRequest;
 import finos.traderx.ordermatcher.api.OrderCreateRequest;
 import finos.traderx.ordermatcher.api.OrderResponse;
 import finos.traderx.ordermatcher.service.OrderMatcherService;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -52,9 +54,24 @@ public class OrderController {
         return response;
     }
 
+    /**
+     * Admin force-fill. State 017 (additive): an optional {@code quantity}, as a query parameter
+     * or in a JSON body {@code {"quantity": n}}, fills only that many shares; absent, the whole
+     * remainder is filled as in 009.
+     */
     @PostMapping("/orders/{orderId}/force-fill")
-    public OrderResponse forceFillOrder(@PathVariable("orderId") String orderId) {
-        OrderResponse response = orderMatcherService.forceFillOrder(orderId);
+    public OrderResponse forceFillOrder(
+        @PathVariable("orderId") String orderId,
+        @RequestParam(value = "quantity", required = false) Integer quantityParam,
+        @RequestBody(required = false) ForceFillRequest body
+    ) {
+        Integer bodyQuantity = body == null ? null : body.getQuantity();
+        if (quantityParam != null && bodyQuantity != null && !quantityParam.equals(bodyQuantity)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "force-fill quantity given twice with different values");
+        }
+        Integer quantity = quantityParam != null ? quantityParam : bodyQuantity;
+        OrderResponse response = orderMatcherService.forceFillOrder(orderId, quantity);
         orderMatcherService.publishOrderUpdate(response);
         return response;
     }

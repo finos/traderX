@@ -49,6 +49,7 @@ public class TradeService {
     trade.setSecurity(order.getSecurity());
     trade.setSide(order.getSide());
     trade.setQuantity(order.getQuantity());
+    trade.setOrderId(order.getOrderId());
     BigDecimal executionPrice = (order.getPrice() == null ? BigDecimal.ZERO : order.getPrice()).setScale(3, RoundingMode.HALF_UP);
     trade.setPrice(executionPrice);
     trade.setCreated(new Date());

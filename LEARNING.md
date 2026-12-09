@@ -1,4 +1,4 @@
-# Learning Guide For 009-order-management-matcher
+# Learning Guide For 017-cdm-lifecycle-mapping
 
 This snapshot is code-first output. Canonical intent remains in SpecKit artifacts.
 
@@ -17,9 +17,9 @@ This snapshot is code-first output. Canonical intent remains in SpecKit artifact
 
 ## Canonical Spec Sources
 
-- Feature pack: `specs/009-order-management-matcher`
+- Feature pack: `specs/017-cdm-lifecycle-mapping`
 - State docs map route: `/docs/spec-kit/state-docs`
-- Learning guide route: `/docs/learning/state-009-order-management-matcher`
-- Learning guide markdown path in source branch: `docs/learning/state-009-order-management-matcher.md`
-- Source branch feature pack (exact commit): https://github.com/finos/traderX/tree/0578f015b61d38c95d1ca5fbbc7a02cadbef1959/specs/009-order-management-matcher
-- Source branch learning guide (exact commit): https://github.com/finos/traderX/blob/0578f015b61d38c95d1ca5fbbc7a02cadbef1959/docs/learning/state-009-order-management-matcher.md
+- Learning guide route: `/docs/learning/state-017-cdm-lifecycle-mapping`
+- Learning guide markdown path in source branch: `docs/learning/state-017-cdm-lifecycle-mapping.md`
+- Source branch feature pack (exact commit): https://github.com/finos/traderX/tree/68e64e5f3e426d458107c7c602c9745a5b8513f0/specs/017-cdm-lifecycle-mapping
+- Source branch learning guide (exact commit): https://github.com/finos/traderX/blob/68e64e5f3e426d458107c7c602c9745a5b8513f0/docs/learning/state-017-cdm-lifecycle-mapping.md

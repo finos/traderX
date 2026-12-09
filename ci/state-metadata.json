@@ -1,8 +1,8 @@
 {
-  "stateId": "009-order-management-matcher",
-  "isConvergence": true,
-  "convergenceLevel": "C2",
-  "convergenceNamespace": "traderx-c2",
+  "stateId": "017-cdm-lifecycle-mapping",
+  "isConvergence": false,
+  "convergenceLevel": "none",
+  "convergenceNamespace": "",
   "modules": {
     "node": [
       "price-publisher",
@@ -11,6 +11,7 @@
     ],
     "gradle": [
       "account-service",
+      "cdm-service",
       "database",
       "order-matcher",
       "position-service",
@@ -18,6 +19,7 @@
       "trade-service"
     ],
     "dotnet": [
+      "people-service/PeopleService.Tests",
       "people-service/PeopleService.WebApi"
     ],
     "docker": [
@@ -25,6 +27,36 @@
         "directory": "account-service",
         "dockerfile": "Dockerfile.compose",
         "imageName": "account-service"
+      },
+      {
+        "directory": "cdm-lifecycle-mapping/runtime-images/blackbox-exporter",
+        "dockerfile": "Dockerfile.compose",
+        "imageName": "blackbox-exporter"
+      },
+      {
+        "directory": "cdm-lifecycle-mapping/runtime-images/grafana",
+        "dockerfile": "Dockerfile.compose",
+        "imageName": "grafana"
+      },
+      {
+        "directory": "cdm-lifecycle-mapping/runtime-images/loki",
+        "dockerfile": "Dockerfile.compose",
+        "imageName": "loki"
+      },
+      {
+        "directory": "cdm-lifecycle-mapping/runtime-images/prometheus",
+        "dockerfile": "Dockerfile.compose",
+        "imageName": "prometheus"
+      },
+      {
+        "directory": "cdm-lifecycle-mapping/runtime-images/tempo",
+        "dockerfile": "Dockerfile.compose",
+        "imageName": "tempo"
+      },
+      {
+        "directory": "cdm-service",
+        "dockerfile": "Dockerfile.compose",
+        "imageName": "cdm-service"
       },
       {
         "directory": "database",
@@ -35,26 +67,6 @@
         "directory": "ingress",
         "dockerfile": "Dockerfile.compose",
         "imageName": "ingress"
-      },
-      {
-        "directory": "order-management-matcher/runtime-images/blackbox-exporter",
-        "dockerfile": "Dockerfile.compose",
-        "imageName": "blackbox-exporter"
-      },
-      {
-        "directory": "order-management-matcher/runtime-images/loki",
-        "dockerfile": "Dockerfile.compose",
-        "imageName": "loki"
-      },
-      {
-        "directory": "order-management-matcher/runtime-images/prometheus",
-        "dockerfile": "Dockerfile.compose",
-        "imageName": "prometheus"
-      },
-      {
-        "directory": "order-management-matcher/runtime-images/tempo",
-        "dockerfile": "Dockerfile.compose",
-        "imageName": "tempo"
       },
       {
         "directory": "order-matcher",
@@ -99,13 +111,13 @@
     ]
   },
   "deploy": {
-    "enabled": true,
-    "profile": "aws-ec2-compose",
-    "environment": "demo-advanced",
-    "domainHint": "demo-advanced.traderx.finos.org"
+    "enabled": false,
+    "profile": "",
+    "environment": "",
+    "domainHint": ""
   },
   "runtime": {
     "kind": "compose",
-    "path": "runtime/ghcr/009-order-management-matcher/docker-compose.ghcr.yml"
+    "path": "cdm-lifecycle-mapping/docker-compose.yml"
   }
 }

@@ -28,6 +28,8 @@ paths:
           description: Invalid request
         "404":
           description: Person not found
+        "503":
+          description: CDM service (the person authority) is unavailable
   /People/GetMatchingPeople:
     get:
       summary: Get people where logonId or fullName contains search text
@@ -53,6 +55,8 @@ paths:
           description: Invalid request
         "404":
           description: No matches
+        "503":
+          description: CDM service (the person authority) is unavailable
   /People/ValidatePerson:
     get:
       summary: Validate person identity by logon or employee ID
@@ -74,6 +78,8 @@ paths:
           description: Invalid request
         "404":
           description: Person not found
+        "503":
+          description: CDM service (the person authority) is unavailable
 components:
   schemas:
     Person:
@@ -98,6 +104,11 @@ components:
           type: string
         photoUrl:
           type: string
+        cdmRef:
+          type: string
+          nullable: true
+          description: The CDM NaturalPerson this entry projects, `cdm:person:<logonId>`.
+          example: cdm:person:user01
     GetMatchingPeopleResponse:
       type: object
       required:
