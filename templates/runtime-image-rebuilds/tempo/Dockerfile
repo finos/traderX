@@ -9,6 +9,11 @@ RUN git init && git remote add origin @@SOURCE_REPOSITORY@@ \
  && git fetch --filter=blob:none --depth=1 origin @@SOURCE_COMMIT@@ && git checkout --detach FETCH_HEAD \
  && git fetch --depth=1 origin tag @@SOURCE_TAG@@ \
  && test "$(git rev-parse @@SOURCE_TAG@@^{commit})" = @@SOURCE_COMMIT@@
+# Collector 0.165 names formerly embedded receiver configuration fields.
+# Preserve Tempo's authentication metadata behavior with the patched API.
+RUN grep -q 'zipkinRecvCfg.IncludeMetadata' modules/distributor/receiver/shim.go \
+ && grep -q 'jaegerRecvCfg.ThriftHTTP' modules/distributor/receiver/shim.go \
+ && sed -i 's/zipkinRecvCfg.IncludeMetadata/zipkinRecvCfg.ServerConfig.IncludeMetadata/g; s/jaegerRecvCfg.ThriftHTTP/jaegerRecvCfg.Protocols.ThriftHTTP/g' modules/distributor/receiver/shim.go
 ENV GOFLAGS=-mod=mod
 RUN --mount=type=cache,target=/go/pkg/mod go get @@GO_DEPENDENCIES@@
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
