@@ -816,13 +816,14 @@ else
   rm -rf "${EXPLORER_ROOT}/vendor/nats.ws"
 fi
 
-ROOT="${ROOT}" STATE_ID="${STATE_ID}" TARGET_ROOT="${TARGET_ROOT}" EXPLORER_ROOT="${EXPLORER_ROOT}" PUBSUB_INSPECTOR_ENABLED="${PUBSUB_INSPECTOR_ENABLED}" node <<'NODE'
+ROOT="${ROOT}" STATE_ID="${STATE_ID}" TARGET_ROOT="${TARGET_ROOT}" COMPONENTS_ROOT="${COMPONENTS_ROOT}" EXPLORER_ROOT="${EXPLORER_ROOT}" PUBSUB_INSPECTOR_ENABLED="${PUBSUB_INSPECTOR_ENABLED}" node <<'NODE'
 const fs = require('node:fs');
 const path = require('node:path');
 
 const root = process.env.ROOT;
 const stateId = process.env.STATE_ID;
 const targetRoot = process.env.TARGET_ROOT;
+const componentsRoot = process.env.COMPONENTS_ROOT;
 const explorerRoot = process.env.EXPLORER_ROOT;
 const contractsRoot = path.join(explorerRoot, 'contracts');
 const pubSubInspectorEnabled = String(process.env.PUBSUB_INSPECTOR_ENABLED || '0') === '1';
@@ -947,11 +948,18 @@ const deriveRuntimeBasePath = (def) => {
 const targetHas = (relativePath) =>
   fs.existsSync(path.join(targetRoot, relativePath));
 
+// Containerized states put each service under the target root. Uncontainerized
+// states (001, 002) generate them as spec-first components instead.
+const componentHas = (id) =>
+  Boolean(componentsRoot) && fs.existsSync(path.join(componentsRoot, `${id}-specfirst`));
+
+const serviceIsGenerated = (detectPath) => targetHas(detectPath) || componentHas(detectPath);
+
 const contracts = [];
 const services = [];
 
 for (const def of serviceDefs) {
-  if (def.detectPath && !targetHas(def.detectPath)) {
+  if (def.detectPath && !serviceIsGenerated(def.detectPath)) {
     continue;
   }
 
