@@ -50,16 +50,17 @@ const servedCopies = [
 // Prefixes that must never regress, independent of catalog contents.
 const requiredPrefixes = { 'reference-data': '/reference-data' };
 
-// Services this state generated, either under the target root (containerized
-// states) or as spec-first components (uncontainerized states). Each one must
-// be listed in every served catalog, so an empty catalog is not a pass.
+// Services this state generated: spec-first components in process-based states
+// (001-003), directories under the target root in containerized states. Each one
+// must be listed in every served catalog, so an empty catalog is not a pass.
 function generatedServiceIds() {
+  const usesComponents = /^00[1-3]-/.test(stateId);
   const catalogFile = path.join(repoRoot, 'catalog', 'state-catalog.json');
   const services = JSON.parse(fs.readFileSync(catalogFile, 'utf8')).apiCatalog?.services ?? [];
   return services
-    .filter((def) => def.detectPath
-      && (fs.existsSync(path.join(targetRoot, def.detectPath))
-        || fs.existsSync(path.join(componentsRoot, `${def.detectPath}-specfirst`))))
+    .filter((def) => def.detectPath && fs.existsSync(usesComponents
+      ? path.join(componentsRoot, `${def.detectPath}-specfirst`)
+      : path.join(targetRoot, def.detectPath)))
     .map((def) => def.id);
 }
 const expectedServiceIds = generatedServiceIds();

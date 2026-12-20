@@ -17,6 +17,12 @@ ROOT = Path(__file__).resolve().parents[1]
 INSTALLER = ROOT / 'pipeline/install-generated-api-explorer.sh'
 VALIDATOR = ROOT / 'pipeline/validate-generated-api-explorer-contracts.sh'
 STATE_ID = '004-containerized-compose-runtime'
+PROCESS_STATE_IDS = (
+    '001-baseline-uncontainerized-parity',
+    '002-edge-proxy-uncontainerized',
+    '003-agentic-harness-foundation',
+)
+EDGE_SPEC = ROOT / 'specs/002-edge-proxy-uncontainerized'
 CATALOG = json.loads((ROOT / 'catalog/state-catalog.json').read_text())['apiCatalog']
 
 
@@ -34,10 +40,10 @@ def server_blocks(text):
     return [line for line in text.splitlines() if line.rstrip() == 'servers:']
 
 
-def run_catalog_step(target, root=ROOT, components=None):
+def run_catalog_step(target, root=ROOT, components=None, state_id=STATE_ID):
     explorer = target / 'api-explorer'
     (explorer / 'contracts').mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, ROOT=str(root), STATE_ID=STATE_ID, TARGET_ROOT=str(target),
+    env = dict(os.environ, ROOT=str(root), STATE_ID=state_id, TARGET_ROOT=str(target),
                EXPLORER_ROOT=str(explorer), PUBSUB_INSPECTOR_ENABLED='0')
     if components is not None:
         env['COMPONENTS_ROOT'] = str(components)
@@ -60,8 +66,8 @@ def make_components(tmp, service_ids):
     return components
 
 
-def run_validator(target, components):
-    return subprocess.run(['bash', str(VALIDATOR), STATE_ID, str(target), str(components)],
+def run_validator(target, components, state_id=STATE_ID):
+    return subprocess.run(['bash', str(VALIDATOR), state_id, str(target), str(components)],
                           text=True, capture_output=True)
 
 
@@ -159,7 +165,7 @@ class StaticContractServersTests(unittest.TestCase):
 
 
 class UncontainerizedServiceDiscoveryTests(unittest.TestCase):
-    """State 002 keeps its services in components/*-specfirst, not under the target root (#502)."""
+    """States 001-003 keep their services in components/*-specfirst, not under the target root (#502)."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -172,7 +178,7 @@ class UncontainerizedServiceDiscoveryTests(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_catalog_lists_services_generated_as_components(self):
-        explorer = run_catalog_step(self.target, components=self.components)
+        explorer = run_catalog_step(self.target, components=self.components, state_id=PROCESS_STATE_IDS[1])
         catalog = json.loads((explorer / 'catalog.json').read_text())
         self.assertEqual([s['id'] for s in catalog['services']], self.service_ids)
         with_contract = [s['id'] for s in CATALOG['services']
@@ -184,10 +190,35 @@ class UncontainerizedServiceDiscoveryTests(unittest.TestCase):
 
     def test_catalog_skips_services_that_were_not_generated(self):
         shutil.rmtree(self.components / 'people-service-specfirst')
-        explorer = run_catalog_step(self.target, components=self.components)
+        explorer = run_catalog_step(self.target, components=self.components, state_id=PROCESS_STATE_IDS[1])
         catalog = json.loads((explorer / 'catalog.json').read_text())
         self.assertNotIn('people-service', [s['id'] for s in catalog['services']])
         self.assertEqual(len(catalog['services']), len(self.service_ids) - 1)
+
+    def test_each_process_state_discovers_components(self):
+        for state_id in PROCESS_STATE_IDS:
+            with self.subTest(state=state_id):
+                explorer = run_catalog_step(self.target, components=self.components, state_id=state_id)
+                catalog = json.loads((explorer / 'catalog.json').read_text())
+                self.assertEqual([s['id'] for s in catalog['services']], self.service_ids)
+
+    def test_mixed_layout_only_counts_the_layout_of_the_state(self):
+        # Each layout is missing one service that the other one still has.
+        target = make_target(self.tmp + '/mixed', [i for i in self.service_ids if i != 'people-service'])
+        shutil.rmtree(self.components / 'account-service-specfirst')
+        for state_id, missing in ((STATE_ID, 'people-service'), (PROCESS_STATE_IDS[2], 'account-service')):
+            with self.subTest(state=state_id):
+                explorer = run_catalog_step(target, components=self.components, state_id=state_id)
+                catalog = json.loads((explorer / 'catalog.json').read_text())
+                self.assertEqual([s['id'] for s in catalog['services']],
+                                 [i for i in self.service_ids if i != missing])
+                result = run_validator(target, self.components, state_id)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+                (explorer / 'catalog.json').write_text(json.dumps({'services': []}))
+                result = run_validator(target, self.components, state_id)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn(f'does not list {missing}', result.stderr)
 
     def test_target_root_services_are_still_found_without_components(self):
         target = make_target(self.tmp + '/compose', self.service_ids)
@@ -196,25 +227,49 @@ class UncontainerizedServiceDiscoveryTests(unittest.TestCase):
         self.assertEqual([s['id'] for s in catalog['services']], self.service_ids)
 
     def test_final_check_rejects_an_empty_catalog_when_services_were_generated(self):
-        explorer = run_catalog_step(self.target, components=self.components)
+        explorer = run_catalog_step(self.target, components=self.components, state_id=PROCESS_STATE_IDS[1])
         served = self.components / 'edge-proxy-specfirst/api-explorer'
         shutil.copytree(explorer, served)
-        self.assertEqual(run_validator(self.target, self.components).returncode, 0)
+        self.assertEqual(run_validator(self.target, self.components, PROCESS_STATE_IDS[1]).returncode, 0)
 
         (served / 'catalog.json').write_text(json.dumps({'services': []}))
-        result = run_validator(self.target, self.components)
+        result = run_validator(self.target, self.components, PROCESS_STATE_IDS[1])
         self.assertNotEqual(result.returncode, 0)
         for service_id in self.service_ids:
             self.assertIn(f'edge proxy component: catalog does not list {service_id}', result.stderr)
 
     def test_final_check_accepts_an_empty_catalog_when_no_services_were_generated(self):
         components = Path(self.tmp) / 'no-services'
-        explorer = run_catalog_step(self.target, components=components)
+        explorer = run_catalog_step(self.target, components=components, state_id=PROCESS_STATE_IDS[1])
         shutil.copytree(explorer, components / 'edge-proxy-specfirst/api-explorer')
         catalog = json.loads((explorer / 'catalog.json').read_text())
         self.assertEqual(catalog['services'], [])
-        result = run_validator(self.target, components)
+        result = run_validator(self.target, components, PROCESS_STATE_IDS[1])
         self.assertEqual(result.returncode, 0, result.stderr)
+
+
+class EdgeProxyExplorerTests(unittest.TestCase):
+    """States 002 and 003 serve the explorer through the edge proxy."""
+
+    def test_every_advertised_runtime_spec_has_an_edge_route(self):
+        patch = (EDGE_SPEC / 'generation/patches/0001-state-overlay.patch').read_text()
+        section = patch.split('+++ b/edge-proxy-specfirst/config/routes.json\n', 1)[1].split('\ndiff --git ', 1)[0]
+        generated = json.loads('\n'.join(line[1:] for line in section.splitlines() if line.startswith('+')))
+        documented = json.loads((EDGE_SPEC / 'system/edge-routing.json').read_text())
+        self.assertEqual(generated, documented)
+
+        prefixes = [route['prefix'] for route in generated['apiRoutes']]
+        for service in CATALOG['services']:
+            # Order Matcher first appears in state 009.
+            if service['id'] == 'order-matcher' or not service.get('runtimeSpecPath'):
+                continue
+            with self.subTest(service=service['id']):
+                self.assertTrue(any(service['runtimeSpecPath'].startswith(p + '/') for p in prefixes))
+
+    def test_edge_server_leaves_the_trailing_slash_to_express_static(self):
+        server = INSTALLER.read_text().split('cat > "${edge_server}" <<\'EOF\'\n', 1)[1].split('\nEOF\n', 1)[0]
+        self.assertIn("app.use('/api/docs', express.static(apiExplorerDir));", server)
+        self.assertNotIn("app.get('/api/docs'", server)
 
 
 if __name__ == '__main__':

@@ -945,15 +945,13 @@ const deriveRuntimeBasePath = (def) => {
   return `/${segments[0]}`;
 };
 
-const targetHas = (relativePath) =>
-  fs.existsSync(path.join(targetRoot, relativePath));
+// Process-based states (001-003) generate each service as a spec-first component.
+// Containerized states put it under the target root. Only the active layout counts.
+const usesComponents = /^00[1-3]-/.test(stateId);
 
-// Containerized states put each service under the target root. Uncontainerized
-// states (001, 002) generate them as spec-first components instead.
-const componentHas = (id) =>
-  Boolean(componentsRoot) && fs.existsSync(path.join(componentsRoot, `${id}-specfirst`));
-
-const serviceIsGenerated = (detectPath) => targetHas(detectPath) || componentHas(detectPath);
+const serviceIsGenerated = (detectPath) => (usesComponents
+  ? Boolean(componentsRoot) && fs.existsSync(path.join(componentsRoot, `${detectPath}-specfirst`))
+  : fs.existsSync(path.join(targetRoot, detectPath)));
 
 const contracts = [];
 const services = [];
@@ -1073,9 +1071,8 @@ function createApp() {
 
   const apiExplorerDir = path.resolve(__dirname, '..', 'api-explorer');
   if (fs.existsSync(path.join(apiExplorerDir, 'index.html'))) {
-    app.get('/api/docs', (_req, res) => {
-      res.redirect('/api/docs/');
-    });
+    // express.static redirects /api/docs to /api/docs/ itself. An explicit
+    // route for /api/docs would also match /api/docs/ and redirect in a loop.
     app.use('/api/docs', express.static(apiExplorerDir));
   }
 

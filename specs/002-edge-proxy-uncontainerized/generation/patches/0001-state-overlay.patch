@@ -31,7 +31,7 @@ index 0000000..c454fea
 +- web upstream: `http://localhost:18093` (env override: `EDGE_PROXY_WEB_TARGET`)
 diff --git a/edge-proxy-specfirst/SPEC.generated.md b/edge-proxy-specfirst/SPEC.generated.md
 new file mode 100644
-index 0000000..ea5eada
+index 0000000..1b5c706
 --- /dev/null
 +++ b/edge-proxy-specfirst/SPEC.generated.md
 @@ -0,0 +1,7 @@
@@ -40,14 +40,14 @@ index 0000000..ea5eada
 +- component: `edge-proxy`
 +- defaultPort: `18080`
 +- routesFile: `config/routes.json`
-+- routeCount: `6`
++- routeCount: `7`
 +- state: `002-edge-proxy-uncontainerized`
 diff --git a/edge-proxy-specfirst/config/routes.json b/edge-proxy-specfirst/config/routes.json
 new file mode 100644
-index 0000000..bd979e4
+index 0000000..3e4e9d3
 --- /dev/null
 +++ b/edge-proxy-specfirst/config/routes.json
-@@ -0,0 +1,17 @@
+@@ -0,0 +1,18 @@
 +{
 +  "defaultPort": 18080,
 +  "webTarget": "http://localhost:18093",
@@ -55,6 +55,7 @@ index 0000000..bd979e4
 +    { "prefix": "/account-service", "target": "http://localhost:18088", "rewritePrefix": "" },
 +    { "prefix": "/reference-data", "target": "http://localhost:18085", "rewritePrefix": "" },
 +    { "prefix": "/trade-service", "target": "http://localhost:18092", "rewritePrefix": "" },
++    { "prefix": "/trade-processor", "target": "http://localhost:18091", "rewritePrefix": "" },
 +    { "prefix": "/position-service", "target": "http://localhost:18090", "rewritePrefix": "" },
 +    { "prefix": "/people-service", "target": "http://localhost:18089", "rewritePrefix": "" },
 +    {
