@@ -127,7 +127,13 @@ class ImagePolicyTests(unittest.TestCase):
                     self.assertTrue((self.target / build['context'] / build['dockerfile']).is_file())
                     recipe = (companion.parent / 'runtime-images/sail/Dockerfile.compose').read_text()
                     self.assertIn(self.policy['docker']['infrastructure']['sail']['image'], recipe)
-                    self.assertIn('brace-expansion@5.0.12 undici@6.29.1', recipe)
+                    for name in ('npm','tar'):
+                        pin = self.policy['docker']['rebuilds']['sail'][name]
+                        self.assertIn('ADD --checksum=sha256:' + pin['sha256'], recipe)
+                        self.assertIn(f"/{name}-{pin['version']}.tgz", recipe)
+                    self.assertIn('rm -rf promzard init-package-json tar', recipe)
+                    self.assertIn('brace-expansion', recipe)
+                    self.assertIn('undici', recipe)
                     self.assertNotIn('node:20-bookworm', companion.read_text())
                 plan = json.loads((self.target / 'kubernetes-runtime/build-plan.json').read_text())
                 by_name = {i['name']:i for i in plan['images']}
@@ -218,6 +224,16 @@ class ImagePolicyTests(unittest.TestCase):
             before = {p.relative_to(self.target):p.read_bytes() for p in self.target.rglob('*') if p.is_file()}
             policy_module.install(f'{number:03d}-fixture',self.target,self.policy)
             self.assertEqual(before,{p.relative_to(self.target):p.read_bytes() for p in self.target.rglob('*') if p.is_file()})
+
+    def test_edge_proxy_build_refreshes_packages_and_matches_manifest(self):
+        patch_fixture(self.target, 10)
+        policy_module.install('010-fixture', self.target, self.policy)
+        runtime = self.target / 'kubernetes-runtime'
+        images = json.loads((runtime / 'build-plan.json').read_text())['images']
+        edge, = [i for i in images if i['name'] == 'edge-proxy']
+        recipe = (self.target / edge['context'] / edge['dockerfile']).read_text()
+        self.assertIn('RUN apk upgrade --no-cache', recipe)
+        self.assertIn('image: ' + edge['image'], (runtime / 'manifests/base/edge-proxy-deployment.yaml').read_text())
 
     def test_rebuild_recipe_reads_central_patch_versions(self):
         self.policy['docker']['rebuilds']['tempo']['goDependencies']=['golang.org/x/net@v0.62.99']

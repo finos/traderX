@@ -36,9 +36,15 @@ def recipe_text(policy, recipe):
     tokens = {'BASE_IMAGE': item['baseImage'], 'GO_BUILDER_IMAGE': policy['docker']['buildImages']['go'],
               'SOURCE_COMMIT': item.get('sourceCommit', ''), 'SOURCE_REPOSITORY': item.get('sourceRepository', ''),
               'SOURCE_TAG': item.get('sourceTag', ''), 'VERSION': item.get('version', ''),
-              'NPM_DEPENDENCIES': ' '.join(item.get('npmDependencies', [])),
               'GO_DEPENDENCIES': ' '.join(item.get('goDependencies', [])),
               'UI_ARCHIVE': item.get('uiArchive', ''), 'UI_ARCHIVE_SHA256': item.get('uiArchiveSha256', '')}
+    if recipe == 'sail':
+        for package in ('npm', 'tar'):
+            pin = item[package]
+            if not re.fullmatch(r'\d+\.\d+\.\d+', pin['version']) or not re.fullmatch(r'[0-9a-f]{64}', pin['sha256']):
+                raise ValueError(f'invalid Sail tool pin: {package}')
+            tokens[package.upper() + '_VERSION'] = pin['version']
+            tokens[package.upper() + '_SHA256'] = pin['sha256']
     text = (ROOT / 'templates/runtime-image-rebuilds' / recipe / 'Dockerfile').read_text()
     for name, value in tokens.items():
         text = text.replace('@@' + name + '@@', value)

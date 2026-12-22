@@ -97,7 +97,9 @@ extract_json_image_tags() {
 
 rows_file="$(mktemp)"
 keys_file="$(mktemp)"
-trap 'rm -f "${rows_file}" "${keys_file}"' EXIT
+sail_root="$(mktemp -d)"
+sail_overlay="fdc3-intent-interoperability/sail/bootstrap/dependency-overlay"
+trap 'rm -f "${rows_file}" "${keys_file}"; rm -rf "${sail_root}"' EXIT
 
 assert_target() {
   local ecosystem="$1"
@@ -187,8 +189,19 @@ while IFS=$'\t' read -r state_id publish_branch; do
 
   scanned_states=$((scanned_states + 1))
 
+  # Sail has its own upstream workspace and type definitions. Validate the
+  # entire frozen overlay before excluding it from the TraderX npm targets.
+  if [[ "${state_id}" == 014-* ]]; then
+    git -C "${ROOT}" archive "${ref}" "${sail_overlay}" | tar -x -C "${sail_root}"
+    python3 "${ROOT}/pipeline/validate-generated-sail-dependencies.py" --targets "${TARGETS_FILE}" "${sail_root}"
+  fi
+
   while IFS= read -r file_path; do
     [[ -n "${file_path}" ]] || continue
+
+    if [[ "${state_id}" == 014-* && "${file_path}" == "${sail_overlay}/"* ]]; then
+      continue
+    fi
 
     if [[ "${file_path}" == "package.json" || "${file_path}" == */package.json ]]; then
       tmp_json="$(mktemp)"

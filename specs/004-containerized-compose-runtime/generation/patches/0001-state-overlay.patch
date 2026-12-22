@@ -504,7 +504,7 @@ index 0000000..2dc2847
 +ext['jackson-bom.version'] = '3.1.7'
 +ext['jackson-2-bom.version'] = '2.21.7'
 +ext['kotlin.version'] = '2.4.21'
-+ext['tomcat.version'] = '11.0.26'
++ext['tomcat.version'] = '11.0.30'
 +
 +group = 'finos.traderx.account-service-specfirst'
 +version = '0.1.0'
@@ -4572,7 +4572,7 @@ index 0000000..5d22c03
 +ext['jackson-bom.version'] = '3.1.7'
 +ext['jackson-2-bom.version'] = '2.21.7'
 +ext['kotlin.version'] = '2.4.21'
-+ext['tomcat.version'] = '11.0.26'
++ext['tomcat.version'] = '11.0.30'
 +
 +group = 'finos.traderx.position-service-specfirst'
 +version = '0.1.0'
@@ -13529,12 +13529,13 @@ diff --git a/trade-feed/package-lock.json b/trade-feed/package-lock.json
 new file mode 100644
 --- /dev/null
 +++ b/trade-feed/package-lock.json
-@@ -0,0 +1,1421 @@
+@@ -0,0 +1,1442 @@
 +{
 +  "name": "@traderspec/trade-feed-specfirst",
 +  "version": "0.1.0",
 +  "lockfileVersion": 3,
 +  "requires": true,
++  "traderxPackageJsonSha256": "39fc4e0ac495da280f556f73c2994cb933384da19c272c01d289ab11319b15d5",
 +  "packages": {
 +    "": {
 +      "name": "@traderspec/trade-feed-specfirst",
@@ -13870,9 +13871,9 @@ new file mode 100644
 +      }
 +    },
 +    "node_modules/engine.io": {
-+      "version": "6.6.11",
-+      "resolved": "https://registry.npmjs.org/engine.io/-/engine.io-6.6.11.tgz",
-+      "integrity": "sha512-z34mGpLoY/82ZbkX1LqGMIaf3wjVMPL6gVC681QDqnmzJ26synI8qAE32P+a7UazmpJZ8UGrFIeAavgRfXzYrg==",
++      "version": "6.6.13",
++      "resolved": "https://registry.npmjs.org/engine.io/-/engine.io-6.6.13.tgz",
++      "integrity": "sha512-KoGsH77uceU1N1dyTEYgHTsEk9aEpwraBlzGtgph/OiCX5v3S27h/uwqKi8K2QLxWNoHDKWE/jW0bWbQrwwSmQ==",
 +      "license": "MIT",
 +      "dependencies": {
 +        "@types/cors": "^2.8.12",
@@ -13883,7 +13884,7 @@ new file mode 100644
 +        "cors": "~2.8.5",
 +        "debug": "~4.4.1",
 +        "engine.io-parser": "~5.2.1",
-+        "ws": "~8.21.0"
++        "ws": "^8.23.0"
 +      },
 +      "engines": {
 +        "node": ">=10.2.0"
@@ -13952,6 +13953,27 @@ new file mode 100644
 +      "license": "MIT",
 +      "engines": {
 +        "node": ">= 0.6"
++      }
++    },
++    "node_modules/engine.io/node_modules/ws": {
++      "version": "8.23.4",
++      "resolved": "https://registry.npmjs.org/ws/-/ws-8.23.4.tgz",
++      "integrity": "sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==",
++      "license": "MIT",
++      "engines": {
++        "node": ">=10.0.0"
++      },
++      "peerDependencies": {
++        "bufferutil": "^4.0.1",
++        "utf-8-validate": ">=5.0.2"
++      },
++      "peerDependenciesMeta": {
++        "bufferutil": {
++          "optional": true
++        },
++        "utf-8-validate": {
++          "optional": true
++        }
 +      }
 +    },
 +    "node_modules/es-define-property": {
@@ -14948,8 +14970,7 @@ new file mode 100644
 +        "node": ">=0.4.0"
 +      }
 +    }
-+  },
-+  "traderxPackageJsonSha256": "39fc4e0ac495da280f556f73c2994cb933384da19c272c01d289ab11319b15d5"
++  }
 +}
 diff --git a/trade-feed/package.json b/trade-feed/package.json
 new file mode 100644
@@ -15079,7 +15100,7 @@ index 0000000..3b645d6
 +ext['jackson-bom.version'] = '3.1.7'
 +ext['jackson-2-bom.version'] = '2.21.7'
 +ext['kotlin.version'] = '2.4.21'
-+ext['tomcat.version'] = '11.0.26'
++ext['tomcat.version'] = '11.0.30'
 +
 +group = 'finos.traderx.trade-processor-specfirst'
 +version = '0.1.0'
@@ -15107,7 +15128,7 @@ index 0000000..3b645d6
 +  implementation('io.socket:socket.io-client:2.1.2') {
 +    exclude group: 'org.json', module: 'json'
 +  }
-+  implementation 'com.squareup.okhttp3:okhttp:4.12.0'
++  implementation 'com.squareup.okhttp3:okhttp:4.12.1'
 +  implementation ('ch.qos.logback:logback-core:1.6.10') {
 +    because 'version brought in by spring boot affected by CVE-2024-12798'
 +  }
@@ -16486,7 +16507,7 @@ index 0000000..434cc4d
 +ext['jackson-bom.version'] = '3.1.7'
 +ext['jackson-2-bom.version'] = '2.21.7'
 +ext['kotlin.version'] = '2.4.21'
-+ext['tomcat.version'] = '11.0.26'
++ext['tomcat.version'] = '11.0.30'
 +
 +group = 'finos.traderx.trade-service-specfirst'
 +version = '0.1.0'
@@ -16518,7 +16539,7 @@ index 0000000..434cc4d
 +  implementation('io.socket:socket.io-client:2.1.2') {
 +    exclude group: 'org.json', module: 'json'
 +  }
-+  implementation 'com.squareup.okhttp3:okhttp:4.12.0'
++  implementation 'com.squareup.okhttp3:okhttp:4.12.1'
 +  implementation ('ch.qos.logback:logback-core:1.6.10') {
 +    because 'version brought in by spring boot affected by CVE-2024-12798'
 +  }

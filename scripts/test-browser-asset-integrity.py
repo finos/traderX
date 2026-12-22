@@ -17,12 +17,13 @@ FUNCTION = 'install_verified_browser_package() {' + SOURCE.split('install_verifi
 
 
 class BrowserAssetTests(unittest.TestCase):
-    def exercise(self, disposition, package_name="nats.ws"):
+    def exercise(self, disposition):
+        package_name = "nats.ws"
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             archive = root / 'fixture.tgz'
             with tarfile.open(archive, 'w:gz') as tar:
-                assets = [('esm/nats.js', b'export const fixture = true;'), ('LICENSE', b'Apache-2.0')] if package_name == 'nats.ws' else [(name, b'fixture') for name in ('swagger-ui.css', 'swagger-ui-bundle.js', 'swagger-ui-standalone-preset.js', 'LICENSE', 'NOTICE')]
+                assets = [('esm/nats.js', b'export const fixture = true;'), ('LICENSE', b'Apache-2.0')]
                 for name, content in assets:
                     item = tarfile.TarInfo('package/' + name)
                     item.size = len(content)
@@ -42,7 +43,7 @@ class BrowserAssetTests(unittest.TestCase):
             npm.chmod(0o755)
             explorer = root / 'api-explorer'
             explorer.mkdir()
-            result = subprocess.run(['bash', '-eu', '-c', FUNCTION + ('\ninstall_nats_ws_vendor' if package_name == 'nats.ws' else '\ninstall_swagger_ui_vendor')],
+            result = subprocess.run(['bash', '-eu', '-c', FUNCTION + '\ninstall_nats_ws_vendor'],
                                     env=dict(os.environ, ROOT=str(ROOT), EXPLORER_ROOT=str(explorer),
                                              TRADERX_DEPENDENCY_TARGETS_FILE=str(policy_path),
                                              PATH=str(binary) + os.pathsep + os.environ['PATH'],
@@ -51,19 +52,8 @@ class BrowserAssetTests(unittest.TestCase):
             vendor = explorer / 'vendor' / package_name
             if disposition == 'valid':
                 self.assertEqual(result.returncode, 0, result.stderr)
-                if package_name == 'nats.ws':
-                    self.assertEqual((vendor / 'nats.js').read_bytes(), b'export const fixture = true;')
-                    self.assertEqual((vendor / 'LICENSE-nats.ws').read_bytes(), b'Apache-2.0')
-                else:
-                    from urllib.parse import urljoin, urlparse
-                    for name, _ in assets:
-                        self.assertTrue((vendor / name).is_file())
-                        if name.endswith(('.js', '.css')):
-                            relative = './vendor/swagger-ui-dist/' + name
-                            self.assertIn(relative, SOURCE)
-                            path = urlparse(urljoin('http://localhost/api/docs/', relative)).path
-                            self.assertEqual(path, '/api/docs/vendor/swagger-ui-dist/' + name)
-                    self.assertNotIn('unpkg.com/swagger-ui-dist', SOURCE)
+                self.assertEqual((vendor / 'nats.js').read_bytes(), b'export const fixture = true;')
+                self.assertEqual((vendor / 'LICENSE-nats.ws').read_bytes(), b'Apache-2.0')
             else:
                 self.assertNotEqual(result.returncode, 0)
                 self.assertFalse((vendor / 'nats.js').exists())
@@ -76,7 +66,24 @@ class BrowserAssetTests(unittest.TestCase):
         self.exercise('valid')
 
     def test_swagger_assets_and_license_are_self_hosted_under_api_basepath(self):
-        self.exercise('valid', 'swagger-ui-dist')
+        # Exercise the actual frozen build, including the resolved module graph.
+        with tempfile.TemporaryDirectory() as tmp:
+            explorer = Path(tmp)
+            policy = ROOT / 'catalog/dependency-version-targets.json'
+            subprocess.run(['bash', '-eu', '-c', FUNCTION + '\ninstall_swagger_ui_vendor'],
+                           env=dict(os.environ, ROOT=str(ROOT), EXPLORER_ROOT=tmp,
+                                    TRADERX_DEPENDENCY_TARGETS_FILE=str(policy)), check=True)
+            vendor = explorer / 'vendor/swagger-ui-dist'
+            for name in ('swagger-ui.css', 'swagger-ui-bundle.js', 'swagger-ui-standalone-preset.js'):
+                self.assertIn('./vendor/swagger-ui-dist/' + name, SOURCE)
+                self.assertTrue((vendor / name).is_file())
+            self.assertNotIn('unpkg.com/swagger-ui-dist', SOURCE)
+            for name in ('LICENSE', 'NOTICE', 'LICENSE-DOMPurify', 'swagger-ui-bundle.js.LEGAL.txt'):
+                self.assertGreater((vendor / name).stat().st_size, 0)
+            bundle = (vendor / 'swagger-ui-bundle.js').read_text()
+            version = json.loads(policy.read_text())['npm']['browserAssets']['dompurify']['version']
+            self.assertIn(version, bundle)
+            self.assertNotIn('3.4.17', bundle)
 
     def test_mismatch_rejects_before_extracting(self):
         self.exercise('mismatch')
