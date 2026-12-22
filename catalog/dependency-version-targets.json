@@ -5,11 +5,15 @@
       "org.springframework.boot": "4.0.8",
       "io.spring.dependency-management": "1.1.7"
     },
+    "tracing": {
+      "semanticConventions": "1.45.0"
+    },
     "properties": {
       "jackson-bom.version": "3.1.7",
       "tomcat.version": "11.0.30",
       "jackson-2-bom.version": "2.21.7",
-      "kotlin.version": "2.4.21"
+      "kotlin.version": "2.4.21",
+      "opentelemetry.version": "1.69.1"
     },
     "dependencies": {
       "org.springdoc:springdoc-openapi-starter-webmvc-api": "3.0.3",

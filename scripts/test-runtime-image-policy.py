@@ -214,6 +214,17 @@ class ImagePolicyTests(unittest.TestCase):
             patch_fixture(self.target,number)
             policy_module.install(f'{number:03d}-fixture',self.target,self.policy)
             self.assertEqual(path.read_text().count('spring-boot-starter-opentelemetry'),1)
+            selected = self.policy['java']['properties']['opentelemetry.version']
+            pin = f"ext['opentelemetry.version'] = '{selected}'"
+            self.assertEqual(path.read_text().count(pin), 1)
+            coordinate = 'io.opentelemetry.semconv:opentelemetry-semconv:'
+            current = coordinate + self.policy['java']['tracing']['semanticConventions']
+            normalized = path.read_text()
+            self.assertEqual(normalized.count(current), 1)
+            path.write_text(normalized.replace(pin, "ext['opentelemetry.version'] = '1.55.0'")
+                            .replace(current, coordinate + '1.37.0'))
+            policy_module.install(f'{number:03d}-fixture',self.target,self.policy)
+            self.assertEqual(path.read_text(), normalized)
             if number == 7:
                 text = (self.target / 'observability-lgtm-compose/docker-compose.yml').read_text()
                 self.assertIn('MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: "http://otel-collector:4318/v1/traces"',text)
