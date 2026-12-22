@@ -91,6 +91,11 @@ done
 # Keep generated compose metadata aligned with this state id for manual `docker compose` flows.
 perl -0pi -e 's/^name:\s*traderx-state-\d+/name: traderx-state-007/m' "${COMPOSE_FILE}"
 traderx_normalize_yaml_image_tag "${ROOT}" "${COMPOSE_FILE}" "nats"
+# Standalone 007 retains the 006 compose file. During nested generation
+# the 008 overlay still needs the original image tag as patch context.
+if (( ${TRADERX_GENERATION_DEPTH:-1} == 1 )); then
+  traderx_normalize_yaml_image_tag "${ROOT}" "${TARGET_ROOT}/messaging-nats-replacement/docker-compose.yml" "nats"
+fi
 
 bash "${ROOT}/pipeline/normalize-observability-runtime.sh" "007" "${COMPOSE_FILE}"
 
