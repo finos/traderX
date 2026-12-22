@@ -74,7 +74,19 @@ install_nats_ws_vendor() {
 }
 
 install_swagger_ui_vendor() {
-  install_verified_browser_package swagger-ui-dist swagger-ui.css swagger-ui-bundle.js swagger-ui-standalone-preset.js LICENSE NOTICE
+  local vendor_dir policy_file tmp_dir
+  vendor_dir="$(cd "${EXPLORER_ROOT}" && pwd)/vendor/swagger-ui-dist"
+  policy_file="${TRADERX_DEPENDENCY_TARGETS_FILE:-${ROOT}/catalog/dependency-version-targets.json}"
+  policy_file="$(cd "$(dirname "${policy_file}")" && pwd)/$(basename "${policy_file}")"
+  mkdir -p "${vendor_dir}"
+  tmp_dir="$(mktemp -d)"
+  (
+    trap 'rm -rf "${tmp_dir}"' EXIT
+    cp "${ROOT}/pipeline/explorer-assets/"{package.json,package-lock.json,build.mjs} "${tmp_dir}/"
+    cd "${tmp_dir}"
+    npm ci --ignore-scripts --prefer-offline --no-audit --no-fund --include=optional
+    node build.mjs "${policy_file}" "${vendor_dir}"
+  )
 }
 
 if (( PUBSUB_INSPECTOR_ENABLED == 1 )); then

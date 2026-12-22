@@ -1741,7 +1741,9 @@ fi
 if ((${#docker_entries[@]} > 0)) && [[ "${is_convergence}" != "true" ]]; then
   cp "${ROOT}/pipeline/runtime_image_security.py" "${ROOT}/pipeline/nonpublishing_runtime_security.py" "${TARGET_ROOT}/ci/"
   cp "${ROOT}/catalog/dependency-version-targets.json" "${ROOT}/catalog/security/state-009-grafana-fixed-findings.json" "${TARGET_ROOT}/ci/"
-  cp "${ROOT}/catalog/security/grafana-rebuild-fixed-findings.json" "${TARGET_ROOT}/ci/"
+  # The archived exception is tied to the old 13.4.0 Dockerfile. A new
+  # recipe must be scanned without that disposition, even on regeneration.
+  rm -f "${TARGET_ROOT}/ci/grafana-rebuild-fixed-findings.json"
   case "${STATE_ID:0:3}" in
     005) local_runtime_path="postgres-database-replacement/docker-compose.yml" ;;
     006) local_runtime_path="messaging-nats-replacement/docker-compose.yml" ;;

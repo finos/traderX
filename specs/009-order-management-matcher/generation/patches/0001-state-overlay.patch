@@ -2216,7 +2216,7 @@ index 0000000..ac3802f
 +ext['jackson-bom.version'] = '3.1.7'
 +ext['jackson-2-bom.version'] = '2.21.7'
 +ext['kotlin.version'] = '2.4.21'
-+ext['tomcat.version'] = '11.0.26'
++ext['tomcat.version'] = '11.0.30'
 +
 +group = 'finos.traderx.order-matcher-specfirst'
 +version = '0.1.0'
@@ -2244,7 +2244,7 @@ index 0000000..ac3802f
 +  implementation('io.socket:socket.io-client:2.1.2') {
 +    exclude group: 'org.json', module: 'json'
 +  }
-+  implementation 'com.squareup.okhttp3:okhttp:4.12.0'
++  implementation 'com.squareup.okhttp3:okhttp:4.12.1'
 +  implementation ('ch.qos.logback:logback-core:1.6.10') {
 +    because 'version brought in by spring boot 3.5.16 affected by CVE-2024-12798'
 +  }

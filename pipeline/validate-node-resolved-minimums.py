@@ -18,9 +18,16 @@ def validate(lock, minimums):
     if not isinstance(packages, dict):
         raise ValueError('npm lockfile must contain the resolved packages map')
     for path, package in packages.items():
-        for name, minimum in minimums.items():
+        for selector, minimum in minimums.items():
+            # A fixed release in one major line need not apply to another.
+            name, _, major = selector.rpartition('@')
+            if not name:
+                name, major = selector, ''
             if path == 'node_modules/' + name or path.endswith('/node_modules/' + name):
-                if version(package.get('version')) < version(minimum):
+                actual = version(package.get('version'))
+                if major and actual[0] != int(major):
+                    continue
+                if actual < version(minimum):
                     raise ValueError(f'{path} resolves {package.get("version")}, below required {minimum}')
 
 

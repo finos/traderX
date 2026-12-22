@@ -70,7 +70,7 @@ diff --git a/edge-proxy-specfirst/package-lock.json b/edge-proxy-specfirst/packa
 new file mode 100644
 --- /dev/null
 +++ b/edge-proxy-specfirst/package-lock.json
-@@ -0,0 +1,1052 @@
+@@ -0,0 +1,1053 @@
 +{
 +  "name": "traderx-edge-proxy-specfirst",
 +  "version": "1.0.0",
@@ -84,7 +84,7 @@ new file mode 100644
 +      "dependencies": {
 +        "express": "^5.2.1",
 +        "follow-redirects": "^1.16.0",
-+        "http-proxy-middleware": "3.0.7"
++        "http-proxy-middleware": "3.0.11"
 +      }
 +    },
 +    "node_modules/@types/http-proxy": {
@@ -577,9 +577,9 @@ new file mode 100644
 +      }
 +    },
 +    "node_modules/http-proxy-middleware": {
-+      "version": "3.0.7",
-+      "resolved": "https://registry.npmjs.org/http-proxy-middleware/-/http-proxy-middleware-3.0.7.tgz",
-+      "integrity": "sha512-iwbQltVlx8bCrqePUM8C+hllHvdawVhQJaLrj1X7qllkvFQdXFsr16pW/mo9+JDVjN+QO2XUx9jd8SmoFkE5qw==",
++      "version": "3.0.11",
++      "resolved": "https://registry.npmjs.org/http-proxy-middleware/-/http-proxy-middleware-3.0.11.tgz",
++      "integrity": "sha512-juBSCfRpbRp+Ql4DbukzTx+beBdB8nQvVej1AhvznEIMTjX/O+ReCpyb1AJtob8NCHxD5KDBkLKS2QXl2vo11A==",
 +      "license": "MIT",
 +      "dependencies": {
 +        "@types/http-proxy": "^1.17.15",
@@ -1121,7 +1121,8 @@ new file mode 100644
 +      "integrity": "sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==",
 +      "license": "ISC"
 +    }
-+  }
++  },
++  "traderxPackageJsonSha256": "4b61f8abd18c4e50cf16ad7f6ddfb5e2a3f776f5c836cf1ab796bdc27c05dff0"
 +}
 diff --git a/edge-proxy-specfirst/package.json b/edge-proxy-specfirst/package.json
 new file mode 100644
@@ -1142,7 +1143,7 @@ index 0000000..f44ff2e
 +  "dependencies": {
 +    "express": "^5.2.1",
 +    "follow-redirects": "^1.16.0",
-+    "http-proxy-middleware": "3.0.7"
++    "http-proxy-middleware": "3.0.11"
 +  }
 +}
 diff --git a/edge-proxy-specfirst/src/server.js b/edge-proxy-specfirst/src/server.js

@@ -7,7 +7,7 @@
     },
     "properties": {
       "jackson-bom.version": "3.1.7",
-      "tomcat.version": "11.0.26",
+      "tomcat.version": "11.0.30",
       "jackson-2-bom.version": "2.21.7",
       "kotlin.version": "2.4.21"
     },
@@ -18,7 +18,8 @@
       "ch.qos.logback:logback-core": "1.6.10",
       "ch.qos.logback:logback-classic": "1.6.10",
       "org.apache.commons:commons-lang3": "3.20.0",
-      "org.jetbrains.kotlin:kotlin-stdlib": "2.4.21"
+      "org.jetbrains.kotlin:kotlin-stdlib": "2.4.21",
+      "com.squareup.okhttp3:okhttp": "4.12.1"
     }
   },
   "gradleWrapper": {
@@ -27,7 +28,7 @@
   },
   "docker": {
     "images": {
-      "nats": "2.14.10-scratch"
+      "nats": "2.14.11-scratch"
     },
     "runtimeImages": {
       "reference-data": "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
@@ -53,24 +54,25 @@
         "recipe": "prometheus"
       },
       "database": {
-        "image": "postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139",
+        "image": "postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93",
         "recipe": "postgres"
       },
       "grafana": {
-        "image": "grafana/grafana:13.4.0-ubuntu@sha256:65d9af843625316b85b9cb89aad4c70f12db7238630a1cc7e66a20fc94205855",
+        "image": "grafana/grafana:13.4.1-ubuntu@sha256:495a3352495cdac7a81ba1167c77c3063fe97200b37290675b843bc7e2c7aebf",
         "recipe": "grafana"
       },
       "otel-collector": {
-        "image": "otel/opentelemetry-collector-contrib:0.165.0@sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea"
+        "image": "otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0"
       },
       "promtail": {
         "image": "timberio/vector:0.61.0-distroless-static@sha256:6901c28cc86ed3d41880198dad12ba7b6df83efdf9c61c0c175d23980689a16f"
       },
       "nats-broker": {
-        "image": "nats:2.14.10-scratch@sha256:7dc8ba8aaab317faddf18761579eda0cb9677bd6f16322240879847875998fc8"
+        "image": "nats:2.14.11-scratch@sha256:e8189cd87edf1ba6729298689caa54b709c8f466f2efcab08adc426fb85e9c89"
       },
       "edge-proxy": {
-        "image": "nginx:alpine-slim@sha256:4c734d33ee731135dc9f2349914a34551c920f4451fca8bb05bf5880eb9079e8"
+        "image": "nginx:alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865",
+        "recipe": "edge-proxy"
       },
       "sail": {
         "image": "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
@@ -83,11 +85,13 @@
         "sourceRepository": "https://github.com/grafana/loki.git",
         "sourceCommit": "d3b4a2f76bfc5625abee7ceb00b8896fa3c31549",
         "goDependencies": [
-          "golang.org/x/net@v0.62.0"
+          "golang.org/x/net@v0.64.0",
+          "github.com/go-openapi/swag/yamlutils@v0.27.1",
+          "github.com/klauspost/compress@v1.20.2"
         ]
       },
       "postgres": {
-        "baseImage": "postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139",
+        "baseImage": "postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93",
         "sourceRepository": "https://github.com/tianon/gosu.git",
         "sourceCommit": "29b939aa5bd4dc588af765b8248f6e39150d2565"
       },
@@ -96,7 +100,7 @@
         "sourceRepository": "https://github.com/grafana/tempo.git",
         "sourceCommit": "9db7df79d2af105a90d96484e6403e1fda0d011e",
         "goDependencies": [
-          "golang.org/x/net@v0.62.0",
+          "golang.org/x/net@v0.64.0",
           "github.com/go-jose/go-jose/v4@v4.1.6",
           "go.opentelemetry.io/collector/config/configgrpc@v1.71.0",
           "go.opentelemetry.io/collector/config/confighttp@v1.71.0",
@@ -124,7 +128,7 @@
         "sourceRepository": "https://github.com/prometheus/blackbox_exporter.git",
         "sourceCommit": "ad91668339ca265f460c23fc422a27ba6d788db9",
         "goDependencies": [
-          "golang.org/x/net@v0.62.0"
+          "golang.org/x/net@v0.64.0"
         ]
       },
       "prometheus": {
@@ -132,7 +136,7 @@
         "sourceRepository": "https://github.com/prometheus/prometheus.git",
         "sourceCommit": "e2e28adeee2c5883d000fc82aca6008cfbf7e96d",
         "goDependencies": [
-          "golang.org/x/net@v0.62.0"
+          "golang.org/x/net@v0.64.0"
         ],
         "sourceTag": "v3.16.0",
         "version": "3.16.0",
@@ -141,38 +145,45 @@
       },
       "sail": {
         "baseImage": "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
-        "npmDependencies": [
-          "brace-expansion@5.0.12",
-          "undici@6.29.1"
-        ]
+        "npm": {
+          "version": "11.21.3",
+          "sha256": "ee5fc68e724c4bdba38db9d96d9c661d4e736e4be7001ae44d2fbbaa52159514"
+        },
+        "tar": {
+          "version": "7.5.24",
+          "sha256": "c6720e7bb10839d1bc01261741b12ec0e5f46d16f15f5e5691ce6bae561d85f6"
+        }
       },
       "grafana": {
-        "baseImage": "grafana/grafana:13.4.0-ubuntu@sha256:65d9af843625316b85b9cb89aad4c70f12db7238630a1cc7e66a20fc94205855"
+        "baseImage": "grafana/grafana:13.4.1-ubuntu@sha256:495a3352495cdac7a81ba1167c77c3063fe97200b37290675b843bc7e2c7aebf"
+      },
+      "edge-proxy": {
+        "baseImage": "nginx:alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
       }
     },
     "buildImages": {
-      "go": "golang:1.27.3-alpine@sha256:fa3d596898d9f126af7c01d14ee7597bab3f39cccf392ef36b69fe77cd681f18"
+      "go": "golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa"
     },
     "baseImages": {
       "node:24-alpine": "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
       "node:24-bookworm-slim": "node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202",
-      "nginx:alpine": "nginx:alpine@sha256:713fc2ebfd92e8217db451477182ee91944b123d2b1ee9fd5a8c6e91ca6c3a11",
-      "nginx:alpine-slim": "nginx:alpine-slim@sha256:4c734d33ee731135dc9f2349914a34551c920f4451fca8bb05bf5880eb9079e8",
-      "eclipse-temurin:21-jdk": "eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a",
-      "eclipse-temurin:21-jre": "eclipse-temurin:21-jre@sha256:0b99b3376fbb50dbf9c0af8535fdd5b8eb0d3fdfc8b1e4967f383b6919f6901a",
+      "nginx:alpine": "nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8",
+      "nginx:alpine-slim": "nginx:alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865",
+      "eclipse-temurin:21-jdk": "eclipse-temurin:21-jdk-noble@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630",
+      "eclipse-temurin:21-jre": "eclipse-temurin:21-jre-noble@sha256:24993b031606539deb2743c4623a63285995177fcabbf8f99378a241dddab5f7",
       "mcr.microsoft.com/dotnet/sdk:9.0": "mcr.microsoft.com/dotnet/sdk:9.0-noble@sha256:eeaa543fc683baaae7389e83786f749add545f68cd2fecff19212f23a3bec58f",
       "mcr.microsoft.com/dotnet/aspnet:9.0-noble-chiseled-extra": "mcr.microsoft.com/dotnet/aspnet:9.0-noble@sha256:d3c3622111a4f6b380975634fb20dd18b5ecf9b230731017e5eb49ddd765db64",
-      "nginx:1.27-alpine": "nginx:alpine-slim@sha256:4c734d33ee731135dc9f2349914a34551c920f4451fca8bb05bf5880eb9079e8",
+      "nginx:1.27-alpine": "nginx:alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865",
       "node:24-bookworm": "node:24-bookworm@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f",
       "mcr.microsoft.com/dotnet/aspnet:9.0-noble": "mcr.microsoft.com/dotnet/aspnet:9.0-noble@sha256:d3c3622111a4f6b380975634fb20dd18b5ecf9b230731017e5eb49ddd765db64"
     },
     "baseImageRefresh": {
-      "eclipse-temurin:21-jdk": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*",
-      "eclipse-temurin:21-jre": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*",
       "nginx:alpine": "apk upgrade --no-cache",
       "mcr.microsoft.com/dotnet/sdk:9.0-noble": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*",
       "nginx:alpine-slim": "apk upgrade --no-cache",
-      "mcr.microsoft.com/dotnet/aspnet:9.0-noble": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*"
+      "mcr.microsoft.com/dotnet/aspnet:9.0-noble": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*",
+      "eclipse-temurin:21-jdk-noble": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*",
+      "eclipse-temurin:21-jre-noble": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*"
     }
   },
   "npm": {
@@ -203,7 +214,8 @@
       "tar": "8.1.12"
     },
     "resolvedMinimums": {
-      "engine.io": "6.6.11"
+      "engine.io": "6.6.13",
+      "http-proxy-middleware@3": "3.0.11"
     },
     "portal": {
       "dependencies": {
@@ -300,9 +312,13 @@
         "version": "1.30.3",
         "integrity": "sha512-aM77V2SEc+B6lbxCMZK3qfRy4jg8pmHj+wZzQKDiDIQYhLPj6U2NSHHBex0syj72Ayzl4uR5Lp3aKXTaVLbRpw=="
       },
-      "swagger-ui-dist": {
-        "version": "5.34.1",
-        "integrity": "sha512-VSr8fXfI93obYaQicLJbLUKGRxDojj/SfRJDDLCioGTUBj4BK/Nj4eE9jCeCAnJxVLi7iS+08PbiZLyrQKBkJQ=="
+      "swagger-ui": {
+        "version": "5.36.0",
+        "integrity": "sha512-BTV1hKZM3yg02SFmQWpE4QV1PofbY5nrNkMVUTdb3drPRunhb71X+mApRpHwRIavO9Hn/8HYDDE6ztuVTQot5A=="
+      },
+      "dompurify": {
+        "version": "3.5.2",
+        "integrity": "sha512-RvrJuC66vrhoj+qX7KJCM8b4831WYkav0NakRZhnAT283CIBYTfl87wAkqO6r9OPKJDoaNcMexNQRIDW94azOg=="
       }
     }
   },
