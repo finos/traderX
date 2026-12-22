@@ -79,8 +79,7 @@ def scan_infrastructure(config, images, reports, policy=None, authorized=None, s
             continue
         if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.-]*', name):
             raise ValueError('invalid service name')
-        if guard:
-            guard(image)
+        cached = guard(image) if guard else False
         entry = dict(service=name, source=image, status='error', high=0, critical=0, fixed_findings=[])
         scanner = 'traderx-security-' + uuid.uuid4().hex
         if authorized is not None:
@@ -91,7 +90,8 @@ def scan_infrastructure(config, images, reports, policy=None, authorized=None, s
             if authorized is not None:
                 entry['digest'] = image
                 disposition_image = lock['index_image']
-                run('docker', 'pull', '--platform', lock['platform'], image, capture_output=True, text=True)
+                if not cached:
+                    run('docker', 'pull', '--platform', lock['platform'], image, capture_output=True, text=True)
             else:
                 run('docker', 'pull', image, capture_output=True, text=True)
                 digests = json.loads(run('docker', 'image', 'inspect', image, '--format', '{{json .RepoDigests}}',
@@ -494,7 +494,8 @@ def main():
 
         def guard(image):
             remaining = {ref: ordered[ref] for ref in order[order.index(image):]}
-            check_remaining(remaining, paths, cache_root)
+            _, local = check_remaining(remaining, paths, cache_root)
+            return local
 
         with tempfile.TemporaryDirectory(prefix='traderx-scans-', dir=cache_root) as tmp:
             record['scan_review'] = review_runtime_scans(scan_config, record, authorized, settings, policy,

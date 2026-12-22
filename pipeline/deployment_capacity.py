@@ -21,15 +21,18 @@ def output(*args):
     return subprocess.check_output(args, text=True, timeout=90).strip()
 
 
-def cached_chains():
+def cached_inventory():
     ids = sorted(set(output('docker', 'image', 'ls', '-aq', '--no-trunc').split()))
-    chains = set()
+    chains, resident = set(), {}
     for i in range(0, len(ids), 100):
-        lines = output('docker', 'image', 'inspect', '--format', '{{json .RootFS.Layers}}', *ids[i:i+100])
+        lines = output('docker', 'image', 'inspect', '--format', '[{{json .RootFS.Layers}},{{json .RepoDigests}}]', *ids[i:i+100])
         for line in lines.splitlines():
-            layers = tuple(json.loads(line) or [])
+            diff_ids, digests = json.loads(line)
+            layers = tuple(diff_ids or [])
+            for ref in digests or []:
+                resident[ref] = layers
             chains.update(layers[:n] for n in range(1, len(layers) + 1))
-    return chains
+    return chains, resident
 
 
 def pull_order(images, scanner):
@@ -40,14 +43,14 @@ def pull_order(images, scanner):
     return [scanner, *services]
 
 
-def estimate(images, cached, block_size):
+def estimate(images, cached, block_size, resident=None):
     # overlay2 shares an unpacked layer only when its entire parent chain matches.
     # Classic overlay2 drops compressed blobs when each pull finishes. Cover the
     # entire download for the active pull even when layers are already cached.
     # Never apply this accounting to the containerd image store.
     seen = set(cached)
     expanded = files = peak = reused = 0
-    for layers in images.values():
+    for ref, layers in images.items():
         if not isinstance(layers, list) or not layers:
             raise ValueError('missing layer measurements')
         chain = ()
@@ -65,6 +68,10 @@ def estimate(images, cached, block_size):
             seen.add(chain)
             expanded += layer['expanded']
             files += layer['files']
+        # An exact local digest with the same ordered layers needs no pull.
+        # Shared layers alone do not prove the manifest is present.
+        if resident and resident.get(ref) == chain:
+            packed = 0
         peak = max(peak, expanded + files * block_size + packed)
     # Include a full block per entry to cover small files, directories and rounding.
     return dict(expanded=expanded, entries=files, cached_entries=reused,
@@ -89,14 +96,15 @@ def check(record, measurements, scanner, work, reports):
     paths = [work, mount, reports.parent]
     images = measurements['images']
     ordered = {ref: images[ref] for ref in pull_order(images, scanner)}
-    incoming = check_remaining(ordered, paths)
+    incoming, _ = check_remaining(ordered, paths)
     cache_root = cache_location(paths, reports, incoming)
     return paths, cache_root, ordered
 
 
 def check_remaining(images, paths, cache_root=None):
     fs = os.statvfs(paths[1])
-    budget = estimate(images, cached_chains(), max(4096, fs.f_frsize))
+    cached, resident = cached_inventory()
+    budget = estimate(images, cached, max(4096, fs.f_frsize), resident)
     free = min(s.f_bavail * s.f_frsize for s in map(os.statvfs, paths))
     print('[capacity] ' + json.dumps(dict(budget, free=free, reserve=5*GIB)), flush=True)
     check_space(paths, incoming_bytes=budget['incoming'])
@@ -106,7 +114,9 @@ def check_remaining(images, paths, cache_root=None):
         check_space([SHM], reserve_bytes=GIB)
         if available_memory() < MEMORY_FLOOR:
             raise ValueError('insufficient available memory for scanning')
-    return budget['incoming']
+    ref = next(iter(images))
+    local = resident.get(ref) == tuple(l['diff_id'] for l in images[ref])
+    return budget['incoming'], local
 
 
 def available_memory():

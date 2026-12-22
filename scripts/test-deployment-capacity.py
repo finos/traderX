@@ -68,6 +68,29 @@ class MeasuredStorage(unittest.TestCase):
         self.assertEqual(capacity.estimate({r: images[r] for r in order}, set(), 1)['peak'], 842)
         self.assertEqual(capacity.estimate(images, set(), 1)['peak'], 812)
 
+    def test_warm_cache_requires_the_exact_manifest_and_ordered_chain(self):
+        a, b = layer('a', 50, 25), layer('b', 70, 40)
+        chain = (a['diff_id'], b['diff_id'])
+        with patch.object(capacity, 'output', side_effect=['id', json.dumps([chain, ['image@digest']])]):
+            cached, resident = capacity.cached_inventory()
+        self.assertEqual(cached, {chain[:1], chain})
+        images = {'image@digest': [a, b]}
+        self.assertEqual(capacity.estimate(images, cached, 4096, resident)['peak'], 0)
+        for stale in [{'image@digest': chain[::-1]}, {'other@digest': chain}, {}]:
+            self.assertEqual(capacity.estimate(images, cached, 4096, stale)['peak'], 65)
+
+    def test_cached_digest_still_receives_an_independent_scan(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(deploy, 'run') as commands, \
+             patch.object(deploy.subprocess, 'run', return_value=subprocess.CompletedProcess(
+                 [], 0, '{"Results": []}', '')) as scanner:
+            config = {'services': {'app': {'image': 'img'}}}
+            locks = {'compose/app': {'image': 'img', 'index_image': 'index', 'platform': 'linux/amd64'}}
+            result = deploy.scan_infrastructure(config, {}, Path(tmp)/'reports', authorized=locks,
+                                                scanner_image='scanner', guard=lambda ref: True)
+            self.assertEqual(result[0]['status'], 'success')
+            self.assertFalse(any('pull' in command.args for command in commands.call_args_list))
+            self.assertEqual(scanner.call_args.args[0][-1], 'img')
+
     def test_missing_unknown_or_negative_measurements_are_rejected(self):
         good = layer('a', 100, 50)
         for layers in [[], [good | {'files': -1}], [good | {'expanded': 0}], [good | {'diff_id': 'wrong'}]]:
@@ -112,7 +135,7 @@ class MeasuredStorage(unittest.TestCase):
 
     def test_refuses_to_consume_reserve_or_last_five_percent_of_inodes(self):
         images = {'img': [layer('a', GIB, 1)]}
-        with patch.object(capacity, 'cached_chains', return_value=set()), patch.object(capacity.os, 'statvfs') as stat:
+        with patch.object(capacity, 'cached_inventory', return_value=(set(), {})), patch.object(capacity.os, 'statvfs') as stat:
             for free, inodes in [(6, 99), (7, 5), (7, 99)]:
                 stat.return_value = SimpleNamespace(f_bavail=free*GIB//4096, f_frsize=4096,
                                                     f_files=100, f_favail=inodes)
@@ -158,7 +181,7 @@ class MeasuredStorage(unittest.TestCase):
                  patch.object(deploy, 'authorize_runtime', return_value={}), \
                  patch.object(deploy, 'review_runtime_scans', side_effect=scan), \
                  patch.object(capacity, 'check', return_value=([work, work], work, ordered)), \
-                 patch.object(capacity, 'check_remaining') as recheck, \
+                 patch.object(capacity, 'check_remaining', return_value=(1, False)) as recheck, \
                  patch.object(deploy, 'check_space'), patch.object(deploy, 'verify_assets', return_value=[]):
                 deploy.main()
             self.assertEqual([list(c.args[0]) for c in recheck.call_args_list], [['large', 'small'], ['small']])
