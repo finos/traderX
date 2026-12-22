@@ -101,6 +101,16 @@ def install_storage(target):
             collector.write_text(bound_collector(collector.read_text()))
 
 
+def deployment_margin(services):
+    # The original 004 allowance covers ten sets of 3 x 10 MiB logs plus metadata.
+    return (384 + 30 * max(0, services - 10)) * 1024**2
+
+
+def backup_budget(size):
+    # Allow for the uncompressed database, archive overhead and concurrent writes.
+    return size + 512 * 1024**2
+
+
 def check_space(paths, incoming_bytes=0, reserve_bytes=5 * GIB):
     results = []
     for path in paths:

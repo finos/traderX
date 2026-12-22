@@ -31,7 +31,7 @@ on:
         default: false
         type: boolean
       capacity_only:
-        description: State 004 only. Verify snapshot and preview space without pulling on the demo host
+        description: Verify snapshot and preview space without pulling on the demo host
         required: false
         default: false
         type: boolean
@@ -84,8 +84,7 @@ jobs:
             exit 1
           fi
           python3 pipeline/verify-deployment-snapshot.py "${args[@]}"
-      - name: Measure state 004 image layers on the runner
-        if: inputs.target == 'demo.traderx.finos.org'
+      - name: Measure verified demo image layers on the runner
         run: python3 pipeline/measure-deployment-layers.py verified-deployment.json layers.json
       - name: Retain deployment authorization
         uses: actions/upload-artifact@v7
@@ -124,16 +123,11 @@ jobs:
           trap 'ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes "ec2-user@$TARGET" "rm -rf $remote_dir"' EXIT
           scp -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
             verified-deployment.json pipeline/deploy-verified-snapshot.py pipeline/runtime_image_security.py pipeline/runtime_storage.py pipeline/demo-disk-maintenance.py \
+            layers.json pipeline/deployment_capacity.py pipeline/demo_capacity_inventory.py \
             catalog/dependency-version-targets.json \
             catalog/security/state-009-grafana-fixed-findings.json "ec2-user@$TARGET:$remote_dir/"
-          args=""
-          if [[ "$TARGET" == demo.traderx.finos.org ]]; then
-            scp -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
-              layers.json pipeline/deployment_capacity.py "ec2-user@$TARGET:$remote_dir/"
-            args="--layer-budget $remote_dir/layers.json"
-          fi
+          args="--layer-budget $remote_dir/layers.json"
           if [[ "$CAPACITY_ONLY" == true ]]; then
-            [[ "$TARGET" == demo.traderx.finos.org ]]
             ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
               "ec2-user@$TARGET" "python3 $remote_dir/deployment_capacity.py"
             exit 0
@@ -222,11 +216,17 @@ jobs:
           else
             ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
               "ec2-user@$TARGET" "python3 - --mode $DISK_MODE" < pipeline/demo-disk-maintenance.py > disk-maintenance.json
+            if [[ "$DISK_MODE" == diagnose && "$TARGET" == demo-advanced.traderx.finos.org ]]; then
+              ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
+                "ec2-user@$TARGET" 'python3 -' < pipeline/demo_capacity_inventory.py > capacity-inventory.json
+            fi
           fi
       - uses: actions/upload-artifact@v7
         with:
           name: disk-maintenance-${{ github.run_id }}-${{ github.run_attempt }}
-          path: disk-maintenance.json
+          path: |
+            disk-maintenance.json
+            capacity-inventory.json
           if-no-files-found: error
           retention-days: 7
       - name: Verify complete public assets

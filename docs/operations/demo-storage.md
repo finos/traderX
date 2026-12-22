@@ -42,9 +42,9 @@ The migration writes its runtime override and rollback configuration under `~/tr
 
 The daily `traderx-disk-maintenance.timer` runs protected cleanup. It never invokes container/system/volume prune. Post-deployment cleanup uses the same policy. The generated `cleanup.sh` no longer stops the stack; use `stop-env.sh` when shutdown is intended.
 
-## State 004 capacity checks
+## State 004 and 009 capacity checks
 
-In **Redeploy Live Demo**, select `demo.traderx.finos.org`. Use the same snapshot SHA for each step.
+In **Redeploy Live Demo**, select `demo.traderx.finos.org` for 004 or `demo-advanced.traderx.finos.org` for 009. Use the same snapshot SHA for each step.
 
 1. Set `capacity_only` to verify the snapshot and estimate peak usage. The runner downloads the pinned linux/amd64 image layers and verifies their digests and sizes. The host reads its Docker cache and available space. This preview does not pull images on the host, check out a snapshot there or change running services.
 2. Run again with only `preflight_only` selected to stage the verified images and run the normal scans. The image cache persists. Scanner databases and scratch files are temporary.
@@ -54,14 +54,16 @@ In **Redeploy Live Demo**, select `demo.traderx.finos.org`. Use the same snapsho
 
 The measured path requires Docker's [classic overlay2 storage driver](https://docs.docker.com/engine/storage/containerd/). The containerd image store also retains compressed layers and requires different accounting. Missing measurements, unsupported formats or a different snapshot or image set block deployment.
 
-The host counts each missing unpacked layer once per parent chain. The scanner runs first, then services in descending download size. At each step the estimate includes all expanded layers to date, a filesystem block per entry and the active image's compressed download. The maximum across steps must fit alongside **5 GiB reserved free space**, **384 MiB for logs and other writes**, and a **5% free inode floor**. Available storage and cached layers are checked again before each service pull. Only a matching immutable digest with the same ordered layers avoids a download. Every image still receives a fresh scan.
+The host counts each missing unpacked layer once per parent chain. The scanner runs first, then services in descending download size. At each step the estimate includes all expanded layers to date, a filesystem block per entry and the active image's compressed download. The maximum across steps must fit alongside **5 GiB reserved free space**, a write allowance of **384 MiB for 004 or 654 MiB for 009**, and a **5% free inode floor**. Available storage and cached layers are checked again before each service pull. Only a matching immutable digest with the same ordered layers avoids a download. Every image still receives a fresh scan.
 
 Allow another 6 GiB for the scanner databases and temporary files. If disk space is insufficient, the workflow can use a private directory on the existing `/dev/shm` tmpfs when at least 6 GiB is free there and at least 10 GiB of RAM is available. Scanner containers on that path have a 6 GiB memory limit. No mount, swap or filesystem settings change. If neither location fits, stop and review the capacity log. Do not remove volumes or bypass the reserve.
 
-State 009 and direct deployments without runner measurements retain the 2 GiB allowance per missing image, the 5 GiB reserve and the inode check. State 009 also checks backup capacity before database maintenance.
+State 009 also reserves the apparent size of the PostgreSQL 16 volume plus 512 MiB for a backup. The workflow checks the existing database mount against the expected GHCR volume, checks the size again before stopping services and verifies free space after the private backup. A mismatch or insufficient capacity blocks rollout. The existing recovery procedure resumes eligible prior containers if backup verification fails. Direct deployments without runner measurements retain the 2 GiB allowance per missing image.
+
+While authorization is blocked, use `disk_maintenance=diagnose` on 009 to gather host measurements without pulling or deploying. The additional `capacity-inventory.json` records free space, inode counts, RAM, tmpfs, database size and SHA-256 fingerprints of cached layer chains and immutable image references with their chains. The inventory is for offline estimates only. The workflow accepts only a verified snapshot for a capacity preview and measures the host again during deployment.
 
 **Demo Storage and Assets** runs hourly from GitHub Actions, checking host disk/inodes and downloading public JS/CSS assets in full. Warning/critical utilization fails the run; delivery of notifications follows repository/user GitHub Actions notification settings. Scheduled workflows activate after the source branch is merged into the default branch.
 
 ## Verification
 
-Run `scripts/test-runtime-storage.py`, `scripts/test-disk-maintenance.py`, generated CI asset tests and repository quality gates. Generate state 009 in an isolated `TRADERX_GENERATED_ROOT`; storage transforms run only at the final generation depth. Verify the public frontend, database health, volume inventory, log options and maintenance timer after live changes.
+Run `scripts/test-deployment-capacity.py`, `scripts/test-deployment-recovery.py`, `scripts/test-runtime-storage.py`, `scripts/test-disk-maintenance.py`, generated CI asset tests and repository quality gates. Generate state 009 in an isolated `TRADERX_GENERATED_ROOT`; storage transforms run only at the final generation depth. Verify the public frontend, database health, volume inventory, log options and maintenance timer after live changes.

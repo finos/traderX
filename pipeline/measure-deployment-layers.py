@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure the exact state 004 platform layers on the runner, before SSH."""
+"""Measure the verified demo platform layers on the runner, before SSH."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import gzip
@@ -11,10 +11,13 @@ import subprocess
 import tarfile
 import tempfile
 
+from deployment_capacity import DEMOS, STATE_009
+
 PLATFORM = 'linux/amd64'
-STATE = '004-containerized-compose-runtime'
 DIGEST = re.compile(r'sha256:[0-9a-f]{64}')
 SCANNER = 'aquasec/trivy'
+HUB_009 = {'nats': 'library/nats', 'otel/opentelemetry-collector-contrib': 'otel/opentelemetry-collector-contrib',
+           'timberio/vector': 'timberio/vector'}
 
 
 def fetch(url, token=None, destination=None):
@@ -35,13 +38,18 @@ def fetch(url, token=None, destination=None):
     return subprocess.check_output([*args, url], input=header, timeout=600)
 
 
-def manifest(reference, scanner):
+def manifest(reference, scanner, state):
     name, digest = reference.split('@')
     if reference == scanner and name.split(':')[0] == SCANNER:
         repo = SCANNER
+    elif state == STATE_009 and name in HUB_009:
+        repo = HUB_009[name]
+    else:
+        repo = None
+    if repo:
         base = 'https://registry-1.docker.io/v2/' + repo + '/'
         auth = 'https://auth.docker.io/token?service=registry.docker.io&scope=repository:' + repo + ':pull'
-    elif re.fullmatch(r'ghcr.io/finos/traderx-c0/[a-z0-9._-]+', name):
+    elif re.fullmatch(r'ghcr.io/finos/' + DEMOS[state][1] + r'/[a-z0-9._-]+', name):
         repo = name.split('/', 1)[1]
         base = 'https://ghcr.io/v2/' + repo + '/'
         auth = 'https://ghcr.io/token?service=ghcr.io&scope=repository:' + repo + ':pull'
@@ -94,19 +102,24 @@ def measure_layer(job):
         return measure_file(path, descriptor)
 
 
+def measure_images(refs, scanner, state):
+    refs = sorted(set(refs) | {scanner})
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        images = dict(zip(refs, pool.map(lambda ref: manifest(ref, scanner, state), refs)))
+        jobs = {job[0]['digest']: job for layers in images.values() for job in layers}
+        sizes = dict(zip(jobs, pool.map(measure_layer, jobs.values())))
+    return {ref: [sizes[layer['digest']] for layer, _, _ in layers] for ref, layers in images.items()}
+
+
 def measure(record, scanner):
-    if record['state'] != STATE or record['target'] != 'demo.traderx.finos.org':
-        raise ValueError('expected verified state 004 demo')
+    state = record['state']
+    if state not in DEMOS or record['target'] != DEMOS[state][0]:
+        raise ValueError('expected a matching verified demo')
     records = record['runtime_images'].values()
     if not records or any(r['platform'] != PLATFORM for r in records):
         raise ValueError('expected verified linux/amd64 images')
-    refs = sorted({r['image'] for r in records} | {scanner})
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        images = dict(zip(refs, pool.map(lambda ref: manifest(ref, scanner), refs)))
-        jobs = {job[0]['digest']: job for layers in images.values() for job in layers}
-        sizes = dict(zip(jobs, pool.map(measure_layer, jobs.values())))
-    return {'snapshot': record['snapshot'], 'images': {
-        ref: [sizes[layer['digest']] for layer, _, _ in layers] for ref, layers in images.items()}}
+    images = measure_images([r['image'] for r in records], scanner, state)
+    return {'snapshot': record['snapshot'], 'images': images}
 
 
 if __name__ == '__main__':

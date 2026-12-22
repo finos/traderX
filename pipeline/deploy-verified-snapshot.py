@@ -8,14 +8,13 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import tempfile
 import uuid
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from runtime_storage import bound_runtime_configs, bound_config, deployment_space, check_space, verify_assets
+from runtime_storage import backup_budget, deployment_margin, bound_runtime_configs, bound_config, deployment_space, check_space, verify_assets
 from runtime_image_security import compose_inventory, validate_lock, policy_settings, timestamp, fresh, database_age_limit
 
 
@@ -270,8 +269,8 @@ def backup_state009_database(record, project, audit, config):
     if run('sudo', '-n', 'find', mount, '-type', 'l', '-print', capture_output=True, text=True).stdout.strip():
         raise ValueError('physical backup requires standard PostgreSQL layout without data symlinks')
     size = int(run('sudo', '-n', 'du', '-sb', mount, capture_output=True, text=True).stdout.split()[0])
-    if shutil.disk_usage(audit).free < size + 512 * 1024 * 1024:
-        raise ValueError('insufficient space for database backup')
+    margin = deployment_margin(len(config['services']))
+    check_space([audit], incoming_bytes=backup_budget(size) + margin)
     backups = audit / 'backups'
     backups.mkdir(mode=0o700, exist_ok=True)
     dest = backups / (record['snapshot'] + '-' + uuid.uuid4().hex + '.tar.gz')
@@ -292,6 +291,8 @@ def backup_state009_database(record, project, audit, config):
         with dest.open('rb') as source:
             for block in iter(lambda: source.read(1024 * 1024), b''):
                 hasher.update(block)
+        # Recheck inside the recovery block so low space resumes the previous project.
+        check_space([audit], incoming_bytes=margin)
         record['database_backup'] = {'volume': volume, 'path': str(dest),
                                      'sha256': hasher.hexdigest(), 'major': version,
                                      'method': 'quiesced-physical' if stopped else 'offline-physical'}
@@ -445,7 +446,7 @@ def review_runtime_scans(config, record, authorized, settings, policy, reports, 
 def main():
     p = argparse.ArgumentParser(__doc__)
     p.add_argument('manifest')
-    p.add_argument('--layer-budget', type=Path, help='runner measurements for the verified 004 deployment')
+    p.add_argument('--layer-budget', type=Path, help='runner measurements for the verified demo deployment')
     p.add_argument('--workdir', default=str(Path.home() / 'traderx'))
     p.add_argument('--preflight-only', action='store_true',
                    help='verify and scan infrastructure without starting/replacing containers')
@@ -483,10 +484,11 @@ def main():
     authorized = authorize_runtime(config, record, settings, policy)
     reports = a.report_dir or audit / f'{sha}.scans-{uuid.uuid4().hex}'
     if a.layer_budget:
-        from deployment_capacity import MARGIN as deployment_margin, check, check_remaining
+        from deployment_capacity import STATE_009, check, check_remaining
         measurements = json.loads(a.layer_budget.read_text())
         scanner = policy_settings(settings)['runtimeImageScanner']['image']
-        paths, cache_root, ordered = check(record, measurements, scanner, audit, reports)
+        volume = state009_database_volume(config) if record['state'] == STATE_009 else None
+        paths, cache_root, ordered, margin, backup = check(record, measurements, scanner, audit, reports, volume)
         # Keep Compose startup order independent of the serial scanner pull order.
         order = list(ordered)
         services = sorted(config['services'].items(), key=lambda item: order.index(item[1]['image']))
@@ -494,13 +496,13 @@ def main():
 
         def guard(image):
             remaining = {ref: ordered[ref] for ref in order[order.index(image):]}
-            _, local = check_remaining(remaining, paths, cache_root)
+            _, local = check_remaining(remaining, paths, cache_root, margin, backup)
             return local
 
         with tempfile.TemporaryDirectory(prefix='traderx-scans-', dir=cache_root) as tmp:
             record['scan_review'] = review_runtime_scans(scan_config, record, authorized, settings, policy,
                                                          reports, cache=Path(tmp), guard=guard)
-        check_space(paths)
+        check_space(paths, incoming_bytes=margin + backup)
     else:
         deployment_space(config, audit)
         record['scan_review'] = review_runtime_scans(config, record, authorized, settings, policy, reports)
@@ -519,7 +521,7 @@ def main():
     if a.layer_budget:
         for service in config['services'].values():
             run('docker', 'image', 'inspect', service['image'], '--format', '{{.Id}}', capture_output=True)
-        check_space(paths, incoming_bytes=deployment_margin)
+        check_space(paths, incoming_bytes=margin + backup)
     else:
         run(*command, 'pull', env=env)
     # Pull every image before entering the brief database maintenance window.
