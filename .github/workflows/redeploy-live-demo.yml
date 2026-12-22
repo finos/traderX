@@ -118,6 +118,7 @@ jobs:
           PREFLIGHT_ONLY: ${{ inputs.preflight_only }}
           RECLAIM_UNUSED_IMAGES: ${{ inputs.reclaim_unused_images }}
         run: |
+          set -euo pipefail
           remote_dir=$(ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes "ec2-user@$TARGET" 'mktemp -d /tmp/traderx-deploy.XXXXXXXX')
           [[ "$remote_dir" =~ ^/tmp/traderx-deploy\.[a-zA-Z0-9]+$ ]]
           trap 'ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes "ec2-user@$TARGET" "rm -rf $remote_dir"' EXIT
@@ -191,7 +192,7 @@ jobs:
           retention-days: 7
 
   disk-maintenance:
-    if: ${{ inputs.disk_maintenance == 'diagnose' || inputs.disk_maintenance == 'recover' || inputs.disk_maintenance == 'configure' || inputs.disk_maintenance == 'check' }}
+    if: ${{ !inputs.capacity_only && (inputs.disk_maintenance == 'diagnose' || inputs.disk_maintenance == 'recover' || inputs.disk_maintenance == 'configure' || inputs.disk_maintenance == 'check') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Exercise measured storage and the serial state 004 deployment path."""
+import gzip
+import hashlib
+import importlib.util
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'pipeline'))
+import deployment_capacity as capacity
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / 'pipeline' / (name + '.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+runner = load('measure-deployment-layers')
+deploy = load('deploy-verified-snapshot')
+GIB = capacity.GIB
+
+
+def layer(letter, expanded, packed):
+    return dict(diff_id='sha256:' + letter * 64, expanded=expanded, packed=packed, files=1)
+
+
+class MeasuredStorage(unittest.TestCase):
+    def test_measure_checks_compressed_digest_and_counts_unpacked_tar_and_files(self):
+        stream = io.BytesIO()
+        with tarfile.open(fileobj=stream, mode='w') as archive:
+            archive.addfile(tarfile.TarInfo('empty'))
+        raw = stream.getvalue()
+        blob = gzip.compress(raw)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'fixture'
+            path.write_bytes(blob)
+            desc = dict(size=len(blob), digest='sha256:' + hashlib.sha256(blob).hexdigest())
+            self.assertEqual(runner.measure_file(path, desc), dict(
+                diff_id='sha256:' + hashlib.sha256(raw).hexdigest(), expanded=len(raw), packed=len(blob), files=1))
+            for bad in [dict(size=1), dict(digest='sha256:' + 'a'*64)]:
+                with self.assertRaises(ValueError):
+                    runner.measure_file(path, desc | bad)
+
+    def test_only_complete_matching_layer_chains_reuse_space(self):
+        a, b, c = layer('a', 40, 10), layer('b', 20, 5), layer('c', 100, 10)
+        images = {'app': [a, b], 'same': [a, b], 'other-parent': [c, b]}
+        budget = capacity.estimate(images, {(a['diff_id'],)}, 4096)
+        self.assertEqual(budget['expanded'], 140)
+        self.assertEqual(budget['entries'], 3)
+        self.assertEqual(budget['incoming'], capacity.MARGIN + 140 + 4096*3 + 15)
+
+    def test_scanner_first_then_largest_first_and_budget_each_pull_peak(self):
+        images = {'small': [layer('a', 10, 5)], 'large': [layer('b', 500, 300)],
+                  'scanner': [layer('c', 40, 10)]}
+        order = capacity.pull_order(images, 'scanner')
+        self.assertEqual(order, ['scanner', 'large', 'small'])
+        self.assertEqual(capacity.estimate({r: images[r] for r in order}, set(), 1)['peak'], 842)
+        self.assertEqual(capacity.estimate(images, set(), 1)['peak'], 812)
+
+    def test_missing_unknown_or_negative_measurements_are_rejected(self):
+        good = layer('a', 100, 50)
+        for layers in [[], [good | {'files': -1}], [good | {'expanded': 0}], [good | {'diff_id': 'wrong'}]]:
+            with self.assertRaises(ValueError):
+                capacity.estimate({'ref': layers}, set(), 4096)
+
+    def test_wrong_target_or_snapshot_and_incomplete_scanner_inventory_block(self):
+        record = dict(target='demo.traderx.finos.org', state=runner.STATE, snapshot='abc',
+                      runtime_images={'compose/app': {'image': 'app'}})
+        measurements = dict(snapshot='abc', images={'scanner': [], 'app': []})
+        with patch.object(capacity, 'output') as command:
+            for wrong in [{'state': '009'}, {'target': 'other'}, {'snapshot': 'def'}]:
+                with self.assertRaises(ValueError):
+                    capacity.check(record | wrong, measurements, 'scanner', Path('/work'), Path('/reports'))
+            for images in [{'app': []}, {'scanner': []}, {'extra': [], **measurements['images']}]:
+                with self.assertRaises(ValueError):
+                    capacity.check(record, measurements | {'images': images}, 'scanner', Path('/work'), Path('/reports'))
+            command.assert_not_called()
+            command.return_value = 'overlayfs'
+            with self.assertRaisesRegex(ValueError, 'overlay2'):
+                capacity.check(record, measurements, 'scanner', Path('/work'), Path('/reports'))
+
+    def test_tmpfs_requires_real_memory_space_and_a_separate_ram_floor(self):
+        reports = Path('/tmp/reports')
+        with patch.object(capacity, 'check_space') as check, patch.object(capacity, 'output') as output, \
+             patch.object(capacity.os, 'statvfs') as stat, patch.object(capacity, 'available_memory') as memory:
+            self.assertEqual(capacity.cache_location(['/'], reports, GIB), reports.parent)
+            output.assert_not_called()
+            check.side_effect = ValueError('disk')
+            output.return_value = 'xfs'
+            with self.assertRaises(ValueError):
+                capacity.cache_location(['/'], reports, GIB)
+            output.return_value = 'tmpfs'
+            for free, ram in [(5, 12), (8, 9), (8, 12)]:
+                stat.return_value = SimpleNamespace(f_bavail=free, f_frsize=GIB)
+                memory.return_value = ram * GIB
+                if free == 8 and ram == 12:
+                    self.assertEqual(capacity.cache_location(['/'], reports, GIB), capacity.SHM)
+                else:
+                    with self.assertRaises(ValueError):
+                        capacity.cache_location(['/'], reports, GIB)
+
+    def test_refuses_to_consume_reserve_or_last_five_percent_of_inodes(self):
+        images = {'img': [layer('a', GIB, 1)]}
+        with patch.object(capacity, 'cached_chains', return_value=set()), patch.object(capacity.os, 'statvfs') as stat:
+            for free, inodes in [(6, 99), (7, 5), (7, 99)]:
+                stat.return_value = SimpleNamespace(f_bavail=free*GIB//4096, f_frsize=4096,
+                                                    f_files=100, f_favail=inodes)
+                if (free, inodes) == (7, 99):
+                    capacity.check_remaining(images, ['/work', '/docker'])
+                else:
+                    with self.assertRaises(ValueError):
+                        capacity.check_remaining(images, ['/work', '/docker'])
+
+    def test_measured_path_uses_private_cache_and_never_repulled_by_compose(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            (work / '.git').mkdir()
+            snapshot = '1' * 40
+            manifest = work / 'manifest.json'
+            record = dict(snapshot=snapshot, state=runner.STATE, target='demo.traderx.finos.org',
+                          repository='finos/traderX', images={})
+            manifest.write_text(json.dumps(record))
+            plan = work / 'layers.json'
+            plan.write_text('{}')
+            config = {'services': {'a': {'image': 'small'}, 'b': {'image': 'large'}}}
+            ordered = {'scanner': [], 'large': [], 'small': []}
+            caches = []
+
+            def scan(config, record, auth, settings, policy, reports, cache, guard):
+                self.assertEqual(list(config['services']), ['b', 'a'])
+                self.assertTrue(cache.is_dir())
+                self.assertEqual(cache.stat().st_mode & 0o777, 0o700)
+                caches.append(cache)
+                guard('large')
+                guard('small')
+                return {'issues': []}
+
+            def command(*args, **kwargs):
+                if 'up' in args:
+                    self.assertFalse(caches[0].exists())
+                return subprocess.CompletedProcess(args, 0, json.dumps(config))
+
+            with patch.object(sys, 'argv', ['deploy', str(manifest), '--layer-budget', str(plan),
+                                            '--workdir', str(work)]), \
+                 patch.object(deploy.subprocess, 'check_output', return_value=snapshot), \
+                 patch.object(deploy, 'run', side_effect=command) as commands, \
+                 patch.object(deploy, 'authorize_runtime', return_value={}), \
+                 patch.object(deploy, 'review_runtime_scans', side_effect=scan), \
+                 patch.object(capacity, 'check', return_value=([work, work], work, ordered)), \
+                 patch.object(capacity, 'check_remaining') as recheck, \
+                 patch.object(deploy, 'check_space'), patch.object(deploy, 'verify_assets', return_value=[]):
+                deploy.main()
+            self.assertEqual([list(c.args[0]) for c in recheck.call_args_list], [['large', 'small'], ['small']])
+            compose = [c.args for c in commands.call_args_list if c.args[:2] == ('docker', 'compose')]
+            self.assertFalse(any('pull' in c for c in compose))
+            up, = [c for c in compose if 'up' in c]
+            self.assertEqual(up[up.index('--pull') + 1], 'never')
+            self.assertIn('--wait', up)
+
+    def test_scanner_mount_keeps_temporary_downloads_in_bounded_cache(self):
+        flags = deploy.scanner_mount(Path('/dev/shm/private'))
+        self.assertIn('--memory=6g', flags)
+        self.assertIn('TMPDIR=/cache', flags)
+        self.assertNotIn('--memory=6g', deploy.scanner_mount(Path('/tmp/private')))
+
+    def test_mid_scan_disk_failure_stops_before_pull_even_in_break_glass(self):
+        record = dict(images={}, break_glass=dict(enabled=True, actor='operator', reason='emergency example'))
+        with tempfile.TemporaryDirectory() as tmp, patch.object(deploy, 'refresh_scanner_databases', return_value={}), \
+             patch.object(deploy, 'policy_settings', return_value={'runtimeImageScanner': {'image': 'scanner'}}), \
+             patch.object(deploy, 'run') as run:
+            def block(image):
+                raise ValueError('reserve')
+            with self.assertRaisesRegex(ValueError, 'reserve'):
+                deploy.review_runtime_scans({'services': {'app': {'image': 'img'}}}, record, {}, {}, None,
+                                            Path(tmp)/'reports', guard=block)
+            run.assert_not_called()
+
+
+if __name__ == '__main__':
+    unittest.main()
