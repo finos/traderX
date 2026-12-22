@@ -229,12 +229,8 @@
         "uuid": "14.0.0",
         "websocket-driver": "0.8.3",
         "parse5@7": "8.1.1",
-        "parse5-htmlparser2-tree-adapter": {
-          "parse5": "8.1.1"
-        },
-        "parse5-parser-stream": {
-          "parse5": "8.1.1"
-        }
+        "domutils@<4": "$domutils",
+        "css-what": "8.1.0"
       },
       "overrideExceptions": {
         "serialize-javascript": {
@@ -264,20 +260,20 @@
         "parse5@7": {
           "owner": "TraderX maintainers",
           "trackingIssue": 534,
-          "reason": "Cheerio requires parse5 7.x.",
+          "reason": "Cheerio, its tree adapter and the streaming parser require parse5 7.x.",
           "removeWhen": "The upstream dependency resolves a version fixed for GHSA-wp8c-jm64-5g84 without this override."
         },
-        "parse5-htmlparser2-tree-adapter": {
+        "domutils@<4": {
           "owner": "TraderX maintainers",
-          "trackingIssue": 534,
-          "reason": "The htmlparser2 tree adapter depends on parse5 7.x.",
-          "removeWhen": "The upstream dependency resolves a version fixed for GHSA-wp8c-jm64-5g84 without this override."
+          "trackingIssue": 486,
+          "reason": "Cheerio and the portal build tools still select affected domutils 2.x and 3.x releases.",
+          "removeWhen": "Cheerio, css-select and renderkid support domutils 4.1.2 or later without the compatibility exports."
         },
-        "parse5-parser-stream": {
+        "css-what": {
           "owner": "TraderX maintainers",
-          "trackingIssue": 534,
-          "reason": "The streaming parser depends on parse5 7.x.",
-          "removeWhen": "The upstream dependency resolves a version fixed for GHSA-wp8c-jm64-5g84 without this override."
+          "trackingIssue": 486,
+          "reason": "The portal selector engine still resolves css-what 6.x with affected selector parsing and serialization.",
+          "removeWhen": "The portal dependency graph resolves css-what >= 8.1.0 without an override."
         }
       },
       "removedDependencies": [

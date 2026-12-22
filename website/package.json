@@ -26,7 +26,8 @@
     "prism-react-renderer": "^2.3.0",
     "react": "^18.0.0",
     "react-dom": "^18.0.0",
-    "unist-util-visit": "^5.1.0"
+    "unist-util-visit": "^5.1.0",
+    "domutils": "file:compat/domutils"
   },
   "devDependencies": {
     "cheerio": "1.0.0",
@@ -56,11 +57,7 @@
     "uuid": "14.0.0",
     "websocket-driver": "0.8.3",
     "parse5@7": "8.1.1",
-    "parse5-htmlparser2-tree-adapter": {
-      "parse5": "8.1.1"
-    },
-    "parse5-parser-stream": {
-      "parse5": "8.1.1"
-    }
+    "domutils@<4": "$domutils",
+    "css-what": "8.1.0"
   }
 }
