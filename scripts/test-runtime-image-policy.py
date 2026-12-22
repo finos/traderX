@@ -39,6 +39,15 @@ class ImagePolicyTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def assert_grafana_rebuild(self, dockerfile):
+        # Both runtimes need the full distribution for the bundled data sources.
+        image = self.policy['docker']['infrastructure']['grafana']['image']
+        self.assertRegex(image, r'^grafana/grafana:\d+\.\d+\.\d+-ubuntu@sha256:[a-f0-9]{64}$')
+        recipe = dockerfile.read_text().strip()
+        self.assertEqual(recipe.splitlines()[0], 'FROM ' + image)
+        self.assertIn('apt-get upgrade -y', recipe)
+        self.assertEqual(recipe.splitlines()[-1], 'USER 472')
+
     def test_people_runtime_refresh_preserves_nonroot_execution(self):
         patch = next((ROOT / 'specs').glob('004-*/generation/patches/0001-state-overlay.patch')).read_text()
         block = patch.split('diff --git a/people-service/Dockerfile.compose ', 1)[1].split('diff --git ', 1)[0]
@@ -88,6 +97,8 @@ class ImagePolicyTests(unittest.TestCase):
                 self.assertIn(f'traderx-remediation/postgres:{number:03d}', compose)
                 self.assertIn('FROM postgres:16-alpine@sha256:', (self.target / 'database/Dockerfile.compose').read_text())
                 if number >= 7:
+                    self.assertIn(f'image: traderx-remediation/grafana:{number:03d}', compose)
+                    self.assert_grafana_rebuild(runtime / 'runtime-images/grafana/Dockerfile.compose')
                     self.assertIn(self.policy['docker']['infrastructure']['promtail']['image'], compose)
                     self.assertNotIn('image: grafana/promtail:', compose)
                     self.assertIn('--web.external-url=/prometheus', compose)
@@ -137,6 +148,8 @@ class ImagePolicyTests(unittest.TestCase):
                     self.assertNotIn('node:20-bookworm', companion.read_text())
                 plan = json.loads((self.target / 'kubernetes-runtime/build-plan.json').read_text())
                 by_name = {i['name']:i for i in plan['images']}
+                grafana = by_name['grafana']
+                self.assert_grafana_rebuild(self.target / grafana['context'] / grafana['dockerfile'])
                 self.assertNotIn('sail', by_name)
                 self.assertFalse((self.target / 'kubernetes-runtime/runtime-images/sail/Dockerfile.compose').exists())
                 for name in ('database','blackbox-exporter','prometheus','loki','tempo'):
