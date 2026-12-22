@@ -15,6 +15,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '^24.15.0'
 
       - name: Install shell dependencies
         run: |
@@ -67,7 +70,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '^24.15.0'
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -98,6 +104,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '^24.15.0'
       - name: Install generation dependencies
         run: sudo apt-get update && sudo apt-get install -y jq ripgrep
       - name: Verify final FDC3 generation and frozen dependency overlay
@@ -117,13 +126,13 @@ jobs:
       STATE_ID: 017-cdm-lifecycle-mapping
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '^24.15.0'
       - name: Install generation dependencies
         run: sudo apt-get update && sudo apt-get install -y jq ripgrep
       - name: Generate state 017 from scratch
@@ -164,7 +173,7 @@ jobs:
           npm test -- --watch=false --browsers=ChromeHeadlessNoSandbox
       - name: Upload test reports and logs
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: state-017-test-reports
           if-no-files-found: ignore

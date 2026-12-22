@@ -401,8 +401,8 @@ EOF
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '@@NODE_VERSION@@'
       - name: Audit frozen runtime and development dependencies
@@ -410,7 +410,7 @@ EOF
         run: npm audit --package-lock-only --ignore-scripts --audit-level=high --json > sail-npm-audit.json
       - name: Retain raw Sail dependency evidence
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: security-sail-${{ github.run_id }}-${{ github.run_attempt }}
           path: fdc3-intent-interoperability/sail/bootstrap/dependency-overlay/sail-npm-audit.json
@@ -435,9 +435,9 @@ EOF
     cat >> "${file_path}" <<'EOF'
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '@@NODE_VERSION@@'
       - name: Install production dependencies
@@ -462,7 +462,7 @@ EOF
             --enableRetired
       - name: Upload reports
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: security-node-${{ env.UPNAME }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ github.workspace }}/${{ matrix.module_folder }}-reports
@@ -488,9 +488,9 @@ EOF
     cat >> "${file_path}" <<'EOF'
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 9.0.x
       - name: Build project
@@ -513,7 +513,7 @@ EOF
             --enableRetired
       - name: Upload reports
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: security-dotnet-${{ env.UPNAME }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ github.workspace }}/${{ matrix.module_folder }}-reports
@@ -539,9 +539,9 @@ EOF
     cat >> "${file_path}" <<'EOF'
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
@@ -574,7 +574,7 @@ EOF
             --disableCentral
       - name: Upload reports
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: security-gradle-${{ env.UPNAME }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ github.workspace }}/${{ matrix.module_folder }}-reports
@@ -604,16 +604,16 @@ EOF
     done
     cat >> "${file_path}" <<'EOF'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
       - name: Build image for scan
         run: docker build --platform linux/amd64 -f "${{ matrix.directory }}/${{ matrix.dockerfile }}" -t "traderx-security/${{ matrix.image_name }}:scan" "${{ matrix.directory }}"
 EOF
     if [[ "${is_convergence}" == "true" ]]; then
       cat >> "${file_path}" <<'EOF'
       - name: Scan image for vulnerabilities
-        uses: crazy-max/ghaction-container-scan@v3
+        uses: crazy-max/ghaction-container-scan@v4
         with:
           image: traderx-security/${{ matrix.image_name }}:scan
           severity: HIGH
@@ -621,7 +621,7 @@ EOF
     else
       cat >> "${file_path}" <<'EOF'
       - name: Restore scanner databases (freshness checked after download)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             .runtime-security-cache/db
@@ -632,7 +632,7 @@ EOF
         run: python3 ci/nonpublishing_runtime_security.py --module '${{ matrix.image_name }}'
       - name: Retain local build scan diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: local-image-${{ matrix.image_name }}-${{ github.run_attempt }}
           path: runtime-security-reports/
@@ -694,9 +694,9 @@ EOF
   done
   cat >> "${file_path}" <<'EOF'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '@@NODE_VERSION@@'
       - name: Install production dependencies
@@ -752,7 +752,7 @@ EOF
   cat >> "${file_path}" <<'EOF'
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: GHCR auth mode
         run: |
           if [[ -n "${{ secrets.GHCR_PUSH_TOKEN }}" ]]; then
@@ -764,14 +764,14 @@ EOF
             echo "2) set GHCR_PUSH_TOKEN (packages:write) and GHCR_PUSH_USERNAME secrets."
           fi
       - name: Login to GitHub Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ secrets.GHCR_PUSH_USERNAME != '' && secrets.GHCR_PUSH_USERNAME || github.actor }}
           password: ${{ secrets.GHCR_PUSH_TOKEN != '' && secrets.GHCR_PUSH_TOKEN || secrets.GITHUB_TOKEN }}
       - name: Build and publish image
         id: publish
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.directory }}
           file: ${{ matrix.directory }}/${{ matrix.dockerfile }}
@@ -781,7 +781,7 @@ EOF
             ${{ env.GHCR_ORG }}/${{ env.IMAGE_NAMESPACE }}/${{ matrix.image_name }}:${{ github.sha }}
             ${{ env.GHCR_ORG }}/${{ env.IMAGE_NAMESPACE }}/${{ matrix.image_name }}:latest
       - name: Scan published image
-        uses: crazy-max/ghaction-container-scan@v3
+        uses: crazy-max/ghaction-container-scan@v4
         with:
           image: ${{ env.GHCR_ORG }}/${{ env.IMAGE_NAMESPACE }}/${{ matrix.image_name }}@${{ steps.publish.outputs.digest }}
           severity: HIGH
@@ -793,7 +793,7 @@ EOF
           jq -n --arg snapshot "$GITHUB_SHA" --arg image "$IMAGE" --arg digest "$DIGEST" \
             --arg run_id "$GITHUB_RUN_ID" --arg run_attempt "$GITHUB_RUN_ATTEMPT" \
             '{snapshot:$snapshot,image:$image,digest:$digest,run_id:$run_id,run_attempt:$run_attempt}' > image.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: image-digest-${{ matrix.image_name }}-${{ github.run_attempt }}
           path: image.json
@@ -839,9 +839,9 @@ EOF
   cat >> "${file_path}" <<'EOF'
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
       - name: Build image (no publish)
         run: |
           docker build \
@@ -849,7 +849,7 @@ EOF
             -t "traderx-local/${{ matrix.image_name }}:${{ github.sha }}" \
             "${{ matrix.directory }}"
       - name: Scan built image
-        uses: crazy-max/ghaction-container-scan@v3
+        uses: crazy-max/ghaction-container-scan@v4
         with:
           image: traderx-local/${{ matrix.image_name }}:${{ github.sha }}
           severity: HIGH
@@ -924,18 +924,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '@@NODE_VERSION@@'
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '$(jq -r '.gradleWrapper.distributionVersion' "${ROOT}/catalog/dependency-version-targets.json")'
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '9.0.x'
       - run: bash ci/build-test-generated-snapshot.sh
@@ -949,7 +949,7 @@ python3 - "${ROOT}/catalog/dependency-version-targets.json" "${TARGET_ROOT}/.git
 import json,re,sys
 from pathlib import Path
 version = json.loads(Path(sys.argv[1]).read_text())['npm']['nodeVersion']
-if not isinstance(version, str) or not re.fullmatch(r'[0-9]+(?:\.[0-9]+){0,2}', version):
+if not isinstance(version, str) or not re.fullmatch(r'\^?[0-9]+(?:\.[0-9]+){0,2}', version):
     raise ValueError('invalid canonical npm.nodeVersion')
 for path in Path(sys.argv[2]).glob('*.yml'):
     text = path.read_text()
@@ -1683,8 +1683,8 @@ if ((${#docker_entries[@]} > 0)); then
       actions: read
       packages: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
       - name: Install pinned Kubernetes manifest parser
         run: |
           version=$(jq -er '.security.kubernetesManifestParser | select(.package == "PyYAML") | .version' ci/dependency-version-targets.json)
@@ -1700,7 +1700,7 @@ if ((${#docker_entries[@]} > 0)); then
           printf '%s  kubectl\n' "$checksum" | sha256sum --check
           sudo install -m 0755 kubectl /usr/local/bin/kubectl
       - name: Download exact-run published image evidence
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: image-digest-*-${{ github.run_attempt }}
           path: published-images
@@ -1708,14 +1708,14 @@ if ((${#docker_entries[@]} > 0)); then
         run: python3 ci/runtime_image_security.py --published published-images
       - name: Retain complete runtime diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: runtime-security-diagnostics-${{ github.run_attempt }}
           path: runtime-security-reports/
           if-no-files-found: error
           retention-days: 14
       - name: Publish successful runtime authorization
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: runtime-lock-${{ github.run_attempt }}
           path: runtime-lock.json
@@ -1771,8 +1771,8 @@ if ((${#docker_entries[@]} > 0)) && [[ "${is_convergence}" != "true" ]]; then
       actions: read
       packages: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
       - name: Install pinned Kubernetes manifest parser
         run: |
           version=$(jq -er '.security.kubernetesManifestParser | select(.package == "PyYAML") | .version' ci/dependency-version-targets.json)
@@ -1788,12 +1788,12 @@ if ((${#docker_entries[@]} > 0)) && [[ "${is_convergence}" != "true" ]]; then
           printf '%s  kubectl\n' "$checksum" | sha256sum --check
           sudo install -m 0755 kubectl /usr/local/bin/kubectl
       - name: Download exact-run local scan evidence
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: local-image-*-${{ github.run_attempt }}
           path: local-images
       - name: Restore scanner databases (freshness checked after download)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             .runtime-security-cache/db
@@ -1804,7 +1804,7 @@ if ((${#docker_entries[@]} > 0)) && [[ "${is_convergence}" != "true" ]]; then
         run: python3 ci/nonpublishing_runtime_security.py --artifacts local-images
       - name: Retain full inventory and diagnostics (not deployment authorization)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: build-only-runtime-diagnostics-${{ github.run_attempt }}
           path: runtime-security-reports/

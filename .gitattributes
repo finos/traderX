@@ -1,0 +1,2 @@
+# Preserve the upstream Gradle wrapper's CRLF bytes on every platform.
+gradlew.bat -text whitespace=cr-at-eol

@@ -126,7 +126,7 @@ name: traderx-state-014-sail
 
 services:
   sail:
-    image: node:20-bookworm
+    image: node:24-bookworm
     working_dir: /workspace/runtime-cache
     restart: unless-stopped
     environment:

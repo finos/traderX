@@ -60,7 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Verify exact snapshot checks and image evidence
         env:
           GH_TOKEN: ${{ github.token }}
@@ -80,7 +80,7 @@ jobs:
           fi
           python3 pipeline/verify-deployment-snapshot.py "${args[@]}"
       - name: Retain deployment authorization
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: deployment-authorization-${{ github.run_id }}-${{ github.run_attempt }}
           path: verified-deployment.json
@@ -129,7 +129,7 @@ jobs:
 
       - name: Retain infrastructure scan diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: infrastructure-scans-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -147,7 +147,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Read-only host diagnosis over existing operator SSH access
         env:
           TARGET: ${{ inputs.target }}
@@ -163,7 +163,7 @@ jobs:
           ssh-keyscan -H "$TARGET" >> ~/.ssh/known_hosts
           ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
             "ec2-user@$TARGET" 'python3 -' < pipeline/diagnose-demo-history.py > host-diagnosis.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: host-diagnosis-${{ github.run_id }}-${{ github.run_attempt }}
           path: host-diagnosis.json
@@ -175,7 +175,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Maintain host storage over operator SSH
         env:
           TARGET: ${{ inputs.target }}
@@ -202,7 +202,7 @@ jobs:
             ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
               "ec2-user@$TARGET" "python3 - --mode $DISK_MODE" < pipeline/demo-disk-maintenance.py > disk-maintenance.json
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: disk-maintenance-${{ github.run_id }}-${{ github.run_attempt }}
           path: disk-maintenance.json

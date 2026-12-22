@@ -29,6 +29,14 @@ These workflows must cover every applicable component in the generated state:
 
 Coverage must be derived from generated component manifests/catalog data, not a manually maintained static list.
 
+## Node.js version
+
+Use Node.js 24.15.0 or a newer 24.x release for local builds. Root workflows and
+generated workflows use the same range as `npm.nodeVersion` in
+`catalog/dependency-version-targets.json`. Update the root workflows and the
+pinned Node image digests in the catalog together when changing the supported
+version. Run `python3 scripts/test-frozen-node-runtime.py` to check workflow parity.
+
 ## Node License Requirement
 
 All generated Node.js projects must declare:
