@@ -22,13 +22,17 @@ def fetch(url, token=None, destination=None):
     args = ['curl', '--proto', '=https', '--proto-redir', '=https', '--location',
             '--fail', '--silent', '--show-error', '--max-time', '180', '--retry', '2']
     if token:
-        args += ['-H', 'Authorization: Bearer ' + token, '-H',
+        if not re.fullmatch(r'[a-zA-Z0-9._~+/=-]+', token):
+            raise ValueError('invalid registry token')
+        # Read the header from stdin so command failures never log it.
+        args += ['-H', '@-', '-H',
                  'Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.oci.image.index.v1+json, '
                  'application/vnd.docker.distribution.manifest.v2+json, '
                  'application/vnd.docker.distribution.manifest.list.v2+json, application/octet-stream']
     if destination:
         args += ['-o', str(destination)]
-    return subprocess.check_output([*args, url], timeout=600)
+    header = ('Authorization: Bearer ' + token + '\n').encode() if token else b''
+    return subprocess.check_output([*args, url], input=header, timeout=600)
 
 
 def manifest(reference, scanner):

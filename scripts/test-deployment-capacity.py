@@ -36,6 +36,15 @@ def layer(letter, expanded, packed):
 
 
 class MeasuredStorage(unittest.TestCase):
+    def test_registry_tokens_stay_out_of_command_errors(self):
+        with patch.object(runner.subprocess, 'check_output') as request:
+            runner.fetch('https://example.invalid', 'test-token')
+            self.assertNotIn('test-token', repr(request.call_args.args))
+            self.assertEqual(request.call_args.kwargs['input'], b'Authorization: Bearer test-token\n')
+            with self.assertRaises(ValueError):
+                runner.fetch('https://example.invalid', 'token\nextra-header')
+            request.assert_called_once()
+
     def test_measure_checks_compressed_digest_and_counts_unpacked_tar_and_files(self):
         stream = io.BytesIO()
         with tarfile.open(fileobj=stream, mode='w') as archive:
