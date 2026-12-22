@@ -66,7 +66,7 @@
         "recipe": "postgres"
       },
       "grafana": {
-        "image": "grafana/grafana:13.4.1-ubuntu@sha256:495a3352495cdac7a81ba1167c77c3063fe97200b37290675b843bc7e2c7aebf",
+        "image": "grafana/grafana:12.4.18-ubuntu@sha256:e93ebb3ad6f7100bd54838cf65a7be2d27cf29e56829baafdb9119e2e43f8f58",
         "recipe": "grafana"
       },
       "otel-collector": {
@@ -163,7 +163,7 @@
         }
       },
       "grafana": {
-        "baseImage": "grafana/grafana:13.4.1-ubuntu@sha256:495a3352495cdac7a81ba1167c77c3063fe97200b37290675b843bc7e2c7aebf"
+        "baseImage": "grafana/grafana:12.4.18-ubuntu@sha256:e93ebb3ad6f7100bd54838cf65a7be2d27cf29e56829baafdb9119e2e43f8f58"
       },
       "edge-proxy": {
         "baseImage": "nginx:alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"

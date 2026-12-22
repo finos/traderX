@@ -18,16 +18,23 @@ Build-only container states also require complete runtime inventory scans. Their
 
 ## Shared infrastructure image refresh
 
-The state-017 security refresh moves Grafana to 13.4, NATS to the 2.14.10
-scratch image, and Vector 0.61 to its distroless-static image. These pins also
-apply to other generated states that use the shared runtime policy. Back up an
-existing Grafana database before upgrading its volume; roll back using the
-matching database backup rather than attaching an upgraded database to Grafana 12.
-NATS and Vector retain their configured binary entrypoints, ports and config
-mounts, but no longer provide an Alpine shell for interactive diagnostics.
+States 007–014 and 017 use the full Grafana 12.4.18 Ubuntu image pinned in
+`catalog/dependency-version-targets.json`. This release replaces the vulnerable
+Go builds of the bundled plugins in 13.4.1 and keeps Prometheus, Loki and Tempo
+available without plugin downloads. Recheck the plugins before returning to
+13.x and before [12.4 patch support ends on May 24, 2027](https://grafana.com/docs/grafana/latest/upgrade-guide/when-to-upgrade/).
 
-Grafana 13 deprecates the legacy HTTP APIs used by the dashboard helper without
-removing them; see [Grafana's API migration guidance](https://grafana.com/docs/grafana/latest/developer-resources/api-reference/http-api/apis-migration/).
+**Do not start Grafana 12 against a database migrated by Grafana 13.** The
+generated runtimes provision dashboards and data sources from files. If you
+added persistent storage, back up the 13.x database and keep it for rollback.
+Use a separate empty database or restore a compatible 12.4 backup. Verify
+the three data sources and the TraderX dashboards under `/grafana/` before
+switching traffic. If you return to 13.x, restore its matching database and
+check the [dashboard helper's HTTP APIs](https://grafana.com/docs/grafana/latest/developer-resources/api-reference/http-api/apis-migration/).
+
+The shared policy also uses the NATS scratch and Vector distroless-static
+images. They retain their configured binary entrypoints, ports and config
+mounts and have no Alpine shell for interactive diagnostics.
 
 ## Failure recovery
 
