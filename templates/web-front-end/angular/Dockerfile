@@ -1,5 +1,5 @@
 # Development build for Angular frontend
-FROM node:22-bookworm-slim
+FROM node:24-bookworm-slim
 
 # Install dependencies and build tools for node-gyp
 RUN apt-get update && apt-get install -y \
@@ -12,8 +12,8 @@ WORKDIR /app
 
 # Copy package files and install dependencies
 COPY package*.json ./
-# Install dependencies using npm install since package-lock.json might not exist
-RUN npm install
+# Install the locked build dependencies
+RUN npm ci
 
 # Copy all source files including angular.json
 COPY . .

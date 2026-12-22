@@ -22,6 +22,11 @@ class SailOverlayTests(unittest.TestCase):
             key = '' if file == 'package.json' else str(Path(file).parent)
             for field in ('dependencies', 'devDependencies', 'workspaces'):
                 self.assertEqual(manifest.get(field), lock[key].get(field), (file, field))
+        # The pinned source also supplies workspaces outside the overlay.
+        for workspace in lock['']['workspaces']:
+            self.assertIn(workspace, lock, f'missing locked Sail workspace {workspace}')
+            name = lock[workspace]['name']
+            self.assertEqual(lock['node_modules/' + name]['resolved'], workspace)
         self.assertNotIn('packages/electron', lock['']['workspaces'])
         self.assertNotIn('node_modules/electron', lock)
         self.assertEqual(lock['packages/web']['devDependencies']['pm2'], POLICY['dependencies']['pm2'])

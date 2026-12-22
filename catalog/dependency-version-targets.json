@@ -15,24 +15,24 @@
       "org.springdoc:springdoc-openapi-starter-webmvc-api": "3.0.3",
       "org.apache.logging.log4j:log4j-api": "2.26.1",
       "org.apache.logging.log4j:log4j-to-slf4j": "2.26.1",
-      "ch.qos.logback:logback-core": "1.6.6",
-      "ch.qos.logback:logback-classic": "1.6.6",
+      "ch.qos.logback:logback-core": "1.6.10",
+      "ch.qos.logback:logback-classic": "1.6.10",
       "org.apache.commons:commons-lang3": "3.20.0",
       "org.jetbrains.kotlin:kotlin-stdlib": "2.4.21"
     }
   },
   "gradleWrapper": {
-    "distributionVersion": "8.14.5",
-    "distributionSha256Sum": "6f74b601422d6d6fc4e1f9a1ab6522f642c2fdcbc15ae33ebd30ba3d7198e854"
+    "distributionVersion": "8.14.9",
+    "distributionSha256Sum": "a74b0d619ee5e00f660528209c00d653b176ff2bdd98f449573c5817c74cb8ff"
   },
   "docker": {
     "images": {
       "nats": "2.14.10-scratch"
     },
     "runtimeImages": {
-      "reference-data": "node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8",
-      "trade-feed": "node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8",
-      "price-publisher": "node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8",
+      "reference-data": "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
+      "trade-feed": "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
+      "price-publisher": "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
       "people-service": "mcr.microsoft.com/dotnet/aspnet:9.0-noble@sha256:d3c3622111a4f6b380975634fb20dd18b5ecf9b230731017e5eb49ddd765db64"
     },
     "infrastructure": {
@@ -73,7 +73,7 @@
         "image": "nginx:alpine-slim@sha256:4c734d33ee731135dc9f2349914a34551c920f4451fca8bb05bf5880eb9079e8"
       },
       "sail": {
-        "image": "node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8",
+        "image": "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
         "recipe": "sail"
       }
     },
@@ -140,7 +140,7 @@
         "uiArchiveSha256": "000a45231f6dd22a5703218aad3ee11da125c8a44d1824a27670416c07531001"
       },
       "sail": {
-        "baseImage": "node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8",
+        "baseImage": "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
         "npmDependencies": [
           "brace-expansion@5.0.12",
           "undici@6.29.1"
@@ -154,9 +154,8 @@
       "go": "golang:1.27.3-alpine@sha256:fa3d596898d9f126af7c01d14ee7597bab3f39cccf392ef36b69fe77cd681f18"
     },
     "baseImages": {
-      "node:24-alpine": "node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8",
-      "node:22-alpine": "node:22-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202",
-      "node:22-bookworm-slim": "node:22-bookworm-slim@sha256:5ec23b7c622b00547753bc6ffd78085dd868a68aeb41c8e0a1418f033e13d96d",
+      "node:24-alpine": "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
+      "node:24-bookworm-slim": "node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202",
       "nginx:alpine": "nginx:alpine@sha256:713fc2ebfd92e8217db451477182ee91944b123d2b1ee9fd5a8c6e91ca6c3a11",
       "nginx:alpine-slim": "nginx:alpine-slim@sha256:4c734d33ee731135dc9f2349914a34551c920f4451fca8bb05bf5880eb9079e8",
       "eclipse-temurin:21-jdk": "eclipse-temurin:21-jdk@sha256:ebfbb18d11ff163ee83b21258acf12248af48d22a0fdfdc68fa1a1516c05976a",
@@ -164,8 +163,7 @@
       "mcr.microsoft.com/dotnet/sdk:9.0": "mcr.microsoft.com/dotnet/sdk:9.0-noble@sha256:eeaa543fc683baaae7389e83786f749add545f68cd2fecff19212f23a3bec58f",
       "mcr.microsoft.com/dotnet/aspnet:9.0-noble-chiseled-extra": "mcr.microsoft.com/dotnet/aspnet:9.0-noble@sha256:d3c3622111a4f6b380975634fb20dd18b5ecf9b230731017e5eb49ddd765db64",
       "nginx:1.27-alpine": "nginx:alpine-slim@sha256:4c734d33ee731135dc9f2349914a34551c920f4451fca8bb05bf5880eb9079e8",
-      "node:20-bookworm": "node:24-bookworm@sha256:8fa96264f302f58bbb13aa7339c541547b56975766ce956c875da149452a3e40",
-      "node:24-bookworm": "node:24-bookworm@sha256:8fa96264f302f58bbb13aa7339c541547b56975766ce956c875da149452a3e40",
+      "node:24-bookworm": "node:24-bookworm@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f",
       "mcr.microsoft.com/dotnet/aspnet:9.0-noble": "mcr.microsoft.com/dotnet/aspnet:9.0-noble@sha256:d3c3622111a4f6b380975634fb20dd18b5ecf9b230731017e5eb49ddd765db64"
     },
     "baseImageRefresh": {
@@ -198,7 +196,11 @@
     },
     "overrides": {
       "uuid": "^14.0.0",
-      "ws": "^8.23.0"
+      "ws": "^8.23.0",
+      "vite@7": "7.3.8",
+      "http-proxy-middleware@3": "3.0.11",
+      "websocket-driver": "0.8.3",
+      "tar": "8.1.12"
     },
     "resolvedMinimums": {
       "engine.io": "6.6.11"
@@ -213,7 +215,14 @@
         "serialize-javascript": "7.1.4",
         "tinypool": "2.2.0",
         "uuid": "14.0.0",
-        "websocket-driver": "0.8.3"
+        "websocket-driver": "0.8.3",
+        "parse5@7": "8.1.1",
+        "parse5-htmlparser2-tree-adapter": {
+          "parse5": "8.1.1"
+        },
+        "parse5-parser-stream": {
+          "parse5": "8.1.1"
+        }
       },
       "overrideExceptions": {
         "serialize-javascript": {
@@ -239,6 +248,24 @@
           "trackingIssue": 486,
           "reason": "Docusaurus development server paths through sockjs and faye-websocket constrain websocket-driver to vulnerable 0.7.x. Pin the patched 0.8.3 release until those upstream ranges advance.",
           "removeWhen": "All portal upstream paths resolve websocket-driver >=0.8.3 without override."
+        },
+        "parse5@7": {
+          "owner": "TraderX maintainers",
+          "trackingIssue": 534,
+          "reason": "Cheerio requires parse5 7.x.",
+          "removeWhen": "The upstream dependency resolves a version fixed for GHSA-wp8c-jm64-5g84 without this override."
+        },
+        "parse5-htmlparser2-tree-adapter": {
+          "owner": "TraderX maintainers",
+          "trackingIssue": 534,
+          "reason": "The htmlparser2 tree adapter depends on parse5 7.x.",
+          "removeWhen": "The upstream dependency resolves a version fixed for GHSA-wp8c-jm64-5g84 without this override."
+        },
+        "parse5-parser-stream": {
+          "owner": "TraderX maintainers",
+          "trackingIssue": 534,
+          "reason": "The streaming parser depends on parse5 7.x.",
+          "removeWhen": "The upstream dependency resolves a version fixed for GHSA-wp8c-jm64-5g84 without this override."
         }
       },
       "removedDependencies": [
@@ -267,7 +294,7 @@
         "@cucumber/messages"
       ]
     },
-    "nodeVersion": "24",
+    "nodeVersion": "^24.15.0",
     "browserAssets": {
       "nats.ws": {
         "version": "1.30.3",

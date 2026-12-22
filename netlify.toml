@@ -7,7 +7,7 @@
   ignore = "true"
 
 [build.environment]
-  NODE_VERSION = "22"
+  NODE_VERSION = "24"
   # The docs build uses development dependencies (including the Markdown generator).
   NPM_FLAGS = "--include=dev"
 

@@ -525,10 +525,10 @@ index 0000000..2dc2847
 +  implementation 'org.apache.logging.log4j:log4j-api:2.26.1'
 +  implementation 'org.apache.logging.log4j:log4j-to-slf4j:2.26.1'
 +
-+  implementation ('ch.qos.logback:logback-core:1.6.6') {
++  implementation ('ch.qos.logback:logback-core:1.6.10') {
 +    because 'version brought in by spring boot affected by CVE-2024-12798'
 +  }
-+  implementation 'ch.qos.logback:logback-classic:1.6.6'
++  implementation 'ch.qos.logback:logback-classic:1.6.10'
 +  implementation 'org.apache.commons:commons-lang3:3.20.0'
 +
 +  testImplementation 'org.springframework.boot:spring-boot-starter-test'
@@ -4593,10 +4593,10 @@ index 0000000..5d22c03
 +  implementation 'org.apache.logging.log4j:log4j-api:2.26.1'
 +  implementation 'org.apache.logging.log4j:log4j-to-slf4j:2.26.1'
 +
-+  implementation ('ch.qos.logback:logback-core:1.6.6') {
++  implementation ('ch.qos.logback:logback-core:1.6.10') {
 +    because 'version brought in by spring boot affected by CVE-2024-12798'
 +  }
-+  implementation 'ch.qos.logback:logback-classic:1.6.6'
++  implementation 'ch.qos.logback:logback-classic:1.6.10'
 +  implementation 'org.apache.commons:commons-lang3:3.20.0'
 +
 +  testImplementation 'org.springframework.boot:spring-boot-starter-test'
@@ -5953,6 +5953,7 @@ new file mode 100644
 +  "version": "0.1.0",
 +  "lockfileVersion": 3,
 +  "requires": true,
++  "traderxPackageJsonSha256": "233146152b6717a715cc8b07eb9d480eda205f3ff8c2fd46588a542975761777",
 +  "packages": {
 +    "": {
 +      "name": "@traderspec/reference-data-specfirst",
@@ -6629,9 +6630,9 @@ new file mode 100644
 +      }
 +    },
 +    "node_modules/@nestjs/common": {
-+      "version": "11.2.9",
-+      "resolved": "https://registry.npmjs.org/@nestjs/common/-/common-11.2.9.tgz",
-+      "integrity": "sha512-jAvrmVSvleOtJ3OU6MkgT8o+AADysGg8ZNg9yIO1Y0dHG254cjUS7rk+InTZbYqnHTE+Ylsyl40njhCcCoBNWg==",
++      "version": "11.2.12",
++      "resolved": "https://registry.npmjs.org/@nestjs/common/-/common-11.2.12.tgz",
++      "integrity": "sha512-MEhkx87c5yx4hXo1Hm+Mt5CMdY/unJ9cYrcyWss6QyzRDcpiZ6WTTEG35nGM6Ib//YZ487Rdcp5oVYzCbz9/CQ==",
 +      "license": "MIT",
 +      "dependencies": {
 +        "file-type": "21.3.4",
@@ -6660,9 +6661,9 @@ new file mode 100644
 +      }
 +    },
 +    "node_modules/@nestjs/core": {
-+      "version": "11.2.9",
-+      "resolved": "https://registry.npmjs.org/@nestjs/core/-/core-11.2.9.tgz",
-+      "integrity": "sha512-R75IDoUSoseaKrSR1kXYNhhrrVtR4Ms17nyyGHkY5PIav8IAimBWMKeeqhI2vjyhi0usoP6F3/9h0C/qeri13g==",
++      "version": "11.2.12",
++      "resolved": "https://registry.npmjs.org/@nestjs/core/-/core-11.2.12.tgz",
++      "integrity": "sha512-PEhw6Fn98YwxiCkeoDrdzSocagMHCm4ZklK4hv+bXECeK2lOzHdKXPDAHGjFNcFXYtZpAn0KXL4P+W1d8S2X5w==",
 +      "license": "MIT",
 +      "dependencies": {
 +        "fast-safe-stringify": "2.1.1",
@@ -6699,9 +6700,9 @@ new file mode 100644
 +      }
 +    },
 +    "node_modules/@nestjs/platform-express": {
-+      "version": "11.2.9",
-+      "resolved": "https://registry.npmjs.org/@nestjs/platform-express/-/platform-express-11.2.9.tgz",
-+      "integrity": "sha512-mL9n54HYQhuQr6DJaGDQTjmiI6lWcrhgTa6U++7xrQySSf5qn2FwTyJcm3N9yfb8kea/KHYvFDf+As+0+vnaQw==",
++      "version": "11.2.12",
++      "resolved": "https://registry.npmjs.org/@nestjs/platform-express/-/platform-express-11.2.12.tgz",
++      "integrity": "sha512-tszJtrWLoZ3oZoabbvY8TVoEi4YdYwU/w6yejd883nVZYBsgeOzIQqApom6+7/aprR5p1zfk0za3VyapS0epSg==",
 +      "license": "MIT",
 +      "dependencies": {
 +        "cors": "2.8.6",
@@ -10322,8 +10323,7 @@ new file mode 100644
 +        "url": "https://github.com/sponsors/sindresorhus"
 +      }
 +    }
-+  },
-+  "traderxPackageJsonSha256": "233146152b6717a715cc8b07eb9d480eda205f3ff8c2fd46588a542975761777"
++  }
 +}
 diff --git a/reference-data/package.json b/reference-data/package.json
 new file mode 100644
@@ -15108,10 +15108,10 @@ index 0000000..3b645d6
 +    exclude group: 'org.json', module: 'json'
 +  }
 +  implementation 'com.squareup.okhttp3:okhttp:4.12.0'
-+  implementation ('ch.qos.logback:logback-core:1.6.6') {
++  implementation ('ch.qos.logback:logback-core:1.6.10') {
 +    because 'version brought in by spring boot affected by CVE-2024-12798'
 +  }
-+  implementation 'ch.qos.logback:logback-classic:1.6.6'
++  implementation 'ch.qos.logback:logback-classic:1.6.10'
 +  implementation 'org.apache.commons:commons-lang3:3.20.0'
 +
 +  testImplementation 'org.springframework.boot:spring-boot-starter-test'
@@ -16519,10 +16519,10 @@ index 0000000..434cc4d
 +    exclude group: 'org.json', module: 'json'
 +  }
 +  implementation 'com.squareup.okhttp3:okhttp:4.12.0'
-+  implementation ('ch.qos.logback:logback-core:1.6.6') {
++  implementation ('ch.qos.logback:logback-core:1.6.10') {
 +    because 'version brought in by spring boot affected by CVE-2024-12798'
 +  }
-+  implementation 'ch.qos.logback:logback-classic:1.6.6'
++  implementation 'ch.qos.logback:logback-classic:1.6.10'
 +  implementation 'org.apache.commons:commons-lang3:3.20.0'
 +
 +  testImplementation 'org.springframework.boot:spring-boot-starter-test'
@@ -17334,7 +17334,7 @@ index 0000000..4cc7b01
 +++ b/web-front-end/angular/Dockerfile
 @@ -0,0 +1,22 @@
 +# Development build for Angular frontend
-+FROM node:22-bookworm-slim
++FROM node:24-bookworm-slim
 +
 +# Install dependencies and build tools for node-gyp
 +RUN apt-get update && apt-get install -y \
@@ -17347,8 +17347,8 @@ index 0000000..4cc7b01
 +
 +# Copy package files and install dependencies
 +COPY package*.json ./
-+# Install dependencies using npm install since package-lock.json might not exist
-+RUN npm install
++# Install the locked build dependencies
++RUN npm ci
 +
 +# Copy all source files including angular.json
 +COPY . .
@@ -17363,13 +17363,13 @@ index 0000000..feb3af7
 +++ b/web-front-end/angular/Dockerfile.compose
 @@ -0,0 +1,51 @@
 +# Production-optimized Angular with Nginx
-+FROM node:22-alpine as builder
++FROM node:24-alpine AS builder
 +
 +WORKDIR /app
 +
 +# Copy package files and install all dependencies
-+COPY package.json ./
-+RUN npm install && npm cache clean --force
++COPY package.json package-lock.json ./
++RUN npm ci && npm cache clean --force
 +
 +# Copy source files and build for production
 +COPY . .
@@ -17420,13 +17420,13 @@ index 0000000..feb3af7
 +++ b/web-front-end/angular/Dockerfile.prod
 @@ -0,0 +1,51 @@
 +# Production-optimized Angular with Nginx
-+FROM node:22-alpine as builder
++FROM node:24-alpine AS builder
 +
 +WORKDIR /app
 +
 +# Copy package files and install all dependencies
-+COPY package.json ./
-+RUN npm install && npm cache clean --force
++COPY package.json package-lock.json ./
++RUN npm ci && npm cache clean --force
 +
 +# Copy source files and build for production
 +COPY . .
@@ -23866,13 +23866,13 @@ diff --git a/web-front-end/angular/package-lock.json b/web-front-end/angular/pac
 new file mode 100644
 --- /dev/null
 +++ b/web-front-end/angular/package-lock.json
-@@ -0,0 +1,15973 @@
+@@ -0,0 +1,16011 @@
 +{
 +  "name": "@finos/web-front-end",
 +  "version": "0.0.0",
 +  "lockfileVersion": 3,
 +  "requires": true,
-+  "traderxPackageJsonSha256": "5be473b01a42e8d25d8f83243d07724218e6d6da54fd6a4a4d7b8f75f1d249fc",
++  "traderxPackageJsonSha256": "ac1a54fce1c71c238cb0e8f89f9d055a6418a4d3bd8d5e9be8a208ada88a636c",
 +  "packages": {
 +    "": {
 +      "name": "@finos/web-front-end",
@@ -24142,34 +24142,18 @@ new file mode 100644
 +        "node": ">=6.0.0"
 +      }
 +    },
-+    "node_modules/@angular-devkit/architect": {
-+      "version": "0.2003.42",
-+      "resolved": "https://registry.npmjs.org/@angular-devkit/architect/-/architect-0.2003.42.tgz",
-+      "integrity": "sha512-yREf9kQOWGS70y8PFrJX7Ptr7dycXlVs0TOkO3Dn5nMSCGulxsID9iSCcAmnhk4ErHXY/2FrxDam+Vihr7SZaQ==",
-+      "dev": true,
-+      "license": "MIT",
-+      "dependencies": {
-+        "@angular-devkit/core": "20.3.42",
-+        "rxjs": "7.8.2"
-+      },
-+      "engines": {
-+        "node": "^20.19.0 || ^22.12.0 || >=24.0.0",
-+        "npm": "^6.11.0 || ^7.5.6 || >=8.0.0",
-+        "yarn": ">= 1.13.0"
-+      }
-+    },
 +    "node_modules/@angular-devkit/build-angular": {
-+      "version": "20.3.42",
-+      "resolved": "https://registry.npmjs.org/@angular-devkit/build-angular/-/build-angular-20.3.42.tgz",
-+      "integrity": "sha512-BYYp4IDnwnawsh+sXds9yiDrwPAGvTl4Sw0AoZcYPMNd/G1dpPu7YLeV3ZkJOiOESZUkXrw0TaNujH9FFWt4hg==",
++      "version": "20.3.43",
++      "resolved": "https://registry.npmjs.org/@angular-devkit/build-angular/-/build-angular-20.3.43.tgz",
++      "integrity": "sha512-z737XngroLMGv+uZMOzMBDi9/QfZVYISCYisCFMfQIt5BS/8eoyjRzJawQTMZ7wET11Iu7DASzEFC65dyLW8Iw==",
 +      "dev": true,
 +      "license": "MIT",
 +      "dependencies": {
 +        "@ampproject/remapping": "2.3.0",
-+        "@angular-devkit/architect": "0.2003.42",
-+        "@angular-devkit/build-webpack": "0.2003.42",
-+        "@angular-devkit/core": "20.3.42",
-+        "@angular/build": "20.3.42",
++        "@angular-devkit/architect": "0.2003.43",
++        "@angular-devkit/build-webpack": "0.2003.43",
++        "@angular-devkit/core": "20.3.43",
++        "@angular/build": "20.3.43",
 +        "@babel/core": "7.29.7",
 +        "@babel/generator": "7.28.3",
 +        "@babel/helper-annotate-as-pure": "7.27.3",
@@ -24180,7 +24164,7 @@ new file mode 100644
 +        "@babel/preset-env": "7.28.3",
 +        "@babel/runtime": "7.28.3",
 +        "@discoveryjs/json-ext": "0.6.3",
-+        "@ngtools/webpack": "20.3.42",
++        "@ngtools/webpack": "20.3.43",
 +        "ansi-colors": "4.1.3",
 +        "autoprefixer": "10.4.21",
 +        "babel-loader": "10.0.0",
@@ -24235,7 +24219,7 @@ new file mode 100644
 +        "@angular/platform-browser": "^20.0.0",
 +        "@angular/platform-server": "^20.0.0",
 +        "@angular/service-worker": "^20.0.0",
-+        "@angular/ssr": "^20.3.42",
++        "@angular/ssr": "^20.3.43",
 +        "@web/test-runner": "^0.20.0",
 +        "browser-sync": "^3.0.2",
 +        "jest": "^29.5.0 || ^30.2.0",
@@ -24291,37 +24275,26 @@ new file mode 100644
 +        }
 +      }
 +    },
-+    "node_modules/@angular-devkit/build-angular/node_modules/tslib": {
-+      "version": "2.8.1",
-+      "resolved": "https://registry.npmjs.org/tslib/-/tslib-2.8.1.tgz",
-+      "integrity": "sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w==",
-+      "dev": true,
-+      "license": "0BSD"
-+    },
-+    "node_modules/@angular-devkit/build-webpack": {
-+      "version": "0.2003.42",
-+      "resolved": "https://registry.npmjs.org/@angular-devkit/build-webpack/-/build-webpack-0.2003.42.tgz",
-+      "integrity": "sha512-b3birONBWgDrOz99ywRPxzk6WIuXawsFFc3/59Sn/c1BcyWN1fPhRaNHiGi34LJfh/BSY++bVbnR4Krlr0VR5w==",
++    "node_modules/@angular-devkit/build-angular/node_modules/@angular-devkit/architect": {
++      "version": "0.2003.43",
++      "resolved": "https://registry.npmjs.org/@angular-devkit/architect/-/architect-0.2003.43.tgz",
++      "integrity": "sha512-3CcagpaR1amf2wUwlvXUFvBQRX2d9FI6yvGrZKl5jlPuPCtQIaN2zBh1M+meXxScOFa7yKCq8oMBJ7XBmVCMeA==",
 +      "dev": true,
 +      "license": "MIT",
 +      "dependencies": {
-+        "@angular-devkit/architect": "0.2003.42",
++        "@angular-devkit/core": "20.3.43",
 +        "rxjs": "7.8.2"
 +      },
 +      "engines": {
 +        "node": "^20.19.0 || ^22.12.0 || >=24.0.0",
 +        "npm": "^6.11.0 || ^7.5.6 || >=8.0.0",
 +        "yarn": ">= 1.13.0"
-+      },
-+      "peerDependencies": {
-+        "webpack": "^5.30.0",
-+        "webpack-dev-server": "^5.0.2"
 +      }
 +    },
-+    "node_modules/@angular-devkit/core": {
-+      "version": "20.3.42",
-+      "resolved": "https://registry.npmjs.org/@angular-devkit/core/-/core-20.3.42.tgz",
-+      "integrity": "sha512-CsRD9+gfIn70Z2CGEdXGC6E72SV/GlHi6krCbhak6LJDk2O5JX06t2ufHOdqJiNShMr+JpaYjyQcYgbr8pNVSA==",
++    "node_modules/@angular-devkit/build-angular/node_modules/@angular-devkit/core": {
++      "version": "20.3.43",
++      "resolved": "https://registry.npmjs.org/@angular-devkit/core/-/core-20.3.43.tgz",
++      "integrity": "sha512-re1wGoel16+2KXwjFGwFIo+ujfNlk59qKLDPpgMXu8WloJahkOvSPCNu+joXfFKM3AjPeK4tBJhogJI+PWNwYA==",
 +      "dev": true,
 +      "license": "MIT",
 +      "dependencies": {
@@ -24346,50 +24319,15 @@ new file mode 100644
 +        }
 +      }
 +    },
-+    "node_modules/@angular-devkit/schematics": {
-+      "version": "20.3.42",
-+      "resolved": "https://registry.npmjs.org/@angular-devkit/schematics/-/schematics-20.3.42.tgz",
-+      "integrity": "sha512-pgZHQw85gezArD1kPsWMqzamGUvZ2tYWaFJGo8Ws1PZSe2XEsfydzTqYdATE7hqQxO+IY8ZNzmvBYoat9hgaVA==",
-+      "dev": true,
-+      "license": "MIT",
-+      "dependencies": {
-+        "@angular-devkit/core": "20.3.42",
-+        "jsonc-parser": "3.3.1",
-+        "magic-string": "0.30.17",
-+        "ora": "8.2.0",
-+        "rxjs": "7.8.2"
-+      },
-+      "engines": {
-+        "node": "^20.19.0 || ^22.12.0 || >=24.0.0",
-+        "npm": "^6.11.0 || ^7.5.6 || >=8.0.0",
-+        "yarn": ">= 1.13.0"
-+      }
-+    },
-+    "node_modules/@angular/animations": {
-+      "version": "20.3.35",
-+      "resolved": "https://registry.npmjs.org/@angular/animations/-/animations-20.3.35.tgz",
-+      "integrity": "sha512-tgMnwHFIh+8CPMaPjz4rXP4AWxE9jGEYKasFrBeoOPnFyzOjIXzvuAAZZs7YimfUb3VZ3cvwGYIKv+lVZ7Jt0Q==",
-+      "deprecated": "@angular/animations is deprecated. Use `animate.enter` and `animate.leave` instead. For more information see: https://v22.angular.dev/guide/animations.",
-+      "license": "MIT",
-+      "dependencies": {
-+        "tslib": "^2.3.0"
-+      },
-+      "engines": {
-+        "node": "^20.19.0 || ^22.12.0 || >=24.0.0"
-+      },
-+      "peerDependencies": {
-+        "@angular/core": "20.3.35"
-+      }
-+    },
-+    "node_modules/@angular/build": {
-+      "version": "20.3.42",
-+      "resolved": "https://registry.npmjs.org/@angular/build/-/build-20.3.42.tgz",
-+      "integrity": "sha512-dLoX9SdRlDed5OEDgJDNHgSSdE+BvEIxyl3R7/jxovfpUiSOadqs8XiPxYCk0dnVpQoYDtV15NscthBVLer2Uw==",
++    "node_modules/@angular-devkit/build-angular/node_modules/@angular/build": {
++      "version": "20.3.43",
++      "resolved": "https://registry.npmjs.org/@angular/build/-/build-20.3.43.tgz",
++      "integrity": "sha512-vrJ3ydTpJdkuDGCAHX0mmzCR6TO+MXl9KmC4sD/pC+9Sph1JggpD5LHugtxvWouSzROY0PMUqpnqvnRwab8/CA==",
 +      "dev": true,
 +      "license": "MIT",
 +      "dependencies": {
 +        "@ampproject/remapping": "2.3.0",
-+        "@angular-devkit/architect": "0.2003.42",
++        "@angular-devkit/architect": "0.2003.43",
 +        "@babel/core": "7.29.7",
 +        "@babel/helper-annotate-as-pure": "7.27.3",
 +        "@babel/helper-split-export-declaration": "7.24.7",
@@ -24431,7 +24369,7 @@ new file mode 100644
 +        "@angular/platform-browser": "^20.0.0",
 +        "@angular/platform-server": "^20.0.0",
 +        "@angular/service-worker": "^20.0.0",
-+        "@angular/ssr": "^20.3.42",
++        "@angular/ssr": "^20.3.43",
 +        "karma": "^6.4.0",
 +        "less": "^4.2.0",
 +        "ng-packagr": "^20.0.0",
@@ -24480,20 +24418,154 @@ new file mode 100644
 +        }
 +      }
 +    },
-+    "node_modules/@angular/cli": {
-+      "version": "20.3.42",
-+      "resolved": "https://registry.npmjs.org/@angular/cli/-/cli-20.3.42.tgz",
-+      "integrity": "sha512-la6j/uUzX5rbwliNYY1E2t2KLaEsaBBg+HkUq7W++CZ0+rZWp1uZ9X+KFHLS7TJiS9XbvtbTNh0fzA0DoJhTog==",
++    "node_modules/@angular-devkit/build-angular/node_modules/tslib": {
++      "version": "2.8.1",
++      "resolved": "https://registry.npmjs.org/tslib/-/tslib-2.8.1.tgz",
++      "integrity": "sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w==",
++      "dev": true,
++      "license": "0BSD"
++    },
++    "node_modules/@angular-devkit/build-webpack": {
++      "version": "0.2003.43",
++      "resolved": "https://registry.npmjs.org/@angular-devkit/build-webpack/-/build-webpack-0.2003.43.tgz",
++      "integrity": "sha512-h/zKU7KxZM/vguPoSz8kKh3cNnloLqqD6AEi+MTX7qsj24NMN2B6zSHr8IeAOFztRk/2rt9i/VPI4pc8QEgPsg==",
 +      "dev": true,
 +      "license": "MIT",
 +      "dependencies": {
-+        "@angular-devkit/architect": "0.2003.42",
-+        "@angular-devkit/core": "20.3.42",
-+        "@angular-devkit/schematics": "20.3.42",
++        "@angular-devkit/architect": "0.2003.43",
++        "rxjs": "7.8.2"
++      },
++      "engines": {
++        "node": "^20.19.0 || ^22.12.0 || >=24.0.0",
++        "npm": "^6.11.0 || ^7.5.6 || >=8.0.0",
++        "yarn": ">= 1.13.0"
++      },
++      "peerDependencies": {
++        "webpack": "^5.30.0",
++        "webpack-dev-server": "^5.0.2"
++      }
++    },
++    "node_modules/@angular-devkit/build-webpack/node_modules/@angular-devkit/architect": {
++      "version": "0.2003.43",
++      "resolved": "https://registry.npmjs.org/@angular-devkit/architect/-/architect-0.2003.43.tgz",
++      "integrity": "sha512-3CcagpaR1amf2wUwlvXUFvBQRX2d9FI6yvGrZKl5jlPuPCtQIaN2zBh1M+meXxScOFa7yKCq8oMBJ7XBmVCMeA==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@angular-devkit/core": "20.3.43",
++        "rxjs": "7.8.2"
++      },
++      "engines": {
++        "node": "^20.19.0 || ^22.12.0 || >=24.0.0",
++        "npm": "^6.11.0 || ^7.5.6 || >=8.0.0",
++        "yarn": ">= 1.13.0"
++      }
++    },
++    "node_modules/@angular-devkit/build-webpack/node_modules/@angular-devkit/core": {
++      "version": "20.3.43",
++      "resolved": "https://registry.npmjs.org/@angular-devkit/core/-/core-20.3.43.tgz",
++      "integrity": "sha512-re1wGoel16+2KXwjFGwFIo+ujfNlk59qKLDPpgMXu8WloJahkOvSPCNu+joXfFKM3AjPeK4tBJhogJI+PWNwYA==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "ajv": "8.18.0",
++        "ajv-formats": "3.0.1",
++        "jsonc-parser": "3.3.1",
++        "picomatch": "4.0.4",
++        "rxjs": "7.8.2",
++        "source-map": "0.7.6"
++      },
++      "engines": {
++        "node": "^20.19.0 || ^22.12.0 || >=24.0.0",
++        "npm": "^6.11.0 || ^7.5.6 || >=8.0.0",
++        "yarn": ">= 1.13.0"
++      },
++      "peerDependencies": {
++        "chokidar": "^4.0.0"
++      },
++      "peerDependenciesMeta": {
++        "chokidar": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/@angular-devkit/schematics": {
++      "version": "20.3.43",
++      "resolved": "https://registry.npmjs.org/@angular-devkit/schematics/-/schematics-20.3.43.tgz",
++      "integrity": "sha512-qGg/QmvAQLnSFpLWwYXBb9YQrINrqVF9POAU5R7IQjwiUybfyJypSLjeJp+jTZcZuW+riSB1BAYkyE7lTh/yJQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@angular-devkit/core": "20.3.43",
++        "jsonc-parser": "3.3.1",
++        "magic-string": "0.30.17",
++        "ora": "8.2.0",
++        "rxjs": "7.8.2"
++      },
++      "engines": {
++        "node": "^20.19.0 || ^22.12.0 || >=24.0.0",
++        "npm": "^6.11.0 || ^7.5.6 || >=8.0.0",
++        "yarn": ">= 1.13.0"
++      }
++    },
++    "node_modules/@angular-devkit/schematics/node_modules/@angular-devkit/core": {
++      "version": "20.3.43",
++      "resolved": "https://registry.npmjs.org/@angular-devkit/core/-/core-20.3.43.tgz",
++      "integrity": "sha512-re1wGoel16+2KXwjFGwFIo+ujfNlk59qKLDPpgMXu8WloJahkOvSPCNu+joXfFKM3AjPeK4tBJhogJI+PWNwYA==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "ajv": "8.18.0",
++        "ajv-formats": "3.0.1",
++        "jsonc-parser": "3.3.1",
++        "picomatch": "4.0.4",
++        "rxjs": "7.8.2",
++        "source-map": "0.7.6"
++      },
++      "engines": {
++        "node": "^20.19.0 || ^22.12.0 || >=24.0.0",
++        "npm": "^6.11.0 || ^7.5.6 || >=8.0.0",
++        "yarn": ">= 1.13.0"
++      },
++      "peerDependencies": {
++        "chokidar": "^4.0.0"
++      },
++      "peerDependenciesMeta": {
++        "chokidar": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/@angular/animations": {
++      "version": "20.3.35",
++      "resolved": "https://registry.npmjs.org/@angular/animations/-/animations-20.3.35.tgz",
++      "integrity": "sha512-tgMnwHFIh+8CPMaPjz4rXP4AWxE9jGEYKasFrBeoOPnFyzOjIXzvuAAZZs7YimfUb3VZ3cvwGYIKv+lVZ7Jt0Q==",
++      "deprecated": "@angular/animations is deprecated. Use `animate.enter` and `animate.leave` instead. For more information see: https://v22.angular.dev/guide/animations.",
++      "license": "MIT",
++      "dependencies": {
++        "tslib": "^2.3.0"
++      },
++      "engines": {
++        "node": "^20.19.0 || ^22.12.0 || >=24.0.0"
++      },
++      "peerDependencies": {
++        "@angular/core": "20.3.35"
++      }
++    },
++    "node_modules/@angular/cli": {
++      "version": "20.3.43",
++      "resolved": "https://registry.npmjs.org/@angular/cli/-/cli-20.3.43.tgz",
++      "integrity": "sha512-OzZKRhvtU08znrXN3uSYUqUSHmkqzF0Xa2pNLCYyFs1q7Pfe4CeD8zdF0UUL9umCyFXM/ywuxAQ7RLWsGJBPiQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@angular-devkit/architect": "0.2003.43",
++        "@angular-devkit/core": "20.3.43",
++        "@angular-devkit/schematics": "20.3.43",
 +        "@inquirer/prompts": "7.8.2",
 +        "@listr2/prompt-adapter-inquirer": "3.0.1",
 +        "@modelcontextprotocol/sdk": "1.32.1",
-+        "@schematics/angular": "20.3.42",
++        "@schematics/angular": "20.3.43",
 +        "@yarnpkg/lockfile": "1.1.0",
 +        "algoliasearch": "5.35.0",
 +        "ini": "5.0.0",
@@ -24513,6 +24585,50 @@ new file mode 100644
 +        "node": "^20.19.0 || ^22.12.0 || >=24.0.0",
 +        "npm": "^6.11.0 || ^7.5.6 || >=8.0.0",
 +        "yarn": ">= 1.13.0"
++      }
++    },
++    "node_modules/@angular/cli/node_modules/@angular-devkit/architect": {
++      "version": "0.2003.43",
++      "resolved": "https://registry.npmjs.org/@angular-devkit/architect/-/architect-0.2003.43.tgz",
++      "integrity": "sha512-3CcagpaR1amf2wUwlvXUFvBQRX2d9FI6yvGrZKl5jlPuPCtQIaN2zBh1M+meXxScOFa7yKCq8oMBJ7XBmVCMeA==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@angular-devkit/core": "20.3.43",
++        "rxjs": "7.8.2"
++      },
++      "engines": {
++        "node": "^20.19.0 || ^22.12.0 || >=24.0.0",
++        "npm": "^6.11.0 || ^7.5.6 || >=8.0.0",
++        "yarn": ">= 1.13.0"
++      }
++    },
++    "node_modules/@angular/cli/node_modules/@angular-devkit/core": {
++      "version": "20.3.43",
++      "resolved": "https://registry.npmjs.org/@angular-devkit/core/-/core-20.3.43.tgz",
++      "integrity": "sha512-re1wGoel16+2KXwjFGwFIo+ujfNlk59qKLDPpgMXu8WloJahkOvSPCNu+joXfFKM3AjPeK4tBJhogJI+PWNwYA==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "ajv": "8.18.0",
++        "ajv-formats": "3.0.1",
++        "jsonc-parser": "3.3.1",
++        "picomatch": "4.0.4",
++        "rxjs": "7.8.2",
++        "source-map": "0.7.6"
++      },
++      "engines": {
++        "node": "^20.19.0 || ^22.12.0 || >=24.0.0",
++        "npm": "^6.11.0 || ^7.5.6 || >=8.0.0",
++        "yarn": ">= 1.13.0"
++      },
++      "peerDependencies": {
++        "chokidar": "^4.0.0"
++      },
++      "peerDependenciesMeta": {
++        "chokidar": {
++          "optional": true
++        }
 +      }
 +    },
 +    "node_modules/@angular/common": {
@@ -27310,19 +27426,6 @@ new file mode 100644
 +        }
 +      }
 +    },
-+    "node_modules/@isaacs/fs-minipass": {
-+      "version": "4.0.1",
-+      "resolved": "https://registry.npmjs.org/@isaacs/fs-minipass/-/fs-minipass-4.0.1.tgz",
-+      "integrity": "sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==",
-+      "dev": true,
-+      "license": "ISC",
-+      "dependencies": {
-+        "minipass": "^7.0.4"
-+      },
-+      "engines": {
-+        "node": ">=18.0.0"
-+      }
-+    },
 +    "node_modules/@istanbuljs/schema": {
 +      "version": "0.1.6",
 +      "resolved": "https://registry.npmjs.org/@istanbuljs/schema/-/schema-0.1.6.tgz",
@@ -28417,9 +28520,9 @@ new file mode 100644
 +      }
 +    },
 +    "node_modules/@ngtools/webpack": {
-+      "version": "20.3.42",
-+      "resolved": "https://registry.npmjs.org/@ngtools/webpack/-/webpack-20.3.42.tgz",
-+      "integrity": "sha512-XnRWezRs6kBJ1iTZJjI2FXB+rU5s9JagUjlUnxOpnqTqUENYQxpvAmig9z1yESOg39K+wgCqC38wtia6FkV4jA==",
++      "version": "20.3.43",
++      "resolved": "https://registry.npmjs.org/@ngtools/webpack/-/webpack-20.3.43.tgz",
++      "integrity": "sha512-kRjdbDfeb2xmEmJTsVKFdU7fbvoglJEbPmFk0WeCahz1+91NKiCT7SGt7RmawNX6LgcSzzIehZK2KmNTCruDlA==",
 +      "dev": true,
 +      "license": "MIT",
 +      "engines": {
@@ -29732,20 +29835,48 @@ new file mode 100644
 +      ]
 +    },
 +    "node_modules/@schematics/angular": {
-+      "version": "20.3.42",
-+      "resolved": "https://registry.npmjs.org/@schematics/angular/-/angular-20.3.42.tgz",
-+      "integrity": "sha512-crdnGg2QwWdpBa/nEyarmYzXemlyqdDVnUEqrV+7MFliXXAwNg3FpzARhq+FtbsZuce8hLLCxzMjsM0vxJbSrw==",
++      "version": "20.3.43",
++      "resolved": "https://registry.npmjs.org/@schematics/angular/-/angular-20.3.43.tgz",
++      "integrity": "sha512-f+12A5bBYbd0INtlK5ZLk/0f/+nGkitvt/ic0YfWgglj2iwHVWBjfCE6wVGpG6jVrxm6okRMdX68NoNj8+H8fw==",
 +      "dev": true,
 +      "license": "MIT",
 +      "dependencies": {
-+        "@angular-devkit/core": "20.3.42",
-+        "@angular-devkit/schematics": "20.3.42",
++        "@angular-devkit/core": "20.3.43",
++        "@angular-devkit/schematics": "20.3.43",
 +        "jsonc-parser": "3.3.1"
 +      },
 +      "engines": {
 +        "node": "^20.19.0 || ^22.12.0 || >=24.0.0",
 +        "npm": "^6.11.0 || ^7.5.6 || >=8.0.0",
 +        "yarn": ">= 1.13.0"
++      }
++    },
++    "node_modules/@schematics/angular/node_modules/@angular-devkit/core": {
++      "version": "20.3.43",
++      "resolved": "https://registry.npmjs.org/@angular-devkit/core/-/core-20.3.43.tgz",
++      "integrity": "sha512-re1wGoel16+2KXwjFGwFIo+ujfNlk59qKLDPpgMXu8WloJahkOvSPCNu+joXfFKM3AjPeK4tBJhogJI+PWNwYA==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "ajv": "8.18.0",
++        "ajv-formats": "3.0.1",
++        "jsonc-parser": "3.3.1",
++        "picomatch": "4.0.4",
++        "rxjs": "7.8.2",
++        "source-map": "0.7.6"
++      },
++      "engines": {
++        "node": "^20.19.0 || ^22.12.0 || >=24.0.0",
++        "npm": "^6.11.0 || ^7.5.6 || >=8.0.0",
++        "yarn": ">= 1.13.0"
++      },
++      "peerDependencies": {
++        "chokidar": "^4.0.0"
++      },
++      "peerDependenciesMeta": {
++        "chokidar": {
++          "optional": true
++        }
 +      }
 +    },
 +    "node_modules/@sigstore/bundle": {
@@ -30902,9 +31033,9 @@ new file mode 100644
 +      "license": "ISC"
 +    },
 +    "node_modules/bootstrap": {
-+      "version": "5.3.8",
-+      "resolved": "https://registry.npmjs.org/bootstrap/-/bootstrap-5.3.8.tgz",
-+      "integrity": "sha512-HP1SZDqaLDPwsNiqRqi5NcP0SSXciX2s9E+RyqJIIqGo+vJeN5AJVM98CXmW/Wux0nQ5L7jeWUdplCEf0Ee+tg==",
++      "version": "5.3.9",
++      "resolved": "https://registry.npmjs.org/bootstrap/-/bootstrap-5.3.9.tgz",
++      "integrity": "sha512-20cU0rcfw8WdxtVbmfU+xT2EjvVTw9Ror/h1Qvd7DXCujRg8OO9mdBCsmTHdJFf3BuadmBNJtgIuUXsBqSkk/w==",
 +      "funding": [
 +        {
 +          "type": "github",
@@ -31206,16 +31337,6 @@ new file mode 100644
 +      },
 +      "funding": {
 +        "url": "https://paulmillr.com/funding/"
-+      }
-+    },
-+    "node_modules/chownr": {
-+      "version": "3.0.0",
-+      "resolved": "https://registry.npmjs.org/chownr/-/chownr-3.0.0.tgz",
-+      "integrity": "sha512-+IxzY9BZOQd/XuYPRmrvEVjF/nqj5kgT4kEq7VofrDoM1MxoRjEWkrCC3EtLi59TVawxTAn+orJwFQcrqEN1+g==",
-+      "dev": true,
-+      "license": "BlueOak-1.0.0",
-+      "engines": {
-+        "node": ">=18"
 +      }
 +    },
 +    "node_modules/chrome-trace-event": {
@@ -31759,9 +31880,9 @@ new file mode 100644
 +      }
 +    },
 +    "node_modules/cross-spawn": {
-+      "version": "7.0.6",
-+      "resolved": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.0.6.tgz",
-+      "integrity": "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==",
++      "version": "7.1.2",
++      "resolved": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.2.tgz",
++      "integrity": "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==",
 +      "dev": true,
 +      "license": "MIT",
 +      "dependencies": {
@@ -32125,9 +32246,9 @@ new file mode 100644
 +      }
 +    },
 +    "node_modules/engine.io": {
-+      "version": "6.6.11",
-+      "resolved": "https://registry.npmjs.org/engine.io/-/engine.io-6.6.11.tgz",
-+      "integrity": "sha512-z34mGpLoY/82ZbkX1LqGMIaf3wjVMPL6gVC681QDqnmzJ26synI8qAE32P+a7UazmpJZ8UGrFIeAavgRfXzYrg==",
++      "version": "6.6.13",
++      "resolved": "https://registry.npmjs.org/engine.io/-/engine.io-6.6.13.tgz",
++      "integrity": "sha512-KoGsH77uceU1N1dyTEYgHTsEk9aEpwraBlzGtgph/OiCX5v3S27h/uwqKi8K2QLxWNoHDKWE/jW0bWbQrwwSmQ==",
 +      "dev": true,
 +      "license": "MIT",
 +      "dependencies": {
@@ -32139,7 +32260,7 @@ new file mode 100644
 +        "cors": "~2.8.5",
 +        "debug": "~4.4.1",
 +        "engine.io-parser": "~5.2.1",
-+        "ws": "~8.21.0"
++        "ws": "^8.23.0"
 +      },
 +      "engines": {
 +        "node": ">=10.2.0"
@@ -32156,27 +32277,6 @@ new file mode 100644
 +        "engine.io-parser": "~5.2.1",
 +        "ws": "~8.21.0",
 +        "xmlhttprequest-ssl": "~2.1.1"
-+      }
-+    },
-+    "node_modules/engine.io-client/node_modules/ws": {
-+      "version": "8.21.3",
-+      "resolved": "https://registry.npmjs.org/ws/-/ws-8.21.3.tgz",
-+      "integrity": "sha512-201TZ/kPWxoPr/OKWjquZR1SWKXcvxdH+e1xrx89b3YbmzLMFCLfnaG1HFIgWzJOEWZ7MvpK++odZufgYR50Rw==",
-+      "license": "MIT",
-+      "engines": {
-+        "node": ">=10.0.0"
-+      },
-+      "peerDependencies": {
-+        "bufferutil": "^4.0.1",
-+        "utf-8-validate": ">=5.0.2"
-+      },
-+      "peerDependenciesMeta": {
-+        "bufferutil": {
-+          "optional": true
-+        },
-+        "utf-8-validate": {
-+          "optional": true
-+        }
 +      }
 +    },
 +    "node_modules/engine.io-parser": {
@@ -32233,28 +32333,6 @@ new file mode 100644
 +      "license": "MIT",
 +      "engines": {
 +        "node": ">= 0.6"
-+      }
-+    },
-+    "node_modules/engine.io/node_modules/ws": {
-+      "version": "8.21.3",
-+      "resolved": "https://registry.npmjs.org/ws/-/ws-8.21.3.tgz",
-+      "integrity": "sha512-201TZ/kPWxoPr/OKWjquZR1SWKXcvxdH+e1xrx89b3YbmzLMFCLfnaG1HFIgWzJOEWZ7MvpK++odZufgYR50Rw==",
-+      "dev": true,
-+      "license": "MIT",
-+      "engines": {
-+        "node": ">=10.0.0"
-+      },
-+      "peerDependencies": {
-+        "bufferutil": "^4.0.1",
-+        "utf-8-validate": ">=5.0.2"
-+      },
-+      "peerDependenciesMeta": {
-+        "bufferutil": {
-+          "optional": true
-+        },
-+        "utf-8-validate": {
-+          "optional": true
-+        }
 +      }
 +    },
 +    "node_modules/enhanced-resolve": {
@@ -33291,9 +33369,9 @@ new file mode 100644
 +      }
 +    },
 +    "node_modules/http-proxy-middleware": {
-+      "version": "3.0.7",
-+      "resolved": "https://registry.npmjs.org/http-proxy-middleware/-/http-proxy-middleware-3.0.7.tgz",
-+      "integrity": "sha512-iwbQltVlx8bCrqePUM8C+hllHvdawVhQJaLrj1X7qllkvFQdXFsr16pW/mo9+JDVjN+QO2XUx9jd8SmoFkE5qw==",
++      "version": "3.0.11",
++      "resolved": "https://registry.npmjs.org/http-proxy-middleware/-/http-proxy-middleware-3.0.11.tgz",
++      "integrity": "sha512-juBSCfRpbRp+Ql4DbukzTx+beBdB8nQvVej1AhvznEIMTjX/O+ReCpyb1AJtob8NCHxD5KDBkLKS2QXl2vo11A==",
 +      "dev": true,
 +      "license": "MIT",
 +      "dependencies": {
@@ -35282,9 +35360,9 @@ new file mode 100644
 +      }
 +    },
 +    "node_modules/minimizer-webpack-plugin/node_modules/terser": {
-+      "version": "5.51.2",
-+      "resolved": "https://registry.npmjs.org/terser/-/terser-5.51.2.tgz",
-+      "integrity": "sha512-bWnjSNscmuI+GJze6ZupnHP8G/cTcsJF+bXCeQknk2SHQsgbNJnLrqiH9jZ2W4STPVXH2mDKKRX3iwPhc9Cn/Q==",
++      "version": "5.51.4",
++      "resolved": "https://registry.npmjs.org/terser/-/terser-5.51.4.tgz",
++      "integrity": "sha512-VPi1CkDvCWLGUVIToctNBG+NdHbSXwOPjHJnQ3pdB0XknaldnI76wSkAFOGxV2ZdkzOP5d6gpQ5c58XvDghRvw==",
 +      "dev": true,
 +      "license": "BSD-2-Clause",
 +      "dependencies": {
@@ -37873,28 +37951,6 @@ new file mode 100644
 +        "ws": "~8.21.0"
 +      }
 +    },
-+    "node_modules/socket.io-adapter/node_modules/ws": {
-+      "version": "8.21.3",
-+      "resolved": "https://registry.npmjs.org/ws/-/ws-8.21.3.tgz",
-+      "integrity": "sha512-201TZ/kPWxoPr/OKWjquZR1SWKXcvxdH+e1xrx89b3YbmzLMFCLfnaG1HFIgWzJOEWZ7MvpK++odZufgYR50Rw==",
-+      "dev": true,
-+      "license": "MIT",
-+      "engines": {
-+        "node": ">=10.0.0"
-+      },
-+      "peerDependencies": {
-+        "bufferutil": "^4.0.1",
-+        "utf-8-validate": ">=5.0.2"
-+      },
-+      "peerDependenciesMeta": {
-+        "bufferutil": {
-+          "optional": true
-+        },
-+        "utf-8-validate": {
-+          "optional": true
-+        }
-+      }
-+    },
 +    "node_modules/socket.io-client": {
 +      "version": "4.8.4",
 +      "resolved": "https://registry.npmjs.org/socket.io-client/-/socket.io-client-4.8.4.tgz",
@@ -38280,30 +38336,13 @@ new file mode 100644
 +      }
 +    },
 +    "node_modules/tar": {
-+      "version": "7.5.22",
-+      "resolved": "https://registry.npmjs.org/tar/-/tar-7.5.22.tgz",
-+      "integrity": "sha512-MFO/QzvtAOmJbkhOaCTvbGcFN9L9b+JunIsDwaKljSOdcLMea3NJ1k9Usz/rjdfSXTq4dfzfeS7W4p4YOAAHeA==",
-+      "dev": true,
-+      "license": "BlueOak-1.0.0",
-+      "dependencies": {
-+        "@isaacs/fs-minipass": "^4.0.0",
-+        "chownr": "^3.0.0",
-+        "minipass": "^7.1.2",
-+        "minizlib": "^3.1.0",
-+        "yallist": "^5.0.0"
-+      },
-+      "engines": {
-+        "node": ">=18"
-+      }
-+    },
-+    "node_modules/tar/node_modules/yallist": {
-+      "version": "5.0.0",
-+      "resolved": "https://registry.npmjs.org/yallist/-/yallist-5.0.0.tgz",
-+      "integrity": "sha512-YgvUTfwqyc7UXVMrB+SImsVYSmTS8X/tSrtdNZMImM+n7+QTriRXyXim0mBrTXNeqzVF0KWGgHPeiyViFFrNDw==",
++      "version": "8.1.12",
++      "resolved": "https://registry.npmjs.org/tar/-/tar-8.1.12.tgz",
++      "integrity": "sha512-4XjYPYgLAbjmPxcXv/3CNUO3aNJ17yVhYGbGLlI7ZUnT9BU8Jy24Vs1+6IhLzx3DGPdTom1SNkuvvXblX4CH2w==",
 +      "dev": true,
 +      "license": "BlueOak-1.0.0",
 +      "engines": {
-+        "node": ">=18"
++        "node": ">=22"
 +      }
 +    },
 +    "node_modules/terser": {
@@ -38770,9 +38809,9 @@ new file mode 100644
 +      }
 +    },
 +    "node_modules/vite": {
-+      "version": "7.3.7",
-+      "resolved": "https://registry.npmjs.org/vite/-/vite-7.3.7.tgz",
-+      "integrity": "sha512-AHEzTORMbi7/7aXp7w7KZ5+DCUdSeLsJz0grY8xHpc9DHdYb0vQu6DqJfm2tOw3gDExNgPgnJTXxM6syYFHaCA==",
++      "version": "7.3.8",
++      "resolved": "https://registry.npmjs.org/vite/-/vite-7.3.8.tgz",
++      "integrity": "sha512-3tTi78MAKhVk9h+YZVXMQ8POmneJuE97QUPAWtJghHzhH7BAyiqQOC2KZh1DWOsu/USB2cRXhznPByaabvYXfw==",
 +      "dev": true,
 +      "license": "MIT",
 +      "dependencies": {
@@ -39230,9 +39269,9 @@ new file mode 100644
 +      }
 +    },
 +    "node_modules/webpack-dev-server/node_modules/http-proxy-middleware": {
-+      "version": "2.0.11",
-+      "resolved": "https://registry.npmjs.org/http-proxy-middleware/-/http-proxy-middleware-2.0.11.tgz",
-+      "integrity": "sha512-vTR6+QTUDDOQ3a5RI5YwSwSx3roJjLLAi+PBNFmBWDfrfk7zVteTFSMq6E8+FhnJ8yjMOTZfk71fRAFv1gl2OQ==",
++      "version": "2.0.12",
++      "resolved": "https://registry.npmjs.org/http-proxy-middleware/-/http-proxy-middleware-2.0.12.tgz",
++      "integrity": "sha512-XlshaD1JTph+1Itj2B+m+zrVaMKmdYkE+452U+scHCsQgL2eXpjGliTmHLZi8Ly5/w86IC9ZGrOYTuzTyUMxAg==",
 +      "dev": true,
 +      "license": "MIT",
 +      "dependencies": {
@@ -39535,28 +39574,28 @@ new file mode 100644
 +      }
 +    },
 +    "node_modules/websocket-driver": {
-+      "version": "0.7.5",
-+      "resolved": "https://registry.npmjs.org/websocket-driver/-/websocket-driver-0.7.5.tgz",
-+      "integrity": "sha512-ZL2+3c7kMBdIRCMz6l8jQMHyGVxj+UL+xVk74Ombiciboca8rHa15L86B19E5oh1pL9Ii/uj54gtsIrZGMo6zA==",
++      "version": "0.8.3",
++      "resolved": "https://registry.npmjs.org/websocket-driver/-/websocket-driver-0.8.3.tgz",
++      "integrity": "sha512-p8+UX0d2H+gKfbaHOhr201sNQ/+vmkCULSGqRJp5pOxzOG8KKGnbuzqDuhoPqnKNC/vgM1c0COdMKSTjasDNpA==",
 +      "dev": true,
 +      "license": "Apache-2.0",
 +      "dependencies": {
 +        "http-parser-js": ">=0.5.1",
 +        "safe-buffer": ">=5.1.0",
-+        "websocket-extensions": ">=0.1.1"
++        "websocket-extensions": ">=0.2.0"
 +      },
 +      "engines": {
-+        "node": ">=0.8.0"
++        "node": ">=0.10.0"
 +      }
 +    },
 +    "node_modules/websocket-extensions": {
-+      "version": "0.1.4",
-+      "resolved": "https://registry.npmjs.org/websocket-extensions/-/websocket-extensions-0.1.4.tgz",
-+      "integrity": "sha512-OqedPIGOfsDlo31UNwYbCFMSaO9m9G/0faIHj5/dZFDMFqPTcx6UwqyOy3COEaEOg/9VsGIpdqn62W5KhoKSpg==",
++      "version": "0.3.0",
++      "resolved": "https://registry.npmjs.org/websocket-extensions/-/websocket-extensions-0.3.0.tgz",
++      "integrity": "sha512-BPYQfFy0QTIibncavBZWTnHn1SpJzq1f+2u6qPN6SnoaTwKNV5U/PKhgddcmGdPZuPnXXw41AYi0u8BqOkbEbA==",
 +      "dev": true,
 +      "license": "Apache-2.0",
 +      "engines": {
-+        "node": ">=0.8.0"
++        "node": ">=0.10.0"
 +      }
 +    },
 +    "node_modules/which": {
@@ -39676,10 +39715,9 @@ new file mode 100644
 +      "license": "ISC"
 +    },
 +    "node_modules/ws": {
-+      "version": "8.22.2",
-+      "resolved": "https://registry.npmjs.org/ws/-/ws-8.22.2.tgz",
-+      "integrity": "sha512-/rEZ2ejown2N5gxVTHUu9bVVC7ttu0/Tgzf5hbTOixR3Fs7mbbXgn2DbdbcKgJOmpQMtrIUWivtYuVMnp/W/yA==",
-+      "dev": true,
++      "version": "8.23.1",
++      "resolved": "https://registry.npmjs.org/ws/-/ws-8.23.1.tgz",
++      "integrity": "sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==",
 +      "license": "MIT",
 +      "engines": {
 +        "node": ">=10.0.0"
@@ -39844,7 +39882,7 @@ diff --git a/web-front-end/angular/package.json b/web-front-end/angular/package.
 new file mode 100644
 --- /dev/null
 +++ b/web-front-end/angular/package.json
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,66 @@
 +{
 +  "name": "@finos/web-front-end",
 +  "version": "0.0.0",
@@ -39903,7 +39941,12 @@ new file mode 100644
 +    "typescript": "~5.8.2"
 +  },
 +  "overrides": {
-+    "uuid": "^14.0.0"
++    "uuid": "^14.0.0",
++    "ws": "^8.23.0",
++    "vite@7": "7.3.8",
++    "http-proxy-middleware@3": "3.0.11",
++    "websocket-driver": "0.8.3",
++    "tar": "8.1.12"
 +  }
 +}
 diff --git a/web-front-end/angular/prettier.config.js b/web-front-end/angular/prettier.config.js

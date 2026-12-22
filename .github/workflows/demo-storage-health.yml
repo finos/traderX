@@ -17,7 +17,7 @@ jobs:
       matrix:
         target: [demo.traderx.finos.org, demo-advanced.traderx.finos.org]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check host disk and inode headroom
         env:
           TARGET: ${{ matrix.target }}

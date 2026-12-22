@@ -2,8 +2,10 @@
 """Verify generated workflows and application builds consume frozen Node policy."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -15,6 +17,14 @@ spec.loader.exec_module(policy)
 
 
 class FrozenNodeTests(unittest.TestCase):
+    def test_root_workflows_share_canonical_node(self):
+        version = policy.load_policy()['npm']['nodeVersion']
+        for workflow in (ROOT / '.github/workflows').glob('*.yml'):
+            text = workflow.read_text()
+            setups = re.findall(r'uses: actions/setup-node@', text)
+            versions = re.findall(r"""node-version:\s*['"]?([^'"\s]+)""", text)
+            self.assertEqual(versions, [version] * len(setups), workflow.name)
+
     def test_generated_workflows_share_canonical_node_and_frozen_installs(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
@@ -35,6 +45,24 @@ class FrozenNodeTests(unittest.TestCase):
                 self.assertIn('npm ci --omit=dev', text)
                 self.assertNotIn('npm install --omit=dev', text)
             self.assertFalse(any('@@NODE_VERSION@@' in p.read_text() for p in workflows))
+
+    def test_script_only_overlay_preserves_locked_dependencies_offline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = ROOT / 'templates/reference-data-specfirst'
+            manifest = json.loads((source / 'package.json').read_text())
+            manifest['scripts']['test'] = 'node --test'
+            (root / 'package.json').write_text(json.dumps(manifest))
+            lock = root / 'package-lock.json'
+            shutil.copyfile(source / lock.name, lock)
+            before = json.loads(lock.read_text())
+            env = dict(os.environ, npm_config_offline='true', npm_config_cache=str(root / 'cache'))
+            subprocess.run(['bash', str(ROOT / 'pipeline/refresh-generated-node-lockfiles.sh'), str(root)],
+                           env=env, check=True, capture_output=True)
+            after = json.loads(lock.read_text())
+            self.assertNotEqual(before['traderxPackageJsonSha256'], after['traderxPackageJsonSha256'])
+            self.assertEqual({k: v.get('version') for k, v in before['packages'].items()},
+                             {k: v.get('version') for k, v in after['packages'].items()})
 
     def test_application_build_requires_lock_and_preserves_tool_recipes(self):
         with tempfile.TemporaryDirectory() as tmp:

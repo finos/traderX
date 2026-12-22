@@ -91,18 +91,21 @@ for package_file in "${package_files[@]}"; do
   lock_file="${module_dir}/package-lock.json"
   package_hash="$(hash_package_manifest "${package_file}")"
   should_refresh=0
+  discard_lock=0
   should_annotate=0
   reason=""
 
   if [[ "${TRADERX_FORCE_LOCKFILE_REFRESH:-0}" == "1" ]]; then
     should_refresh=1
+    discard_lock=1
     reason="forced"
   elif [[ ! -f "${lock_file}" ]]; then
     should_refresh=1
     reason="missing lockfile"
-  elif ! jq -e '.' "${lock_file}" >/dev/null 2>&1; then
+  elif ! jq -e '.packages | type == "object"' "${lock_file}" >/dev/null 2>&1; then
     should_refresh=1
-    reason="invalid lockfile JSON"
+    discard_lock=1
+    reason="invalid lockfile"
   else
     stored_hash="$(jq -r --arg field "${LOCK_HASH_FIELD}" '.[$field] // empty' "${lock_file}")"
     if [[ -n "${stored_hash}" ]]; then
@@ -134,8 +137,12 @@ for package_file in "${package_files[@]}"; do
 
   echo "[info] refreshing package-lock.json (${reason}): ${module_dir}"
   (
+    # Let npm reconcile overlay changes against the reviewed versions. Removing
+    # a valid lock here would upgrade unrelated dependencies on every generation.
+    if (( discard_lock )); then
+      rm -f "${lock_file}"
+    fi
     cd "${module_dir}"
-    rm -f "${lock_file}"
     npm install --package-lock-only --ignore-scripts --no-audit --no-fund
   )
   annotate_lockfile_hash "${lock_file}" "${package_hash}"
