@@ -21,6 +21,7 @@ if [[ -z "${STATE_ID}" ]]; then
   exit 1
 fi
 
+ROOT="${ROOT}" \
 STATE_ID="${STATE_ID}" \
 TARGET_ROOT="${TARGET_ROOT}" \
 COMPONENTS_ROOT="${COMPONENTS_ROOT}" \
@@ -28,6 +29,7 @@ node <<'NODE'
 const fs = require('node:fs');
 const path = require('node:path');
 
+const repoRoot = process.env.ROOT;
 const stateId = process.env.STATE_ID;
 const targetRoot = process.env.TARGET_ROOT;
 const componentsRoot = process.env.COMPONENTS_ROOT;
@@ -47,6 +49,21 @@ const servedCopies = [
 
 // Prefixes that must never regress, independent of catalog contents.
 const requiredPrefixes = { 'reference-data': '/reference-data' };
+
+// Services this state generated: spec-first components in process-based states
+// (001-003), directories under the target root in containerized states. Each one
+// must be listed in every served catalog, so an empty catalog is not a pass.
+function generatedServiceIds() {
+  const usesComponents = /^00[1-3]-/.test(stateId);
+  const catalogFile = path.join(repoRoot, 'catalog', 'state-catalog.json');
+  const services = JSON.parse(fs.readFileSync(catalogFile, 'utf8')).apiCatalog?.services ?? [];
+  return services
+    .filter((def) => def.detectPath && fs.existsSync(usesComponents
+      ? path.join(componentsRoot, `${def.detectPath}-specfirst`)
+      : path.join(targetRoot, def.detectPath)))
+    .map((def) => def.id);
+}
+const expectedServiceIds = generatedServiceIds();
 
 const failures = [];
 let checkedCopies = 0;
@@ -90,6 +107,12 @@ for (const copy of servedCopies) {
     continue;
   }
   const services = Array.isArray(catalog.services) ? catalog.services : [];
+
+  for (const serviceId of expectedServiceIds) {
+    if (!services.some((entry) => entry.id === serviceId)) {
+      failures.push(`${copy.label}: catalog does not list ${serviceId}, which this state generated`);
+    }
+  }
 
   for (const [serviceId, prefix] of Object.entries(requiredPrefixes)) {
     const service = services.find((entry) => entry.id === serviceId);

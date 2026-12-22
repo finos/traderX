@@ -21,6 +21,7 @@ Defined in `system/edge-routing.json`:
 - `/account-service` -> account-service (`18088`)
 - `/reference-data` -> reference-data (`18085`)
 - `/trade-service` -> trade-service (`18092`)
+- `/trade-processor` -> trade-processor (`18091`)
 - `/position-service` -> position-service (`18090`)
 - `/people-service` -> people-service (`18089`)
 - `/socket.io` -> trade-feed (`18086`, websocket)

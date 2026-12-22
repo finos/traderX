@@ -14,6 +14,8 @@ The explorer UI is static Swagger UI and the service list/spec URLs are metadata
 
 - `catalog/state-catalog.json` → `apiCatalog`
 
+A service is listed when its `detectPath` is present in the generated output: as `target-generated/<detectPath>` for containerized states, or as the `components/<detectPath>-specfirst` component for process-based states (`001`, `002`, `003`). Only the layout that matches the state is checked. The final generation check fails if a service that was generated is missing from a served catalog.
+
 For states with message-bus subject maps (`006+`, with required pub/sub inspector baseline from `008+`), the same generated runtime catalog also carries inspector topic metadata derived from:
 
 - `specs/<state-id>/system/messaging-subject-map.md` → `/api/docs/catalog.json` → `messagingSubjects`

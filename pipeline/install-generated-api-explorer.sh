@@ -816,13 +816,14 @@ else
   rm -rf "${EXPLORER_ROOT}/vendor/nats.ws"
 fi
 
-ROOT="${ROOT}" STATE_ID="${STATE_ID}" TARGET_ROOT="${TARGET_ROOT}" EXPLORER_ROOT="${EXPLORER_ROOT}" PUBSUB_INSPECTOR_ENABLED="${PUBSUB_INSPECTOR_ENABLED}" node <<'NODE'
+ROOT="${ROOT}" STATE_ID="${STATE_ID}" TARGET_ROOT="${TARGET_ROOT}" COMPONENTS_ROOT="${COMPONENTS_ROOT}" EXPLORER_ROOT="${EXPLORER_ROOT}" PUBSUB_INSPECTOR_ENABLED="${PUBSUB_INSPECTOR_ENABLED}" node <<'NODE'
 const fs = require('node:fs');
 const path = require('node:path');
 
 const root = process.env.ROOT;
 const stateId = process.env.STATE_ID;
 const targetRoot = process.env.TARGET_ROOT;
+const componentsRoot = process.env.COMPONENTS_ROOT;
 const explorerRoot = process.env.EXPLORER_ROOT;
 const contractsRoot = path.join(explorerRoot, 'contracts');
 const pubSubInspectorEnabled = String(process.env.PUBSUB_INSPECTOR_ENABLED || '0') === '1';
@@ -944,14 +945,19 @@ const deriveRuntimeBasePath = (def) => {
   return `/${segments[0]}`;
 };
 
-const targetHas = (relativePath) =>
-  fs.existsSync(path.join(targetRoot, relativePath));
+// Process-based states (001-003) generate each service as a spec-first component.
+// Containerized states put it under the target root. Only the active layout counts.
+const usesComponents = /^00[1-3]-/.test(stateId);
+
+const serviceIsGenerated = (detectPath) => (usesComponents
+  ? Boolean(componentsRoot) && fs.existsSync(path.join(componentsRoot, `${detectPath}-specfirst`))
+  : fs.existsSync(path.join(targetRoot, detectPath)));
 
 const contracts = [];
 const services = [];
 
 for (const def of serviceDefs) {
-  if (def.detectPath && !targetHas(def.detectPath)) {
+  if (def.detectPath && !serviceIsGenerated(def.detectPath)) {
     continue;
   }
 
@@ -1065,9 +1071,8 @@ function createApp() {
 
   const apiExplorerDir = path.resolve(__dirname, '..', 'api-explorer');
   if (fs.existsSync(path.join(apiExplorerDir, 'index.html'))) {
-    app.get('/api/docs', (_req, res) => {
-      res.redirect('/api/docs/');
-    });
+    // express.static redirects /api/docs to /api/docs/ itself. An explicit
+    // route for /api/docs would also match /api/docs/ and redirect in a loop.
     app.use('/api/docs', express.static(apiExplorerDir));
   }
 

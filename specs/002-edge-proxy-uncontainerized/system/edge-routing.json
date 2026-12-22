@@ -18,6 +18,11 @@
       "rewritePrefix": ""
     },
     {
+      "prefix": "/trade-processor",
+      "target": "http://localhost:18091",
+      "rewritePrefix": ""
+    },
+    {
       "prefix": "/position-service",
       "target": "http://localhost:18090",
       "rewritePrefix": ""
