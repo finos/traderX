@@ -30,6 +30,11 @@ on:
         required: false
         default: false
         type: boolean
+      capacity_only:
+        description: State 004 only. Verify snapshot and preview space without pulling on the demo host
+        required: false
+        default: false
+        type: boolean
       preflight_only:
         description: Verify snapshot and scan infrastructure without replacing containers
         required: false
@@ -79,6 +84,9 @@ jobs:
             exit 1
           fi
           python3 pipeline/verify-deployment-snapshot.py "${args[@]}"
+      - name: Measure state 004 image layers on the runner
+        if: inputs.target == 'demo.traderx.finos.org'
+        run: python3 pipeline/measure-deployment-layers.py verified-deployment.json layers.json
       - name: Retain deployment authorization
         uses: actions/upload-artifact@v7
         with:
@@ -106,9 +114,11 @@ jobs:
       - name: Deploy verified snapshot over SSH
         env:
           TARGET: ${{ inputs.target }}
+          CAPACITY_ONLY: ${{ inputs.capacity_only }}
           PREFLIGHT_ONLY: ${{ inputs.preflight_only }}
           RECLAIM_UNUSED_IMAGES: ${{ inputs.reclaim_unused_images }}
         run: |
+          set -euo pipefail
           remote_dir=$(ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes "ec2-user@$TARGET" 'mktemp -d /tmp/traderx-deploy.XXXXXXXX')
           [[ "$remote_dir" =~ ^/tmp/traderx-deploy\.[a-zA-Z0-9]+$ ]]
           trap 'ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes "ec2-user@$TARGET" "rm -rf $remote_dir"' EXIT
@@ -117,7 +127,18 @@ jobs:
             catalog/dependency-version-targets.json \
             catalog/security/state-009-grafana-fixed-findings.json "ec2-user@$TARGET:$remote_dir/"
           args=""
-          if [[ "$PREFLIGHT_ONLY" == true ]]; then args="--preflight-only"; fi
+          if [[ "$TARGET" == demo.traderx.finos.org ]]; then
+            scp -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              layers.json pipeline/deployment_capacity.py "ec2-user@$TARGET:$remote_dir/"
+            args="--layer-budget $remote_dir/layers.json"
+          fi
+          if [[ "$CAPACITY_ONLY" == true ]]; then
+            [[ "$TARGET" == demo.traderx.finos.org ]]
+            ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              "ec2-user@$TARGET" "python3 $remote_dir/deployment_capacity.py"
+            exit 0
+          fi
+          if [[ "$PREFLIGHT_ONLY" == true ]]; then args="$args --preflight-only"; fi
           if [[ "$RECLAIM_UNUSED_IMAGES" == true ]]; then args="$args --reclaim-unused-images"; fi
           status=0
           ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
@@ -128,7 +149,7 @@ jobs:
           exit "$status"
 
       - name: Retain infrastructure scan diagnostics
-        if: always()
+        if: always() && !inputs.capacity_only
         uses: actions/upload-artifact@v7
         with:
           name: infrastructure-scans-${{ github.run_id }}-${{ github.run_attempt }}
@@ -171,7 +192,7 @@ jobs:
           retention-days: 7
 
   disk-maintenance:
-    if: ${{ inputs.disk_maintenance == 'diagnose' || inputs.disk_maintenance == 'recover' || inputs.disk_maintenance == 'configure' || inputs.disk_maintenance == 'check' }}
+    if: ${{ !inputs.capacity_only && (inputs.disk_maintenance == 'diagnose' || inputs.disk_maintenance == 'recover' || inputs.disk_maintenance == 'configure' || inputs.disk_maintenance == 'check') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

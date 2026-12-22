@@ -42,7 +42,23 @@ The migration writes its runtime override and rollback configuration under `~/tr
 
 The daily `traderx-disk-maintenance.timer` runs protected cleanup. It never invokes container/system/volume prune. Post-deployment cleanup uses the same policy. The generated `cleanup.sh` no longer stops the stack; use `stop-env.sh` when shutdown is intended.
 
-Verified deployments require at least 5 GiB free plus a conservative 2 GiB allowance per missing image, and at least 5% free inodes, before scanning/pulling. This allowance is a conservative estimate rather than an exact layer-size prediction. Recheck reserve after image pulls and before database backup. A refusal requires targeted cleanup or capacity expansion; do not bypass it with volume deletion.
+## State 004 capacity checks
+
+In **Redeploy Live Demo**, select `demo.traderx.finos.org`. Use the same snapshot SHA for each step.
+
+1. Set `capacity_only` to verify the snapshot and estimate peak usage. The runner downloads the pinned linux/amd64 image layers and verifies their digests and sizes. The host reads its Docker cache and available space. This preview does not pull images on the host, check out a snapshot there or change running services.
+2. Run again with only `preflight_only` selected to stage the verified images and run the normal scans. The image cache persists. Scanner databases and scratch files are temporary.
+3. After a successful preflight, run with both options off to deploy. The workflow repeats authorization, capacity checks and scans. It verifies every local image and starts Compose with `--pull never` to prevent a second parallel download.
+
+**State 004 recreates its H2 demo data on deployment.** The schema script drops and rebuilds the demo tables. Neither preview mode replaces running services. Normal deployments also run the existing protected retention job after success.
+
+The measured path requires Docker's [classic overlay2 storage driver](https://docs.docker.com/engine/storage/containerd/). The containerd image store also retains compressed layers and requires different accounting. Missing measurements, unsupported formats or a different snapshot or image set block deployment.
+
+The host counts each missing unpacked layer once per parent chain. The scanner runs first, then services in descending download size. At each step the estimate includes all expanded layers to date, a filesystem block per entry and the active image's compressed download. The maximum across steps must fit alongside **5 GiB reserved free space**, **384 MiB for logs and other writes**, and a **5% free inode floor**. Available storage and cached layers are checked again before each service pull. Only a matching immutable digest with the same ordered layers avoids a download. Every image still receives a fresh scan.
+
+Allow another 6 GiB for the scanner databases and temporary files. If disk space is insufficient, the workflow can use a private directory on the existing `/dev/shm` tmpfs when at least 6 GiB is free there and at least 10 GiB of RAM is available. Scanner containers on that path have a 6 GiB memory limit. No mount, swap or filesystem settings change. If neither location fits, stop and review the capacity log. Do not remove volumes or bypass the reserve.
+
+State 009 and direct deployments without runner measurements retain the 2 GiB allowance per missing image, the 5 GiB reserve and the inode check. State 009 also checks backup capacity before database maintenance.
 
 **Demo Storage and Assets** runs hourly from GitHub Actions, checking host disk/inodes and downloading public JS/CSS assets in full. Warning/critical utilization fails the run; delivery of notifications follows repository/user GitHub Actions notification settings. Scheduled workflows activate after the source branch is merged into the default branch.
 
