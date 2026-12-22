@@ -126,15 +126,18 @@ jobs:
             catalog/dependency-version-targets.json \
             catalog/security/state-009-grafana-fixed-findings.json "ec2-user@$TARGET:$remote_dir/"
           args=""
-          if [[ "$CAPACITY_ONLY" == true ]]; then
-            [[ "$TARGET" == demo.traderx.finos.org ]]
+          if [[ "$TARGET" == demo.traderx.finos.org ]]; then
             scp -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
               layers.json pipeline/deployment_capacity.py "ec2-user@$TARGET:$remote_dir/"
+            args="--layer-budget $remote_dir/layers.json"
+          fi
+          if [[ "$CAPACITY_ONLY" == true ]]; then
+            [[ "$TARGET" == demo.traderx.finos.org ]]
             ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
               "ec2-user@$TARGET" "python3 $remote_dir/deployment_capacity.py"
             exit 0
           fi
-          if [[ "$PREFLIGHT_ONLY" == true ]]; then args="--preflight-only"; fi
+          if [[ "$PREFLIGHT_ONLY" == true ]]; then args="$args --preflight-only"; fi
           if [[ "$RECLAIM_UNUSED_IMAGES" == true ]]; then args="$args --reclaim-unused-images"; fi
           status=0
           ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \

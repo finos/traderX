@@ -32,12 +32,21 @@ def cached_chains():
     return chains
 
 
+def pull_order(images, scanner):
+    # Trivy starts first to refresh both databases. Pull the largest downloads
+    # early, while the unexpanded images still leave room for temporary files.
+    services = sorted(set(images) - {scanner},
+                      key=lambda ref: (-sum(l['packed'] for l in images[ref]), ref))
+    return [scanner, *services]
+
+
 def estimate(images, cached, block_size):
     # overlay2 shares an unpacked layer only when its entire parent chain matches.
-    # The host pulls the scanner, then one service at a time. Budget all compressed
-    # bytes for the largest single pull in addition to the final expanded layers.
+    # Classic overlay2 drops compressed blobs when each pull finishes. Cover the
+    # entire download for the active pull even when layers are already cached.
+    # Never apply this accounting to the containerd image store.
     seen = set(cached)
-    expanded = files = packed_peak = reused = 0
+    expanded = files = peak = reused = 0
     for layers in images.values():
         if not isinstance(layers, list) or not layers:
             raise ValueError('missing layer measurements')
@@ -49,20 +58,17 @@ def estimate(images, cached, block_size):
                     or not layer['packed'] or not layer['expanded']):
                 raise ValueError('invalid layer measurements')
             chain += (layer['diff_id'],)
-            if chain in cached:
-                reused += 1
-                continue
             packed += layer['packed']
             if chain in seen:
+                reused += int(chain in cached)
                 continue
             seen.add(chain)
             expanded += layer['expanded']
             files += layer['files']
-        packed_peak = max(packed_peak, packed)
+        peak = max(peak, expanded + files * block_size + packed)
     # Include a full block per entry to cover small files, directories and rounding.
-    incoming = expanded + files * block_size + packed_peak + MARGIN
     return dict(expanded=expanded, entries=files, cached_entries=reused,
-                peak_download=packed_peak, block_size=block_size, margin=MARGIN, incoming=incoming)
+                peak=peak, block_size=block_size, margin=MARGIN, incoming=peak + MARGIN)
 
 
 def check(record, measurements, scanner, work, reports):
@@ -81,15 +87,31 @@ def check(record, measurements, scanner, work, reports):
     if not mount or not os.path.isabs(mount):
         raise ValueError('cannot determine Docker filesystem')
     paths = [work, mount, reports.parent]
-    fs = os.statvfs(mount)
-    budget = estimate(measurements['images'], cached_chains(), max(4096, fs.f_frsize))
-    free = min(os.statvfs(p).f_bavail * os.statvfs(p).f_frsize for p in paths)
+    images = measurements['images']
+    ordered = {ref: images[ref] for ref in pull_order(images, scanner)}
+    incoming = check_remaining(ordered, paths)
+    cache_root = cache_location(paths, reports, incoming)
+    return paths, cache_root, ordered
+
+
+def check_remaining(images, paths, cache_root=None):
+    fs = os.statvfs(paths[1])
+    budget = estimate(images, cached_chains(), max(4096, fs.f_frsize))
+    free = min(s.f_bavail * s.f_frsize for s in map(os.statvfs, paths))
     print('[capacity] ' + json.dumps(dict(budget, free=free, reserve=5*GIB)), flush=True)
-    cache_root = cache_location(paths, reports, budget['incoming'])
     check_space(paths, incoming_bytes=budget['incoming'])
     if fs.f_files and fs.f_favail - budget['entries'] < .05 * fs.f_files:
         raise ValueError('insufficient free Docker inodes after image expansion')
-    return paths, cache_root
+    if cache_root == SHM:
+        check_space([SHM], reserve_bytes=GIB)
+        if available_memory() < MEMORY_FLOOR:
+            raise ValueError('insufficient available memory for scanning')
+    return budget['incoming']
+
+
+def available_memory():
+    return int(next(line.split()[1] for line in Path('/proc/meminfo').read_text().splitlines()
+                    if line.startswith('MemAvailable:'))) * 1024
 
 
 def cache_location(paths, reports, incoming):
@@ -103,8 +125,7 @@ def cache_location(paths, reports, incoming):
     if output('findmnt', '-n', '-o', 'FSTYPE', '-T', str(SHM)) != 'tmpfs':
         raise ValueError('no suitable tmpfs for scanner cache')
     fs = os.statvfs(SHM)
-    available = int(next(line.split()[1] for line in Path('/proc/meminfo').read_text().splitlines()
-                         if line.startswith('MemAvailable:'))) * 1024
+    available = available_memory()
     free = fs.f_bavail * fs.f_frsize
     print(f'[capacity] tmpfs free={free} available RAM={available} cache budget={CACHE}', flush=True)
     if free < CACHE or available < CACHE + MEMORY_FLOOR:

@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tempfile
 import uuid
 import sys
 
@@ -55,11 +56,18 @@ def already_fixed(finding, image, policy, now=None):
             and finding.get('VulnerabilityID') in policy['fixed_findings'])
 
 
-def scan_infrastructure(config, images, reports, policy=None, authorized=None, scanner_image=None, database_ready=False):
+def scanner_mount(cache):
+    # Keep temporary registry downloads in the same private area as the databases.
+    flags = ['--env', 'TMPDIR=/cache', '--memory=6g'] if cache.parent == Path('/dev/shm') else []
+    return [*flags, '-v', str(cache.resolve()) + ':/cache']
+
+
+def scan_infrastructure(config, images, reports, policy=None, authorized=None, scanner_image=None, database_ready=False,
+                        cache=None, guard=None):
     """Inventory every infrastructure blocker; diagnostic output is not authorization."""
     reports.mkdir(mode=0o700, parents=True, exist_ok=False)
     summary = []
-    cache = reports.parent / '.trivy-cache'
+    cache = cache or reports.parent / '.trivy-cache'
     cache.mkdir(mode=0o700, exist_ok=True)
     for name, service in config['services'].items():
         image = service['image']
@@ -71,6 +79,8 @@ def scan_infrastructure(config, images, reports, policy=None, authorized=None, s
             continue
         if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.-]*', name):
             raise ValueError('invalid service name')
+        if guard:
+            guard(image)
         entry = dict(service=name, source=image, status='error', high=0, critical=0, fixed_findings=[])
         scanner = 'traderx-security-' + uuid.uuid4().hex
         if authorized is not None:
@@ -91,7 +101,7 @@ def scan_infrastructure(config, images, reports, policy=None, authorized=None, s
                 entry['digest'] = service['image'] = digests[0]
                 disposition_image = service['image']
             scanner_args = ['docker', 'run', '--rm', '--name', scanner, '--user', f'{os.getuid()}:{os.getgid()}',
-                            '-v', str(cache.resolve()) + ':/cache', scanner_image or policy_settings(security_settings())['runtimeImageScanner']['image'],
+                            *scanner_mount(cache), scanner_image or policy_settings(security_settings())['runtimeImageScanner']['image'],
                             'image', '--cache-dir', '/cache']
             if database_ready:
                 scanner_args += ['--skip-db-update', '--skip-java-db-update']
@@ -162,7 +172,7 @@ def refresh_scanner_databases(cache, settings, evidence=None):
         container = 'traderx-security-' + uuid.uuid4().hex
         try:
             run('docker', 'run', '--rm', '--name', container, '--user', f'{os.getuid()}:{os.getgid()}',
-                '-v', str(cache.resolve()) + ':/cache', scanner, 'image', '--cache-dir', '/cache',
+                *scanner_mount(cache), scanner, 'image', '--cache-dir', '/cache',
                 '--no-progress', flag, capture_output=True, text=True)
             raw = (cache / relative).read_bytes()
             metadata = json.loads(raw)
@@ -382,7 +392,7 @@ def authorize_runtime(config, record, settings, policy):
     return locks
 
 
-def review_runtime_scans(config, record, authorized, settings, policy, reports):
+def review_runtime_scans(config, record, authorized, settings, policy, reports, cache=None, guard=None):
     emergency = record.get('break_glass', {}).get('enabled') is True
     if emergency:
         exception = record['break_glass']
@@ -397,7 +407,7 @@ def review_runtime_scans(config, record, authorized, settings, policy, reports):
     completed = False
     try:
         try:
-            refreshed = refresh_scanner_databases(reports.parent / '.trivy-cache', settings,
+            refreshed = refresh_scanner_databases(cache or reports.parent / '.trivy-cache', settings,
                                                   evidence=databases)
             databases = refreshed
             database_ready = True
@@ -409,7 +419,7 @@ def review_runtime_scans(config, record, authorized, settings, policy, reports):
         try:
             scan_infrastructure(config, record['images'], reports, policy=policy,
                                 authorized=authorized, scanner_image=policy_settings(settings)['runtimeImageScanner']['image'],
-                                database_ready=database_ready)
+                                database_ready=database_ready, cache=cache, guard=guard)
         except InfrastructureScanBlocked:
             issues.append('runtime image scans reported findings or errors')
             if not emergency:
@@ -435,6 +445,7 @@ def review_runtime_scans(config, record, authorized, settings, policy, reports):
 def main():
     p = argparse.ArgumentParser(__doc__)
     p.add_argument('manifest')
+    p.add_argument('--layer-budget', type=Path, help='runner measurements for the verified 004 deployment')
     p.add_argument('--workdir', default=str(Path.home() / 'traderx'))
     p.add_argument('--preflight-only', action='store_true',
                    help='verify and scan infrastructure without starting/replacing containers')
@@ -469,10 +480,29 @@ def main():
     policy = json.loads(policy_file.read_text()) if policy_file.exists() else None
     settings = security_settings()
     config = bound_runtime_configs(bound_config(config), audit)
-    deployment_space(config, audit)
     authorized = authorize_runtime(config, record, settings, policy)
     reports = a.report_dir or audit / f'{sha}.scans-{uuid.uuid4().hex}'
-    record['scan_review'] = review_runtime_scans(config, record, authorized, settings, policy, reports)
+    if a.layer_budget:
+        from deployment_capacity import MARGIN as deployment_margin, check, check_remaining
+        measurements = json.loads(a.layer_budget.read_text())
+        scanner = policy_settings(settings)['runtimeImageScanner']['image']
+        paths, cache_root, ordered = check(record, measurements, scanner, audit, reports)
+        # Keep Compose startup order independent of the serial scanner pull order.
+        order = list(ordered)
+        services = sorted(config['services'].items(), key=lambda item: order.index(item[1]['image']))
+        scan_config = dict(config, services=dict(services))
+
+        def guard(image):
+            remaining = {ref: ordered[ref] for ref in order[order.index(image):]}
+            check_remaining(remaining, paths, cache_root)
+
+        with tempfile.TemporaryDirectory(prefix='traderx-scans-', dir=cache_root) as tmp:
+            record['scan_review'] = review_runtime_scans(scan_config, record, authorized, settings, policy,
+                                                         reports, cache=Path(tmp), guard=guard)
+        check_space(paths)
+    else:
+        deployment_space(config, audit)
+        record['scan_review'] = review_runtime_scans(config, record, authorized, settings, policy, reports)
     if a.preflight_only:
         if record['scan_review']['issues']:
             print(f'[warn] preflight completed with break-glass exceptions for {sha}; no containers replaced')
@@ -483,12 +513,19 @@ def main():
     resolved.write_text(json.dumps(config, indent=2) + '\n')
     project = os.environ.get('TRADERX_COMPOSE_PROJECT_NAME', 'traderx-' + record['state'])
     command = ['docker', 'compose', '-f', str(resolved), '--project-name', project]
-    run(*command, 'pull', env=env)
+    # The measured path has already pulled each authorized digest serially.
+    # A second parallel pull would invalidate its peak-space budget.
+    if a.layer_budget:
+        for service in config['services'].values():
+            run('docker', 'image', 'inspect', service['image'], '--format', '{{.Id}}', capture_output=True)
+        check_space(paths, incoming_bytes=deployment_margin)
+    else:
+        run(*command, 'pull', env=env)
     # Pull every image before entering the brief database maintenance window.
     check_space([audit])
     stopped = backup_state009_database(record, project, audit, config)
     try:
-        run(*command, 'up', '-d', '--no-build', '--wait', '--wait-timeout', '180', env=env)
+        run(*command, 'up', '-d', '--no-build', *(['--pull', 'never'] if a.layer_budget else []), '--wait', '--wait-timeout', '180', env=env)
     except BaseException:
         try:
             if stopped:
