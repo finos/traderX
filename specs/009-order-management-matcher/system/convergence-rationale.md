@@ -32,3 +32,11 @@ regression obligation without retaining obsolete runtime components.
 ## Storage safety (December 2026)
 
 The demo exhausted its root filesystem through unused image accumulation and unbounded logs. Add bounded Compose logging, telemetry retention, protected image cleanup, deployment capacity gates, and full frontend asset checks. These operational safeguards preserve the existing service boundaries, image authorization, database contents, and every Docker volume. Apply storage transforms only after final state composition so descendant patches retain their expected inputs.
+
+## Order matcher dependency alignment
+
+The matcher has a separate Gradle build. It must use the same JSON-java
+20261213 parser and JNATS 2.27.0 client as trade-service and trade-processor.
+The generated matcher and its descendants keep the existing order envelope,
+pricing subjects and persistence rules. The fresh and legacy PostgreSQL
+regressions cover the order book before and after restart.
