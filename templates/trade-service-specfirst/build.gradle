@@ -32,7 +32,7 @@ dependencies {
   implementation 'org.apache.logging.log4j:log4j-api:2.26.1'
   implementation 'org.apache.logging.log4j:log4j-to-slf4j:2.26.1'
 
-  implementation('org.json:json:20240303') {
+  implementation('org.json:json:20261213') {
     because 'previous versions are affected by multiple CVE'
   }
   implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.4.21'

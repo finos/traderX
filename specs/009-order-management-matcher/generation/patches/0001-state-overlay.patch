@@ -2237,7 +2237,7 @@ index 0000000..ac3802f
 +  runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
 +  runtimeOnly 'org.postgresql:postgresql:42.7.12'
 +  implementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:3.0.3'
-+  implementation('org.json:json:20240303') {
++  implementation('org.json:json:20261213') {
 +    because 'previous versions are affected by multiple CVE'
 +  }
 +  implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.4.21'

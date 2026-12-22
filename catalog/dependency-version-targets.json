@@ -23,7 +23,11 @@
       "ch.qos.logback:logback-classic": "1.6.10",
       "org.apache.commons:commons-lang3": "3.20.0",
       "org.jetbrains.kotlin:kotlin-stdlib": "2.4.21",
+      "org.json:json": "20261213",
       "com.squareup.okhttp3:okhttp": "4.12.1"
+    },
+    "optionalDependencies": {
+      "io.nats:jnats": "2.27.0"
     }
   },
   "gradleWrapper": {

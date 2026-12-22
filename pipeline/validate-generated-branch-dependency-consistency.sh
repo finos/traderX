@@ -367,7 +367,7 @@ else
   while IFS=$'\t' read -r dep expected; do
     [[ -n "${dep}" && -n "${expected}" ]] || continue
     assert_target_if_present "gradle" "dependency" "${dep}" "${expected}"
-  done < <(jq -r '.java.dependencies | to_entries[] | [.key, .value] | @tsv' "${TARGETS_FILE}")
+  done < <(jq -r '(.java.dependencies + .java.optionalDependencies) | to_entries[] | [.key, .value] | @tsv' "${TARGETS_FILE}")
 
   while IFS=$'\t' read -r dep expected; do
     [[ -n "${dep}" && -n "${expected}" ]] || continue

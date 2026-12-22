@@ -141,8 +141,10 @@ while IFS=$'\t' read -r dep expected; do
     check_equals "Gradle dependency ${dep}" "${gradle_file}" "${expected}" "${actual}"
   done < <(rg -N "" "${tmp_files}" | rg 'build\.gradle$' || true)
 
-  (( seen > 0 )) || fail "dependency target ${dep} not found in generated Gradle files"
-done < <(jq -r '.java.dependencies | to_entries[] | [.key, .value] | @tsv' "${TARGETS_FILE}")
+  if (( seen == 0 )) && ! jq -e --arg key "${dep}" '.java.optionalDependencies | has($key)' "${TARGETS_FILE}" >/dev/null; then
+    fail "dependency target ${dep} not found in generated Gradle files"
+  fi
+done < <(jq -r '(.java.dependencies + .java.optionalDependencies) | to_entries[] | [.key, .value] | @tsv' "${TARGETS_FILE}")
 
 wrapper_files_count=0
 while IFS= read -r wrapper_file; do

@@ -134,7 +134,9 @@ install_order_matcher_nats_publisher() {
   [[ -f "${app_props}" ]] || return 0
 
   if ! rg -q "io.nats:jnats" "${gradle_file}"; then
-    perl -0pi -e "s/\n\n  testImplementation/\n  implementation 'io.nats:jnats:2.20.5'\n\n  testImplementation/" "${gradle_file}"
+    local jnats_version
+    jnats_version="$(jq -er '.java.optionalDependencies["io.nats:jnats"]' "$(traderx_dependency_targets_file "${ROOT}")")"
+    perl -0pi -e "s/\n\n  testImplementation/\n  implementation 'io.nats:jnats:${jnats_version}'\n\n  testImplementation/" "${gradle_file}"
   fi
 
   mkdir -p "${nats_pkg_dir}"
