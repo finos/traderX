@@ -222,6 +222,7 @@ jobs:
             fi
           fi
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: disk-maintenance-${{ github.run_id }}-${{ github.run_attempt }}
           path: |

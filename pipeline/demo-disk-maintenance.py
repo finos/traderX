@@ -15,7 +15,7 @@ def run(*args, timeout=120):
     return subprocess.run(args, check=True, capture_output=True, text=True, timeout=timeout).stdout
 
 
-def diagnose():
+def diagnose(work=None):
     fs = os.statvfs('/')
     report = {'at': dt.datetime.now(dt.timezone.utc).isoformat(),
               'disk': {'total': fs.f_blocks * fs.f_frsize, 'free': fs.f_bavail * fs.f_frsize,
@@ -38,6 +38,8 @@ def diagnose():
         'upstream_closed': 'upstream prematurely closed', 'temporary_file': 'temporary file'}.items()}
     ids = run('docker', 'ps', '-aq').split()
     containers = json.loads(run('docker', 'inspect', *ids)) if ids else []
+    if work is not None:
+        report['image_cleanup_preview'] = cleanup_preview(containers, work / '.traderx-deploy')
     report['containers'] = []
     for c in containers:
         log = c.get('LogPath')
@@ -82,6 +84,25 @@ def image_candidates(images, protected, now):
     return candidates
 
 
+def cleanup_candidates(containers, audit):
+    protected = protected_images(containers, audit)
+    ids = sorted(set(run('docker', 'image', 'ls', '-aq', '--no-trunc').split()))
+    images = json.loads(run('docker', 'image', 'inspect', *ids)) if ids else []
+    eligible = image_candidates(images, protected, dt.datetime.now(dt.timezone.utc))
+    return {image['Id']: image['Size'] for image in images if image['Id'] in eligible}
+
+
+def cleanup_preview(containers, audit):
+    # Shared layers and multiple tags can make actual savings smaller or zero.
+    # Never use this preview to credit space in the deployment budget.
+    try:
+        candidates = cleanup_candidates(containers, audit)
+    except (ValueError, OSError, subprocess.SubprocessError):
+        return {'available': False}
+    return {'available': True, 'eligible_images': len(candidates),
+            'logical_bytes': sum(candidates.values())}
+
+
 def recover(work=None):
     before_volumes = set(run('docker', 'volume', 'ls', '-q').split())
     ids = run('docker', 'ps', '-aq').split()
@@ -91,11 +112,9 @@ def recover(work=None):
     run('sudo', '-n', 'journalctl', '--rotate')
     run('sudo', '-n', 'journalctl', '--vacuum-size=256M', '--vacuum-time=7d')
     audit = (work or Path.home() / 'traderx') / '.traderx-deploy'
-    protected = protected_images(containers, audit)
-    ids = sorted(set(run('docker', 'image', 'ls', '-aq', '--no-trunc').split()))
-    images = json.loads(run('docker', 'image', 'inspect', *ids)) if ids else []
+    candidates = cleanup_candidates(containers, audit)
     removed, retained = [], []
-    for cid in image_candidates(images, protected, dt.datetime.now(dt.timezone.utc)):
+    for cid in candidates:
         # No force: Docker refuses to delete images referenced by containers or multiple tags.
         try:
             run('docker', 'image', 'rm', cid)
@@ -262,7 +281,7 @@ def main():
     with open('/tmp/traderx-disk-maintenance.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         result = recover(args.workdir) if args.mode == 'recover' else configure() if args.mode == 'configure' else {}
-        print(json.dumps({'maintenance': result, **diagnose()}, indent=2))
+        print(json.dumps({'maintenance': result, **diagnose(args.workdir if args.mode == 'diagnose' else None)}, indent=2))
 
 
 if __name__ == '__main__':
