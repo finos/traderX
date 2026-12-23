@@ -35,6 +35,10 @@ on:
         required: false
         default: false
         type: boolean
+      resume_database:
+        description: "Interrupted 009 fresh start only. Enter the preview fingerprint to erase the detached demo database."
+        required: false
+        type: string
       capacity_only:
         description: Verify snapshot and preview space without pulling on the demo host
         required: false
@@ -131,11 +135,16 @@ jobs:
         env:
           TARGET: ${{ inputs.target }}
           FRESH_START: ${{ inputs.fresh_start }}
+          RESUME_DATABASE: ${{ inputs.resume_database }}
           CAPACITY_ONLY: ${{ inputs.capacity_only }}
           PREFLIGHT_ONLY: ${{ inputs.preflight_only }}
           RECLAIM_UNUSED_IMAGES: ${{ inputs.reclaim_unused_images }}
         run: |
           set -euo pipefail
+          if [[ -n "$RESUME_DATABASE" && ( "$FRESH_START" != true || "$CAPACITY_ONLY" == true || ! "$RESUME_DATABASE" =~ ^[a-f0-9]{64}$ ) ]]; then
+            echo "::error::Recovery requires a new live fresh start and the reviewed database fingerprint."
+            exit 1
+          fi
           # /tmp can be tmpfs. Keep reset reports beside the checkout so the
           # preview and live run both enforce the same single-filesystem budget.
           remote_base=/tmp
@@ -157,6 +166,7 @@ jobs:
             exit 0
           fi
           args="$args $reset"
+          if [[ -n "$RESUME_DATABASE" ]]; then args="$args --resume-database $RESUME_DATABASE"; fi
           if [[ "$PREFLIGHT_ONLY" == true ]]; then args="$args --preflight-only"; fi
           if [[ "$RECLAIM_UNUSED_IMAGES" == true ]]; then args="$args --reclaim-unused-images"; fi
           status=0

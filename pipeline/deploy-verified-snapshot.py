@@ -447,10 +447,13 @@ def main():
     p.add_argument('--workdir', default=str(Path.home() / 'traderx'))
     p.add_argument('--preflight-only', action='store_true',
                    help='verify and scan infrastructure without starting/replacing containers')
+    p.add_argument('--resume-database', help='reviewed detached 009 database fingerprint')
     p.add_argument('--fresh-start', action='store_true', help='reset the verified 009 demo without backup')
     p.add_argument('--reclaim-unused-images', action='store_true', help='empty state-009 demo host only: reclaim old unused image cache')
     p.add_argument('--report-dir', type=Path, help='new private directory for infrastructure scan reports')
     a = p.parse_args()
+    if a.resume_database and not a.fresh_start:
+        p.error('detached database recovery requires a fresh start')
     record = json.loads(Path(a.manifest).read_text())
     sha = record['snapshot']
     if not re.fullmatch('[0-9a-f]{40}', sha):
@@ -491,7 +494,8 @@ def main():
         measurements = json.loads(a.layer_budget.read_text())
         scanner = policy_settings(settings)['runtimeImageScanner']['image']
         volume = state009_database_volume(config) if record['state'] == STATE_009 else None
-        reset = demo_reset.targets(config['services']) if a.fresh_start else None
+        reset = (demo_reset.targets(config['services'], snapshot=sha, resume=a.resume_database)
+                 if a.fresh_start else None)
         paths, cache_root, ordered, margin, backup = check(record, measurements, scanner, audit, reports,
                                                           volume, reset=reset)
         # Keep Compose startup order independent of the serial scanner pull order.
@@ -507,7 +511,7 @@ def main():
         def clean_install():
             def actual_space():
                 check_remaining(ordered, paths, cache_root, margin, 0)
-            demo_reset.purge(reset, config['services'], actual_space)
+            demo_reset.purge(reset, config['services'], actual_space, snapshot=sha, resume=a.resume_database)
             record['fresh_start'] = True
 
         with tempfile.TemporaryDirectory(prefix='traderx-scans-', dir=cache_root) as tmp:
