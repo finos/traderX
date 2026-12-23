@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -16,7 +17,7 @@ VOLUME = 'recovery-test-ghcr_postgres_state_009_data'
 CONFIG = {'services': {'database': {'volumes': [{'type': 'volume', 'source': 'postgres_state_009_data', 'target': '/var/lib/postgresql/data'}]}}, 'volumes': {'postgres_state_009_data': {'name': VOLUME}}}
 
 class RecoveryTests(unittest.TestCase):
-    def exercise(self, *, project='recovery-test', still_writing=False, tar_fails=False, free=10**10, symlink=False, nested_mount=False, host_mount=False, wrong_mount=False):
+    def exercise(self, *, project='recovery-test', still_writing=False, tar_fails=False, free=10**10, after=None, symlink=False, nested_mount=False, host_mount=False, wrong_mount=False):
         record = {'state': '009-order-management-matcher', 'snapshot': 'c' * 40}
         commands = []
         checks = 0
@@ -43,8 +44,9 @@ class RecoveryTests(unittest.TestCase):
                 Path(args[5]).write_bytes(b'private fixture backup')
             elif args[:2] == ('tar', '-tzf'): output = './PG_VERSION\n'
             return subprocess.CompletedProcess(args, 0, output, '')
-        with tempfile.TemporaryDirectory() as tmp, patch.object(deploy, 'run', side_effect=run), patch.object(deploy.shutil, 'disk_usage') as usage:
-            usage.return_value.free = free
+        with tempfile.TemporaryDirectory() as tmp, patch.object(deploy, 'run', side_effect=run), patch.object(deploy.os, 'statvfs') as usage:
+            usage.side_effect = [SimpleNamespace(f_bavail=value, f_frsize=1, f_files=0)
+                                 for value in (free, free if after is None else after)]
             error = None
             try: deploy.backup_state009_database(record, 'recovery-test', Path(tmp), CONFIG)
             except (ValueError, subprocess.CalledProcessError) as exc: error = exc
@@ -82,9 +84,15 @@ class RecoveryTests(unittest.TestCase):
         self.assertNotIn('database_backup', record)
 
     def test_disk_capacity_is_checked_before_downtime(self):
-        _, commands, error = self.exercise(free=0)
+        _, commands, error = self.exercise(free=5 * 1024**3 + 512 * 1024**2 + 1024)
         self.assertIsInstance(error, ValueError)
         self.assertFalse(any(c[:2] == ('docker','stop') for c in commands))
+
+    def test_low_space_after_copy_resumes_unchanged_project(self):
+        record, commands, error = self.exercise(after=5 * 1024**3)
+        self.assertIsInstance(error, ValueError)
+        self.assertIn(('docker','start',DB,APP), commands)
+        self.assertNotIn('database_backup', record)
 
     def test_live_writer_blocks_copy_and_restores_project(self):
         record, commands, error = self.exercise(still_writing=True)

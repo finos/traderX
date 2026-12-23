@@ -28,6 +28,7 @@ jobs:
         run: |
           python3 scripts/test-runtime-storage.py
           python3 scripts/test-deployment-capacity.py
+          python3 scripts/test-demo-reset.py
           python3 scripts/test-disk-maintenance.py
           python3 scripts/test-publishing-security.py
           python3 scripts/test-deployment-recovery.py

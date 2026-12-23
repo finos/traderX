@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise measured storage and the serial state 004 deployment path."""
+"""Exercise measured storage and the serial demo deployment path."""
 import gzip
 import hashlib
 import importlib.util
@@ -17,6 +17,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'pipeline'))
 import deployment_capacity as capacity
+import demo_capacity_inventory as inventory
 
 
 def load(name):
@@ -36,6 +37,99 @@ def layer(letter, expanded, packed):
 
 
 class MeasuredStorage(unittest.TestCase):
+    def test_only_matching_demo_registries_are_allowed(self):
+        valid = 'sha256:' + 'a' * 64
+        doc = json.dumps({'layers': [dict(size=42, digest=valid, mediaType='test+gzip')]}).encode()
+        pin = '@sha256:' + hashlib.sha256(doc).hexdigest()
+        for state, (_, namespace) in capacity.DEMOS.items():
+            for name in ['nats', 'otel/opentelemetry-collector-contrib', 'timberio/vector',
+                         'ghcr.io/finos/traderx-c0/app', 'ghcr.io/finos/traderx-c2/app', 'example.org/app']:
+                with self.subTest(state=state, name=name), patch.object(
+                        runner, 'fetch', side_effect=[b'{"token":"fixture"}', doc]) as fetch:
+                    if name.startswith('ghcr.io/finos/' + namespace + '/') or (
+                            state == capacity.STATE_009 and name in runner.HUB_009):
+                        layers = runner.manifest(name + pin, 'scanner', state)
+                        self.assertEqual(len(layers), 1)
+                        if name == 'nats':
+                            self.assertIn('/library/nats/', layers[0][1])
+                    else:
+                        with self.assertRaises(ValueError):
+                            runner.manifest(name + pin, 'scanner', state)
+                        fetch.assert_not_called()
+
+    def test_advanced_budget_includes_all_logs_and_database_before_scan(self):
+        record = dict(state=capacity.STATE_009, target='demo-advanced.traderx.finos.org',
+                      snapshot='abc', runtime_images={str(i): {'image': str(i)} for i in range(19)})
+        images = {ref: [layer('a', 10, 5)] for ref in [*record['runtime_images'], 'scanner']}
+        args = (dict(snapshot='abc', images=images), 'scanner', Path('/work'), Path('/reports'))
+        with patch.object(capacity, 'output', return_value='overlay2'), patch.object(
+                capacity, 'docker_mount', return_value='/'), patch.object(
+                capacity, 'postgres_bytes', return_value=GIB) as db, patch.object(
+                capacity, 'check_remaining', return_value=(42, False)) as guard, patch.object(
+                capacity, 'cache_location'):
+            with self.assertRaises(ValueError):
+                capacity.check(dict(record, target='demo.traderx.finos.org'), *args)
+            with self.assertRaises(ValueError):
+                capacity.check(record, *args, volume='old-volume')
+            db.assert_not_called()
+            *_, margin, backup = capacity.check(record, *args)
+            self.assertEqual(margin, 654 * 1024**2)
+            self.assertEqual(backup, GIB + 512 * 1024**2)
+            self.assertEqual(guard.call_args.kwargs, dict(margin=margin, backup=backup))
+            budget = capacity.estimate(images, set(), 4096, margin=margin, backup=backup)
+            self.assertEqual(budget['incoming'], budget['peak'] + margin + backup)
+
+    def test_advanced_database_inventory_is_scoped_and_read_only(self):
+        volume = dict(Name=inventory.PG_VOLUME, Driver='local', Mountpoint='/data')
+        mount = dict(Name=inventory.PG_VOLUME, Type='volume', Destination='/var/lib/postgresql/data')
+        with patch.object(inventory, 'output') as run:
+            for mounts in [[], [dict(mount, Name='old-volume')], [mount, mount]]:
+                run.side_effect = ['a'*12, json.dumps(mounts)]
+                with self.assertRaises(ValueError):
+                    inventory.postgres_bytes()
+            run.side_effect = ['', json.dumps([volume]), '15']
+            with self.assertRaises(ValueError):
+                inventory.postgres_bytes()
+            run.side_effect = ['a'*12, json.dumps([mount]), json.dumps([volume]), '16', '123 /data']
+            self.assertEqual(inventory.postgres_bytes(), 123)
+            self.assertTrue(all(call.args[1] in ('ps', 'inspect', 'volume') or
+                                call.args[:3] in [('sudo', '-n', 'du'), ('sudo', '-n', 'cat')]
+                                for call in run.call_args_list))
+
+    def test_diagnosis_uses_only_fingerprints_for_image_metadata(self):
+        chain = ('private-layer',)
+        with patch.object(inventory, 'cached_inventory', return_value=({chain}, {'private-image': chain})), patch.object(
+                inventory, 'docker_mount', return_value='/'), patch.object(inventory, 'SHM', Path('/')), patch.object(
+                inventory, 'output', side_effect=['overlay2', 'tmpfs']), patch.object(
+                inventory, 'available_memory', return_value=10*GIB), patch.object(inventory, 'postgres_bytes', return_value=1):
+            result = inventory.inventory()
+        self.assertNotIn('private', json.dumps(result))
+        self.assertEqual(result['images'], [inventory.fingerprint(('private-image', chain))])
+        self.assertEqual(result['chains'], [inventory.fingerprint(chain)])
+
+    def test_reset_preview_excludes_nonproject_images_and_shared_layers(self):
+        labels = {'com.docker.compose.project': inventory.PROJECT, 'com.docker.compose.service': 'database'}
+        container = {'Image': 'db', 'Config': {'Labels': labels}}
+        base, upper = ['/var/lib/docker/overlay2/' + k * 64 + '/diff' for k in 'ab']
+        db = dict(Id='db', RepoDigests=['ghcr.io/finos/traderx-c2/database@sha256:' + 'c'*64],
+                  RootFS={'Layers': ['a', 'b']}, GraphDriver=dict(Name='overlay2',
+                  Data=dict(UpperDir=upper, LowerDir=base)))
+        other = dict(Id='other', RootFS={'Layers': ['a']},
+                     GraphDriver=dict(Name='overlay2', Data=dict(UpperDir=base)))
+        with patch.object(inventory, 'output', return_value='1024 directory') as du:
+            self.assertEqual(inventory.reset_preview([container], [db, other]),
+                             dict(images=1, layers=1, exclusive_bytes=1024))
+            du.assert_called_once_with('sudo', '-n', 'du', '-sx', '-B1', '--', upper)
+        self.assertEqual(inventory.retained_chains([db, other], {'db'}), {('a',)})
+        self.assertFalse(inventory.project_images([container, dict(container, Config={})], [db]))
+        self.assertFalse(inventory.project_images([container], [dict(db, RepoTags=['other:latest'])]))
+        labels['com.docker.compose.service'] = 'grafana'
+        self.assertEqual(inventory.project_images([container], [dict(db, RepoDigests=['grafana/grafana@sha256:abc'])]), {'db'})
+        self.assertFalse(inventory.project_images([container], [dict(db, RepoDigests=['grafana/grafana-other@sha256:abc'])]))
+        db['GraphDriver']['Data']['UpperDir'] = '/not/a/layer'
+        with self.assertRaises(ValueError):
+            inventory.exclusive_layers([db], {'db'})
+
     def test_registry_tokens_stay_out_of_command_errors(self):
         with patch.object(runner.subprocess, 'check_output') as request:
             runner.fetch('https://example.invalid', 'test-token')
@@ -80,7 +174,7 @@ class MeasuredStorage(unittest.TestCase):
     def test_warm_cache_requires_the_exact_manifest_and_ordered_chain(self):
         a, b = layer('a', 50, 25), layer('b', 70, 40)
         chain = (a['diff_id'], b['diff_id'])
-        with patch.object(capacity, 'output', side_effect=['id', json.dumps([chain, ['image@digest']])]):
+        with patch.object(inventory, 'output', side_effect=['id', json.dumps([chain, ['image@digest']])]):
             cached, resident = capacity.cached_inventory()
         self.assertEqual(cached, {chain[:1], chain})
         images = {'image@digest': [a, b]}
@@ -107,7 +201,7 @@ class MeasuredStorage(unittest.TestCase):
                 capacity.estimate({'ref': layers}, set(), 4096)
 
     def test_wrong_target_or_snapshot_and_incomplete_scanner_inventory_block(self):
-        record = dict(target='demo.traderx.finos.org', state=runner.STATE, snapshot='abc',
+        record = dict(target='demo.traderx.finos.org', state=capacity.STATE_004, snapshot='abc',
                       runtime_images={'compose/app': {'image': 'app'}})
         measurements = dict(snapshot='abc', images={'scanner': [], 'app': []})
         with patch.object(capacity, 'output') as command:
@@ -160,7 +254,7 @@ class MeasuredStorage(unittest.TestCase):
             (work / '.git').mkdir()
             snapshot = '1' * 40
             manifest = work / 'manifest.json'
-            record = dict(snapshot=snapshot, state=runner.STATE, target='demo.traderx.finos.org',
+            record = dict(snapshot=snapshot, state=capacity.STATE_004, target='demo.traderx.finos.org',
                           repository='finos/traderX', images={})
             manifest.write_text(json.dumps(record))
             plan = work / 'layers.json'
@@ -169,7 +263,8 @@ class MeasuredStorage(unittest.TestCase):
             ordered = {'scanner': [], 'large': [], 'small': []}
             caches = []
 
-            def scan(config, record, auth, settings, policy, reports, cache, guard):
+            def scan(config, record, auth, settings, policy, reports, cache, guard, before_pull):
+                self.assertIsNone(before_pull)
                 self.assertEqual(list(config['services']), ['b', 'a'])
                 self.assertTrue(cache.is_dir())
                 self.assertEqual(cache.stat().st_mode & 0o777, 0o700)
@@ -189,7 +284,7 @@ class MeasuredStorage(unittest.TestCase):
                  patch.object(deploy, 'run', side_effect=command) as commands, \
                  patch.object(deploy, 'authorize_runtime', return_value={}), \
                  patch.object(deploy, 'review_runtime_scans', side_effect=scan), \
-                 patch.object(capacity, 'check', return_value=([work, work], work, ordered)), \
+                 patch.object(capacity, 'check', return_value=([work, work], work, ordered, capacity.MARGIN, 0)), \
                  patch.object(capacity, 'check_remaining', return_value=(1, False)) as recheck, \
                  patch.object(deploy, 'check_space'), patch.object(deploy, 'verify_assets', return_value=[]):
                 deploy.main()
