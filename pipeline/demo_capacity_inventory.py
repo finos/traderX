@@ -73,6 +73,63 @@ def fingerprint(parts):
     return hashlib.sha256(json.dumps(parts, separators=(',', ':')).encode()).hexdigest()
 
 
+def project_images(containers, images):
+    """Only current 009 service images with no users outside this Compose project."""
+    owners = {}
+    for c in containers:
+        labels = c['Config'].get('Labels') or {}
+        service = labels.get('com.docker.compose.service', '')
+        project = labels.get('com.docker.compose.project')
+        allowed = project == PROJECT and re.fullmatch(r'[a-z0-9-]+', service)
+        owners.setdefault(c['Image'], set()).add(service if allowed else None)
+    eligible = set()
+    for image in images:
+        users = owners.get(image['Id'], set())
+        if len(users) != 1 or None in users:
+            continue
+        service, = users
+        repo = 'ghcr.io/finos/traderx-c2/' + service
+        refs = (image.get('RepoTags') or []) + (image.get('RepoDigests') or [])
+        if refs and all(ref.startswith((repo + ':', repo + '@')) for ref in refs):
+            eligible.add(image['Id'])
+    return eligible
+
+
+def project_inventory():
+    ids = output('docker', 'ps', '-aq', '--no-trunc').split()
+    containers = json.loads(output('docker', 'inspect', *ids)) if ids else []
+    ids = sorted(set(output('docker', 'image', 'ls', '-aq', '--no-trunc').split()))
+    images = json.loads(output('docker', 'image', 'inspect', *ids)) if ids else []
+    return containers, images
+
+
+def exclusive_layers(images, eligible):
+    """Count physical overlay2 diff directories once and exclude all retained chains."""
+    selected, retained = set(), set()
+    for image in images:
+        driver = image['GraphDriver']
+        data = driver.get('Data') or {}
+        layers = [data.get('UpperDir', '')]
+        if data.get('LowerDir'):
+            layers.extend(data['LowerDir'].split(':'))
+        if (driver['Name'] != 'overlay2' or len(layers) != len(image['RootFS']['Layers'])
+                or not all(re.fullmatch(r'/var/lib/docker/overlay2/[a-f0-9]{64}/diff', p) for p in layers)):
+            raise ValueError('cannot measure Docker overlay2 layers')
+        (selected if image['Id'] in eligible else retained).update(layers)
+    return sorted(selected - retained)
+
+
+def reset_preview(containers, images):
+    eligible = project_images(containers, images)
+    layers = exclusive_layers(images, eligible)
+    # du counts allocated blocks. Never modify the Docker storage tree.
+    size = 0
+    if layers:
+        result = output('sudo', '-n', 'du', '-sx', '-B1', '--', *layers)
+        size = sum(int(line.split()[0]) for line in result.splitlines())
+    return dict(images=len(eligible), layers=len(layers), exclusive_bytes=size)
+
+
 def inventory():
     # Use fingerprints for offline matching. Never upload Docker inspect output,
     # database files, host paths or repository names in this artifact.
@@ -91,4 +148,9 @@ def inventory():
 
 
 if __name__ == '__main__':
-    print(json.dumps(inventory()))
+    report = inventory()
+    try:
+        report['reset_preview'] = reset_preview(*project_inventory())
+    except (ValueError, KeyError, OSError, TypeError, subprocess.SubprocessError) as exc:
+        report['reset_preview'] = {'unavailable': type(exc).__name__}
+    print(json.dumps(report))

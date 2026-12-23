@@ -107,6 +107,25 @@ class MeasuredStorage(unittest.TestCase):
         self.assertEqual(result['images'], [inventory.fingerprint(('private-image', chain))])
         self.assertEqual(result['chains'], [inventory.fingerprint(chain)])
 
+    def test_reset_preview_excludes_nonproject_images_and_shared_layers(self):
+        labels = {'com.docker.compose.project': inventory.PROJECT, 'com.docker.compose.service': 'database'}
+        container = {'Image': 'db', 'Config': {'Labels': labels}}
+        base, upper = ['/var/lib/docker/overlay2/' + k * 64 + '/diff' for k in 'ab']
+        db = dict(Id='db', RepoDigests=['ghcr.io/finos/traderx-c2/database@sha256:' + 'c'*64],
+                  RootFS={'Layers': ['a', 'b']}, GraphDriver=dict(Name='overlay2',
+                  Data=dict(UpperDir=upper, LowerDir=base)))
+        other = dict(Id='other', RootFS={'Layers': ['a']},
+                     GraphDriver=dict(Name='overlay2', Data=dict(UpperDir=base)))
+        with patch.object(inventory, 'output', return_value='1024 directory') as du:
+            self.assertEqual(inventory.reset_preview([container], [db, other]),
+                             dict(images=1, layers=1, exclusive_bytes=1024))
+            du.assert_called_once_with('sudo', '-n', 'du', '-sx', '-B1', '--', upper)
+        self.assertFalse(inventory.project_images([container, dict(container, Config={})], [db]))
+        self.assertFalse(inventory.project_images([container], [dict(db, RepoTags=['other:latest'])]))
+        db['GraphDriver']['Data']['UpperDir'] = '/not/a/layer'
+        with self.assertRaises(ValueError):
+            inventory.exclusive_layers([db], {'db'})
+
     def test_registry_tokens_stay_out_of_command_errors(self):
         with patch.object(runner.subprocess, 'check_output') as request:
             runner.fetch('https://example.invalid', 'test-token')
