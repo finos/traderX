@@ -20,7 +20,8 @@ CREATE TABLE Trades (
   Security VARCHAR (15),
   Side VARCHAR(10) check (CASE Side WHEN 'Buy' THEN TRUE WHEN 'Sell' THEN TRUE ELSE Side IS NULL END),
   Quantity INTEGER check Quantity > 0,
-  State VARCHAR(20) check (CASE State WHEN 'New' THEN TRUE WHEN 'Processing' THEN TRUE WHEN 'Settled' THEN TRUE WHEN 'Cancelled' THEN TRUE ELSE State IS NULL END)
+  State VARCHAR(20) check (CASE State WHEN 'New' THEN TRUE WHEN 'Processing' THEN TRUE WHEN 'Settled' THEN TRUE WHEN 'Cancelled' THEN TRUE ELSE State IS NULL END),
+  OrderId VARCHAR(32) NULL
 );
 Alter Table Trades Add Foreign Key (AccountID) references Accounts(ID);
 

@@ -7,10 +7,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    image: traderx-remediation/postgres:009
-    build:
-      context: ../database
-      dockerfile: Dockerfile.compose
+    image: postgres:16-alpine
     environment:
       POSTGRES_DB: "traderx"
       POSTGRES_USER: "traderx"
@@ -53,7 +50,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    image: nats:2.14.11-scratch@sha256:e8189cd87edf1ba6729298689caa54b709c8f466f2efcab08adc426fb85e9c89
+    image: nats:2.14.11-scratch
     command: ["-c", "/etc/nats/nats.conf"]
     volumes:
       - ./nats/nats.conf:/etc/nats/nats.conf:ro
@@ -109,9 +106,6 @@ services:
       context: ../account-service
       dockerfile: Dockerfile.compose
     environment:
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: "http://otel-collector:4318/v1/traces"
-      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
-      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
       ACCOUNT_SERVICE_PORT: "18088"
       DATABASE_PG_HOST: "database"
       DATABASE_PG_PORT: "5432"
@@ -141,9 +135,6 @@ services:
       context: ../position-service
       dockerfile: Dockerfile.compose
     environment:
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: "http://otel-collector:4318/v1/traces"
-      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
-      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
       POSITION_SERVICE_PORT: "18090"
       DATABASE_PG_HOST: "database"
       DATABASE_PG_PORT: "5432"
@@ -170,9 +161,6 @@ services:
       context: ../trade-processor
       dockerfile: Dockerfile.compose
     environment:
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: "http://otel-collector:4318/v1/traces"
-      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
-      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
       TRADE_PROCESSOR_SERVICE_PORT: "18091"
       DATABASE_PG_HOST: "database"
       DATABASE_PG_PORT: "5432"
@@ -202,9 +190,6 @@ services:
       context: ../trade-service
       dockerfile: Dockerfile.compose
     environment:
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: "http://otel-collector:4318/v1/traces"
-      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
-      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
       TRADING_SERVICE_PORT: "18092"
       ACCOUNT_SERVICE_HOST: "account-service"
       REFERENCE_DATA_HOST: "reference-data"
@@ -256,9 +241,6 @@ services:
       context: ../order-matcher
       dockerfile: Dockerfile.compose
     environment:
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: "http://otel-collector:4318/v1/traces"
-      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
-      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
       ORDER_MATCHER_PORT: "18110"
       DATABASE_PG_HOST: "database"
       DATABASE_PG_PORT: "5432"
@@ -326,7 +308,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    image: otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
+    image: otel/opentelemetry-collector-contrib:0.103.1
     command: ["--config=/etc/otelcol-contrib/config.yaml"]
     volumes:
       - ./observability/otel-collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro
@@ -345,10 +327,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    image: traderx-remediation/blackbox-exporter:009
-    build:
-      context: runtime-images/blackbox-exporter
-      dockerfile: Dockerfile.compose
+    image: prom/blackbox-exporter:v0.25.0
     command: ["--config.file=/etc/blackbox_exporter/config.yml"]
     volumes:
       - ./observability/blackbox/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
@@ -361,11 +340,8 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    image: traderx-remediation/prometheus:009
-    build:
-      context: runtime-images/prometheus
-      dockerfile: Dockerfile.compose
-    command: ["--config.file=/etc/prometheus/prometheus.yml", "--web.enable-lifecycle", "--web.external-url=/prometheus", "--web.route-prefix=/", "--storage.tsdb.retention.time=3d", "--storage.tsdb.retention.size=1GB"]
+    image: prom/prometheus:v2.53.2
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--web.enable-lifecycle", "--storage.tsdb.retention.time=3d", "--storage.tsdb.retention.size=1GB"]
     volumes:
       - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     ports:
@@ -380,10 +356,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    image: traderx-remediation/loki:009
-    build:
-      context: runtime-images/loki
-      dockerfile: Dockerfile.compose
+    image: grafana/loki:2.9.8
     command: ["-config.file=/etc/loki/config.yaml"]
     volumes:
       - ./observability/loki/config.yaml:/etc/loki/config.yaml:ro
@@ -396,10 +369,12 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    image: timberio/vector:0.61.0-distroless-static@sha256:6901c28cc86ed3d41880198dad12ba7b6df83efdf9c61c0c175d23980689a16f
-    command: ["--config", "/etc/vector/vector.toml"]
+    image: grafana/promtail:2.9.8
+    command: ["-config.file=/etc/promtail/config.yaml"]
+    environment:
+      DOCKER_API_VERSION: "${TRADERX_PROMTAIL_DOCKER_API_VERSION:-1.44}"
     volumes:
-      - ./observability/vector/vector.toml:/etc/vector/vector.toml:ro
+      - ./observability/promtail/config.yaml:/etc/promtail/config.yaml:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
     depends_on:
       - loki
@@ -410,10 +385,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    image: traderx-remediation/tempo:009
-    build:
-      context: runtime-images/tempo
-      dockerfile: Dockerfile.compose
+    image: grafana/tempo:2.5.0
     command: ["-config.file=/etc/tempo/config.yaml"]
     volumes:
       - ./observability/tempo/config.yaml:/etc/tempo/config.yaml:ro
@@ -426,10 +398,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    image: traderx-remediation/grafana:009
-    build:
-      context: runtime-images/grafana
-      dockerfile: Dockerfile.compose
+    image: grafana/grafana:11.1.0
     environment:
       GF_SECURITY_ADMIN_USER: "${TRADERX_GRAFANA_ADMIN_USER:-traderx-admin}"
       GF_SECURITY_ADMIN_PASSWORD: "${TRADERX_GRAFANA_ADMIN_PASSWORD:-traderx-state-009}"

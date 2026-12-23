@@ -1,5 +1,7 @@
 package finos.traderx.accountservice.controller;
 
+import finos.traderx.accountservice.exceptions.CdmServiceClientErrorException;
+import finos.traderx.accountservice.exceptions.CdmServiceUnavailableException;
 import finos.traderx.accountservice.exceptions.ResourceNotFoundException;
 import finos.traderx.accountservice.model.Account;
 import finos.traderx.accountservice.service.AccountService;
@@ -50,6 +52,18 @@ public class AccountController {
   @ExceptionHandler(ResourceNotFoundException.class)
   public ResponseEntity<String> resourceNotFoundExceptionMapper(ResourceNotFoundException e) {
     return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+  }
+
+  /** cdm-service (authoritative for accounts in state 017) is down or still seeding. */
+  @ExceptionHandler(CdmServiceUnavailableException.class)
+  public ResponseEntity<String> cdmServiceUnavailable(CdmServiceUnavailableException e) {
+    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(e.getMessage());
+  }
+
+  /** cdm-service rejected the input (400) or found no free id (409): same status here. */
+  @ExceptionHandler(CdmServiceClientErrorException.class)
+  public ResponseEntity<String> cdmServiceClientError(CdmServiceClientErrorException e) {
+    return ResponseEntity.status(e.getStatus()).body(e.getMessage());
   }
 
   @ExceptionHandler(Exception.class)

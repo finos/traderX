@@ -1,6 +1,6 @@
 # Functional Testing Guide
 
-State: `009-order-management-matcher`
+State: `017-cdm-lifecycle-mapping`
 
 This guide captures intended functional behavior for this generated snapshot branch.
 
@@ -18,16 +18,12 @@ This guide captures intended functional behavior for this generated snapshot bra
 ## Smoke Test Commands
 
 ```bash
-./scripts/test-state-009-order-management-matcher.sh
-```
-```bash
-./scripts/test-state-009-order-management-matcher.sh --skip-messaging
-./scripts/test-messaging-009-order-management-matcher.sh
+./scripts/test-state-017-cdm-lifecycle-mapping.sh
 ```
 
 ## Canonical References
 
-- Spec pack: `specs/009-order-management-matcher`
+- Spec pack: `specs/017-cdm-lifecycle-mapping`
 - Runtime guide: [RUN_FROM_CLONE.md](./RUN_FROM_CLONE.md)
 - Snapshot learning guide: [LEARNING.md](./LEARNING.md)
 - Snapshot metadata: [STATE.md](./STATE.md)

@@ -23,6 +23,8 @@ public class OrderResponse {
     private BigDecimal lastExecutionPrice;
     private Integer lastFillQuantity;
     private BigDecimal marketPrice;
+    private Integer filledQuantity;
+    private Integer canceledQuantity;
 
     public static OrderResponse from(OrderRecord order, BigDecimal marketPrice) {
         OrderResponse response = new OrderResponse();
@@ -40,6 +42,14 @@ public class OrderResponse {
         response.lastExecutionPrice = order.getLastExecutionPrice();
         response.lastFillQuantity = order.getLastFillQuantity();
         response.marketPrice = marketPrice;
+        // State 017 (additive): shares executed, and on CANCELED the remainder that was canceled
+        // (remainingQuantity is 0 once canceled, so it no longer tells how much was filled).
+        Integer canceled = order.getStatus() == OrderStatus.CANCELED ? order.getCanceledQuantity() : null;
+        if (order.getQuantity() != null && order.getRemainingQuantity() != null) {
+            response.filledQuantity = order.getQuantity() - order.getRemainingQuantity()
+                - (canceled == null ? 0 : canceled);
+        }
+        response.canceledQuantity = canceled;
         return response;
     }
 
@@ -101,5 +111,20 @@ public class OrderResponse {
 
     public BigDecimal getMarketPrice() {
         return marketPrice;
+    }
+
+    /** Shares executed so far (quantity minus the open and the canceled remainder); additive. */
+    public Integer getFilledQuantity() {
+        return filledQuantity;
+    }
+
+    /** Only on CANCELED: the unfilled remainder at the moment of the cancel; additive. */
+    public Integer getCanceledQuantity() {
+        return canceledQuantity;
+    }
+
+    /** Deterministic CDM reference ({@code cdm:order:<orderId>}); additive and optional. */
+    public String getCdmRef() {
+        return orderId == null ? null : "cdm:order:" + orderId;
     }
 }

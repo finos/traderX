@@ -1,3 +1,9 @@
 .order-admin-container {
   min-height: calc(100vh - 130px);
 }
+
+// Denser cells (ag-Grid Alpine default is 18px per side) so the column minimums in
+// order-admin.component.ts fit a 1440px screen without horizontal scrolling.
+.order-admin-grid {
+  --ag-cell-horizontal-padding: 12px;
+}

@@ -5,6 +5,7 @@ import finos.traderx.messaging.Publisher;
 import finos.traderx.ordermatcher.api.OpenCountResponse;
 import finos.traderx.ordermatcher.api.OrderCreateRequest;
 import finos.traderx.ordermatcher.api.OrderResponse;
+import finos.traderx.ordermatcher.api.RejectedOrder;
 import finos.traderx.ordermatcher.model.OrderRecord;
 import finos.traderx.ordermatcher.model.OrderSide;
 import finos.traderx.ordermatcher.model.OrderStatus;
@@ -17,6 +18,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -25,6 +28,7 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -41,6 +45,7 @@ import java.util.regex.Pattern;
 import static org.springframework.http.HttpStatus.BAD_GATEWAY;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
+import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
 
 @Service
 public class OrderMatcherService {
@@ -48,14 +53,20 @@ public class OrderMatcherService {
     private static final String APP_NAME = "traderx-order-matcher";
     private static final Pattern ORDER_ID_PATTERN = Pattern.compile("^ord-013-(\\d{4,})$");
     private static final String ALL_ORDERS_TOPIC = "/orders";
+    private static final String REJECTED_ORDERS_TOPIC = "/orders/rejected";
+    private static final String INVALID_ORDER_REASON = "invalid order payload";
     private static final Set<OrderStatus> OPEN_STATUSES = Set.of(OrderStatus.NEW, OrderStatus.PARTIALLY_FILLED);
 
     private final OrderRepository orderRepository;
     private final Publisher<OrderResponse> orderPublisher;
+    private final Publisher<RejectedOrder> rejectedOrderPublisher;
     private final RestTemplate restTemplate;
     private final boolean seedEnabled;
+    private final Set<OrderStatus> seedStatuses;
     private final String priceServiceUrl;
     private final String tradeServiceUrl;
+    private final String referenceDataUrl;
+    private final String accountServiceUrl;
     private final int fillFullThreshold;
     private final long matcherTickMs;
 
@@ -73,19 +84,27 @@ public class OrderMatcherService {
     public OrderMatcherService(
         OrderRepository orderRepository,
         Publisher<OrderResponse> orderPublisher,
+        Publisher<RejectedOrder> rejectedOrderPublisher,
         RestTemplate restTemplate,
         @Value("${order.matcher.seed-enabled:true}") boolean seedEnabled,
+        @Value("${order.matcher.seed-statuses:}") String seedStatuses,
         @Value("${order.matcher.price-service-url:http://price-publisher:18100}") String priceServiceUrl,
         @Value("${order.matcher.trade-service-url:http://trade-service:18092/trade/}") String tradeServiceUrl,
+        @Value("${order.matcher.reference-data-url:http://reference-data:18085}") String referenceDataUrl,
+        @Value("${order.matcher.account-service-url:http://account-service:18088}") String accountServiceUrl,
         @Value("${order.matcher.tick-ms:1000}") long matcherTickMs,
         @Value("${order.matcher.fill-full-threshold:1000}") int fillFullThreshold
     ) {
         this.orderRepository = orderRepository;
         this.orderPublisher = orderPublisher;
+        this.rejectedOrderPublisher = rejectedOrderPublisher;
         this.restTemplate = restTemplate;
         this.seedEnabled = seedEnabled;
+        this.seedStatuses = parseSeedStatuses(seedStatuses);
         this.priceServiceUrl = trimTrailingSlash(priceServiceUrl);
         this.tradeServiceUrl = tradeServiceUrl;
+        this.referenceDataUrl = trimTrailingSlash(referenceDataUrl);
+        this.accountServiceUrl = trimTrailingSlash(accountServiceUrl);
         this.matcherTickMs = Math.max(100, matcherTickMs);
         this.fillFullThreshold = Math.max(1, fillFullThreshold);
         initializeCounters();
@@ -155,6 +174,7 @@ public class OrderMatcherService {
 
     public OrderResponse createOrder(OrderCreateRequest request) {
         validateCreateRequest(request);
+        validateReferences(request);
         orderMutationLock.lock();
         try {
             OrderRecord order = new OrderRecord();
@@ -189,6 +209,7 @@ public class OrderMatcherService {
         try {
             OrderRecord order = findOrder(orderId);
             if (isOpen(order)) {
+                order.setCanceledQuantity(order.getRemainingQuantity() == null ? 0 : order.getRemainingQuantity());
                 order.setStatus(OrderStatus.CANCELED);
                 order.setRemainingQuantity(0);
                 order.setUpdatedAt(Instant.now());
@@ -202,16 +223,32 @@ public class OrderMatcherService {
     }
 
     public OrderResponse forceFillOrder(String orderId) {
+        return forceFillOrder(orderId, null);
+    }
+
+    /**
+     * Admin force-fill. Without {@code quantity} it fills the whole remainder (the 009
+     * behaviour). State 017 (additive): with {@code quantity} it fills exactly that many shares,
+     * which must be greater than 0 and at most the remaining quantity, else 400; the order
+     * stays PARTIALLY_FILLED while shares remain.
+     */
+    public OrderResponse forceFillOrder(String orderId, Integer quantity) {
         orderMutationLock.lock();
         try {
             OrderRecord order = findOrder(orderId);
             if (order.getOrderType() == OrderType.MARKET) {
                 throw new ResponseStatusException(BAD_REQUEST, "cannot force-fill market order");
             }
-            if (!isOpen(order) || order.getRemainingQuantity() == null || order.getRemainingQuantity() <= 0) {
+            int remaining = order.getRemainingQuantity() == null ? 0 : order.getRemainingQuantity();
+            if (quantity != null && (!isOpen(order) || quantity <= 0 || quantity > remaining)) {
+                throw new ResponseStatusException(BAD_REQUEST,
+                    "force-fill quantity must be > 0 and <= the remaining quantity of an open order ("
+                        + (isOpen(order) ? remaining : 0) + ")");
+            }
+            if (!isOpen(order) || remaining <= 0) {
                 return OrderResponse.from(order, lastPrices.get(order.getSecurity()));
             }
-            int fillQty = order.getRemainingQuantity();
+            int fillQty = quantity == null ? remaining : quantity;
             BigDecimal marketPrice = Optional.ofNullable(lastPrices.get(order.getSecurity()))
                 .orElse(order.getLimitPrice());
             if (!submitTrade(order, fillQty)) {
@@ -382,7 +419,8 @@ public class OrderMatcherService {
                 "security", order.getSecurity(),
                 "quantity", quantity,
                 "accountId", order.getAccountId(),
-                "side", order.getSide().name()
+                "side", order.getSide().name(),
+                "orderId", order.getOrderId()
             );
             ResponseEntity<Map> response = restTemplate.postForEntity(tradeServiceUrl, payload, Map.class);
             return response.getStatusCode().is2xxSuccessful();
@@ -465,13 +503,58 @@ public class OrderMatcherService {
             || !StringUtils.hasText(request.getSecurity())
             || request.getSide() == null
             || request.getQuantity() == null || request.getQuantity() <= 0) {
-            throw new ResponseStatusException(BAD_REQUEST, "invalid order payload");
+            publishRejectedOrder(RejectedOrder.from(request, INVALID_ORDER_REASON));
+            throw new ResponseStatusException(BAD_REQUEST, INVALID_ORDER_REASON);
+        }
+    }
+
+    /**
+     * State 017: the order's security and account must be in reference data, as trade-service
+     * requires of a trade (Ruling R77). An unknown one is rejected like an invalid payload: 400,
+     * and a rejection on {@code /orders/rejected} carrying the reason, so the order never exists.
+     * If reference data cannot answer (in 017 its master is cdm-service), the order is refused
+     * with 503 and nothing is published: it was not rejected, it could not be checked.
+     */
+    private void validateReferences(OrderCreateRequest request) {
+        String ticker = request.getSecurity().trim().toUpperCase(Locale.ROOT);
+        String reason = null;
+        if (!referenceExists(referenceDataUrl + "/stocks/" + ticker)) {
+            reason = "Security " + ticker + " is not in reference data";
+        } else if (!referenceExists(accountServiceUrl + "/account/" + request.getAccountId())) {
+            reason = "Account " + request.getAccountId() + " is not in reference data";
+        }
+        if (reason != null) {
+            publishRejectedOrder(RejectedOrder.from(request, reason));
+            throw new ResponseStatusException(BAD_REQUEST, reason);
+        }
+    }
+
+    private boolean referenceExists(String url) {
+        try {
+            restTemplate.getForEntity(url, String.class);
+            return true;
+        } catch (HttpClientErrorException.NotFound ex) {
+            return false;
+        } catch (RestClientException ex) {
+            log.warn("Reference data check failed for {}", url, ex);
+            throw new ResponseStatusException(SERVICE_UNAVAILABLE,
+                "reference data is unavailable, so the order cannot be checked; try again later");
+        }
+    }
+
+    private void publishRejectedOrder(RejectedOrder rejected) {
+        // Best effort: a publishing failure must never change the HTTP outcome.
+        try {
+            rejectedOrderPublisher.publish(REJECTED_ORDERS_TOPIC, rejected);
+        } catch (PubSubException | RuntimeException ex) {
+            log.warn("Unable to publish rejected order {} on {}", rejected.getRejectionId(), REJECTED_ORDERS_TOPIC, ex);
         }
     }
 
     void validateLimitOrder(OrderCreateRequest request) {
         if (request.getLimitPrice() == null || request.getLimitPrice().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new ResponseStatusException(BAD_REQUEST, "invalid order payload");
+            publishRejectedOrder(RejectedOrder.from(request, INVALID_ORDER_REASON));
+            throw new ResponseStatusException(BAD_REQUEST, INVALID_ORDER_REASON);
         }
     }
 
@@ -506,10 +589,38 @@ public class OrderMatcherService {
                 seedOrder("ord-013-0006", 10031, "C", OrderSide.Sell, 1000, 1000, bd("61.500"), OrderStatus.NEW),
                 seedOrder("ord-013-0007", 62654, "META", OrderSide.Sell, 500, 500, bd("507.880"), OrderStatus.NEW)
             );
-            orderRepository.saveAll(seed);
+            orderRepository.saveAll(seed.stream()
+                .filter(order -> seedStatuses.contains(order.getStatus()))
+                .toList());
         }
         initializeSequence();
         refreshCountersFromDatabase();
+    }
+
+    /**
+     * Which demo seed orders to insert: a comma-separated list of order statuses
+     * ({@code order.matcher.seed-statuses}). Blank means every status (the 009 seed).
+     * State 017 seeds only {@code NEW} orders, which have no fills, so cdm-service can build
+     * their CDM lineage from the matcher at startup.
+     */
+    static Set<OrderStatus> parseSeedStatuses(String value) {
+        if (value == null || value.isBlank()) {
+            return EnumSet.allOf(OrderStatus.class);
+        }
+        Set<OrderStatus> statuses = EnumSet.noneOf(OrderStatus.class);
+        for (String token : value.split(",")) {
+            String name = token.trim();
+            if (name.isEmpty()) {
+                continue;
+            }
+            try {
+                statuses.add(OrderStatus.valueOf(name.toUpperCase(Locale.ROOT)));
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException(
+                    "order.matcher.seed-statuses: unknown order status '" + name + "'", e);
+            }
+        }
+        return statuses;
     }
 
     private OrderRecord seedOrder(

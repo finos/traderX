@@ -12,6 +12,7 @@ import { routes } from './routing';
 import { PageNotFoundComponent } from './page-not-found.component';
 import { OrderAdminComponent } from './admin/order-admin.component';
 import { AlertModule } from 'ngx-bootstrap/alert';
+import { CdmModule } from './cdm/cdm.module';
 
 @NgModule({
     declarations: [AppComponent, HeaderComponent, PageNotFoundComponent, OrderAdminComponent],
@@ -21,6 +22,7 @@ import { AlertModule } from 'ngx-bootstrap/alert';
         CommonModule,
         TradeModule,
         AccountsModule,
+        CdmModule,
         AgGridModule,
         AlertModule.forRoot(),
         RouterModule.forRoot(routes)

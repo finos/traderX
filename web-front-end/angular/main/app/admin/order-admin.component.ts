@@ -29,14 +29,18 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
     private orderUnsubscribeFn?: () => void;
     private priceUnsubscribeFn?: () => void;
 
+    defaultColDef: ColDef<OrderRow> = { resizable: true };
+
     columnDefs: ColDef<OrderRow>[] = [
-        { headerName: 'ORDER ID', field: 'orderId' },
-        { headerName: 'ACCOUNT', field: 'accountId' },
-        { headerName: 'ORDER TYPE', field: 'orderType', width: 120 },
-        { headerName: 'SECURITY', field: 'security' },
-        { headerName: 'SIDE', field: 'side' },
+        { headerName: 'ORDER ID', headerTooltip: 'ORDER ID', minWidth: 130, field: 'orderId' },
+        { headerName: 'ACCOUNT', headerTooltip: 'ACCOUNT', minWidth: 110, field: 'accountId' },
+        { headerName: 'ORDER TYPE', headerTooltip: 'ORDER TYPE', minWidth: 110, field: 'orderType' },
+        { headerName: 'SECURITY', headerTooltip: 'SECURITY', minWidth: 115, field: 'security' },
+        { headerName: 'SIDE', headerTooltip: 'SIDE', minWidth: 70, field: 'side' },
         {
             headerName: 'QTY',
+            headerTooltip: 'QTY',
+            minWidth: 70,
             field: 'quantity',
             headerClass: 'ag-right-aligned-header',
             cellClass: 'ag-right-aligned-cell',
@@ -44,6 +48,8 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
         },
         {
             headerName: 'REMAINING',
+            headerTooltip: 'REMAINING',
+            minWidth: 110,
             field: 'remainingQuantity',
             headerClass: 'ag-right-aligned-header',
             cellClass: 'ag-right-aligned-cell',
@@ -51,6 +57,8 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
         },
         {
             headerName: 'LIMIT PRICE',
+            headerTooltip: 'LIMIT PRICE',
+            minWidth: 130,
             field: 'limitPrice',
             headerClass: 'ag-right-aligned-header',
             cellClass: 'ag-right-aligned-cell',
@@ -58,6 +66,8 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
         },
         {
             headerName: 'MARKET',
+            headerTooltip: 'MARKET',
+            minWidth: 105,
             field: 'marketPrice',
             headerClass: 'ag-right-aligned-header',
             cellClass: 'ag-right-aligned-cell',
@@ -66,24 +76,32 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
         },
         {
             headerName: 'DELTA',
+            headerTooltip: 'DELTA',
+            minWidth: 105,
             field: 'spreadToLimit',
             headerClass: 'ag-right-aligned-header',
             cellClass: 'ag-right-aligned-cell',
             valueFormatter: ({ value }) => this.formatSignedCurrency(value),
             cellStyle: ({ value }) => this.deltaStyle(value)
         },
-        { headerName: 'STATUS', field: 'status' },
-        { headerName: 'UPDATED', field: 'updatedAt', valueFormatter: ({ value }) => this.toRelativeTime(value) },
+        { headerName: 'STATUS', headerTooltip: 'STATUS', minWidth: 100, field: 'status' },
+        { headerName: 'UPDATED', headerTooltip: 'UPDATED', minWidth: 110, field: 'updatedAt', valueFormatter: ({ value }) => this.toRelativeTime(value) },
         {
             headerName: 'CANCEL',
+            headerTooltip: 'CANCEL',
             colId: 'cancel',
+            minWidth: 100,
+            pinned: 'right',
             cellRenderer: (params: any) => ['NEW', 'PARTIALLY_FILLED'].includes(params?.data?.status)
                 ? '<button class="btn btn-outline-danger btn-sm">Cancel</button>'
                 : '-'
         },
         {
             headerName: 'FORCE FILL',
+            headerTooltip: 'FORCE FILL',
             colId: 'forceFill',
+            minWidth: 110,
+            pinned: 'right',
             cellRenderer: (params: any) => (['NEW', 'PARTIALLY_FILLED'].includes(params?.data?.status) && params?.data?.orderType !== 'MARKET')
                 ? '<button class="btn btn-outline-success btn-sm">Force Fill</button>'
                 : '-'
@@ -115,7 +133,15 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
 
     onGridReady(params: GridReadyEvent<OrderRow>) {
         this.gridApi = params.api;
-        this.gridApi.sizeColumnsToFit();
+        this.fitColumns();
+    }
+
+    /**
+     * sizeColumnsToFit honours each column's minWidth; when the minimums exceed the grid width the
+     * grid scrolls horizontally (pinned action columns stay visible) instead of clipping.
+     */
+    fitColumns(): void {
+        this.gridApi?.sizeColumnsToFit();
     }
 
     onCellClicked(event: CellClickedEvent<OrderRow>): void {
@@ -318,7 +344,7 @@ export class OrderAdminComponent implements OnInit, OnDestroy {
         } else if (typeof (this.gridApi as any).setRowData === 'function') {
             (this.gridApi as any).setRowData(rows);
         }
-        this.gridApi.sizeColumnsToFit();
+        this.fitColumns();
     }
 
     private marketStyle(data?: OrderRow): any {

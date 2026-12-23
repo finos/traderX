@@ -13,8 +13,8 @@
   },
   "runtime": {
     "defaultPort": 18089,
-    "dependsOn": [],
-    "requiredEnv": ["PEOPLE_SERVICE_PORT","CORS_ALLOWED_ORIGINS"],
+    "dependsOn": ["cdm-service"],
+    "requiredEnv": ["PEOPLE_SERVICE_PORT","CORS_ALLOWED_ORIGINS","CDM_SERVICE_URL"],
     "healthHint": "http://<host>:18089/swagger"
   },
   "contracts": {

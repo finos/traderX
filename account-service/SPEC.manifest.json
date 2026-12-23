@@ -13,8 +13,8 @@
   },
   "runtime": {
     "defaultPort": 18088,
-    "dependsOn": ["database","people-service"],
-    "requiredEnv": ["ACCOUNT_SERVICE_PORT","DATABASE_TCP_HOST","PEOPLE_SERVICE_HOST","PEOPLE_SERVICE_URL","CORS_ALLOWED_ORIGINS"],
+    "dependsOn": ["database","people-service","cdm-service"],
+    "requiredEnv": ["ACCOUNT_SERVICE_PORT","DATABASE_TCP_HOST","PEOPLE_SERVICE_HOST","PEOPLE_SERVICE_URL","CORS_ALLOWED_ORIGINS","CDM_SERVICE_URL"],
     "healthHint": "http://<host>:18088/account/"
   },
   "contracts": {

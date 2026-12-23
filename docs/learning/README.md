@@ -1,6 +1,6 @@
 # Learning Docs
 
-These docs are generated for the published code snapshot for state `009-order-management-matcher`.
+These docs are generated for the published code snapshot for state `017-cdm-lifecycle-mapping`.
 
 - [Component List](./component-list.md)
 - [System Design](./system-design.md)
@@ -11,6 +11,6 @@ These docs are generated for the published code snapshot for state `009-order-ma
 
 Canonical source remains SpecKit artifacts in the main authoring branch:
 
-- Feature pack: `specs/009-order-management-matcher`
-- Source feature pack at commit: https://github.com/finos/traderX/tree/854fa46898b642eaf8f520f6e423e267a2171552/specs/009-order-management-matcher
-- Source architecture model at commit: https://github.com/finos/traderX/blob/854fa46898b642eaf8f520f6e423e267a2171552/specs/009-order-management-matcher/system/architecture.model.json
+- Feature pack: `specs/017-cdm-lifecycle-mapping`
+- Source feature pack at commit: https://github.com/finos/traderX/tree/854fa46898b642eaf8f520f6e423e267a2171552/specs/017-cdm-lifecycle-mapping
+- Source architecture model at commit: https://github.com/finos/traderX/blob/854fa46898b642eaf8f520f6e423e267a2171552/specs/017-cdm-lifecycle-mapping/system/architecture.model.json
