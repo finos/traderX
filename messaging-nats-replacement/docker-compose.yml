@@ -7,11 +7,8 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    image: traderx-remediation/postgres:006
-    build:
-      context: ../database
-      dockerfile: Dockerfile.compose
     restart: unless-stopped
+    image: postgres:16-alpine
     environment:
       POSTGRES_DB: "traderx"
       POSTGRES_USER: "traderx"
@@ -51,8 +48,8 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    image: nats:2.14.11-scratch@sha256:e8189cd87edf1ba6729298689caa54b709c8f466f2efcab08adc426fb85e9c89
     restart: unless-stopped
+    image: nats:2.14.11-scratch
     command: ["-c", "/etc/nats/nats.conf"]
     volumes:
       - ./nats/nats.conf:/etc/nats/nats.conf:ro
