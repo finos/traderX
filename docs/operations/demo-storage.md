@@ -14,7 +14,7 @@ The December 2026 advanced-demo outage was caused by a full root filesystem. NGI
 - All 110 volumes remained present. PostgreSQL retained `traderx-009-order-management-matcher-ghcr_postgres_state_009_data`, with a private SQL backup created before migration.
 - Browser verification showed the trading page, stored trades and positions, and “Message Bus Connected”; no browser console errors were captured.
 
-## Retention policy
+## Default retention policy
 
 | Data | Policy |
 |---|---|
@@ -58,11 +58,21 @@ The host counts each missing unpacked layer once per parent chain. The scanner r
 
 Allow another 6 GiB for the scanner databases and temporary files. If disk space is insufficient, the workflow can use a private directory on the existing `/dev/shm` tmpfs when at least 6 GiB is free there and at least 10 GiB of RAM is available. Scanner containers on that path have a 6 GiB memory limit. No mount, swap or filesystem settings change. If neither location fits, stop and review the capacity log. Do not remove volumes or bypass the reserve.
 
-State 009 also reserves the apparent size of the PostgreSQL 16 volume plus 512 MiB for a backup. The workflow checks the existing database mount against the expected GHCR volume, checks the size again before stopping services and verifies free space after the private backup. A mismatch or insufficient capacity blocks rollout. The existing recovery procedure resumes eligible prior containers if backup verification fails. Direct deployments without runner measurements retain the 2 GiB allowance per missing image.
+By default, state 009 also reserves the apparent size of the PostgreSQL 16 volume plus 512 MiB for a backup. The workflow checks the existing database mount against the expected GHCR volume, checks the size again before stopping services and verifies free space after the private backup. A mismatch or insufficient capacity blocks rollout. The existing recovery procedure resumes eligible prior containers if backup verification fails. Direct deployments without runner measurements retain the 2 GiB allowance per missing image.
 
 While authorization is blocked, use `disk_maintenance=diagnose` on 009 to gather host measurements without pulling or deploying. The additional `capacity-inventory.json` records free space, inode counts, RAM, tmpfs, database size and SHA-256 fingerprints of cached layer chains and immutable image references with their chains. The inventory is for offline estimates only. The disk report also previews the number and logical size of images eligible for protected cleanup. Shared layers and duplicate tags can reduce actual savings. The workflow credits only measured free space. The workflow accepts only a verified snapshot for a capacity preview and measures the host again during deployment.
 
 **Demo Storage and Assets** runs hourly from GitHub Actions, checking host disk/inodes and downloading public JS/CSS assets in full. Warning/critical utilization fails the run; delivery of notifications follows repository/user GitHub Actions notification settings. Scheduled workflows activate after the source branch is merged into the default branch.
+
+## Optional fresh start for the advanced demo
+
+Use this only when all current demo data is disposable. A fresh start takes 009 offline during image pulls and scans. **It permanently deletes the current 009 database, container logs and attached Prometheus data without a backup.** A failed pull, scan or startup can leave the demo offline. Existing backups, detached volumes, bind mounts, host logs and images outside the scoped plan are preserved.
+
+1. In **Redeploy Live Demo**, choose `demo-advanced.traderx.finos.org`, enter the full current generated 009 commit SHA, and set both `fresh_start` and `capacity_only`. This preview reads the host without stopping services or pulling images. Review the projected free space and the 5 GiB reserve. The snapshot must pass the normal authorization checks even for this preview.
+2. To perform the destructive reset, start a **new** manual run with the same target and SHA, `fresh_start` enabled and `capacity_only` disabled. Leave all other options at their defaults. Scheduled deployments keep the normal PostgreSQL backup path. Re-running a reset job, break-glass, preflight and disk maintenance are incompatible with the reset.
+3. Confirm the database starts with seed data, public assets load, trading works and disk usage remains healthy. If a pull or scan fails after teardown, resolve the failure and use a new dispatch. An empty container inventory without the named database volume is supported. A partial project or detached database requires manual inspection.
+
+The preview budgets serial pulls from an empty cache, bounded logs and metadata, 512 MiB for new database and telemetry writes, and 5 GiB free. It projects savings only from allocated overlay2 blocks exclusive to the project's service images. It credits no container logs, writable layers or volumes. The scanner database refresh must succeed before downtime. Under the host maintenance lock the operator script rechecks project membership and stops only the captured containers. Docker removes the containers and their logs and eligible images by explicit identity. The script rechecks actual disk and inode headroom before deleting the validated PostgreSQL and anonymous Prometheus volumes. Every service pull is guarded by a new measurement and every image still has to pass scanning before startup. No global prune is used.
 
 ## Verification
 

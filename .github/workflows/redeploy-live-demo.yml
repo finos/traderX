@@ -30,6 +30,11 @@ on:
         required: false
         default: false
         type: boolean
+      fresh_start:
+        description: "009 only, full snapshot SHA required. Erases demo database, logs and old service images without backup. Use capacity_only to preview."
+        required: false
+        default: false
+        type: boolean
       capacity_only:
         description: Verify snapshot and preview space without pulling on the demo host
         required: false
@@ -61,11 +66,23 @@ concurrency:
 
 jobs:
   redeploy:
-    if: ${{ !inputs.diagnose_only && (inputs.disk_maintenance == 'none' || inputs.disk_maintenance == '') }}
+    if: ${{ inputs.fresh_start || (!inputs.diagnose_only && (inputs.disk_maintenance == 'none' || inputs.disk_maintenance == '')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      - name: Validate manual 009 reset request
+        if: inputs.fresh_start
+        env:
+          TARGET: ${{ inputs.target }}
+          SNAPSHOT: ${{ inputs.snapshot }}
+          CONFLICT: ${{ inputs.break_glass || inputs.reclaim_unused_images || inputs.diagnose_only || inputs.preflight_only || inputs.disk_maintenance != 'none' }}
+        run: |
+          set -euo pipefail
+          if [[ "$TARGET" != demo-advanced.traderx.finos.org || ! "$SNAPSHOT" =~ ^[0-9a-f]{40}$ || "$CONFLICT" == true || "$GITHUB_RUN_ATTEMPT" != 1 ]]; then
+            echo "::error::Fresh start requires a new manual dispatch for the advanced demo with a full snapshot SHA. Only capacity_only may be combined with it."
+            exit 1
+          fi
       - name: Verify exact snapshot checks and image evidence
         env:
           GH_TOKEN: ${{ github.token }}
@@ -113,6 +130,7 @@ jobs:
       - name: Deploy verified snapshot over SSH
         env:
           TARGET: ${{ inputs.target }}
+          FRESH_START: ${{ inputs.fresh_start }}
           CAPACITY_ONLY: ${{ inputs.capacity_only }}
           PREFLIGHT_ONLY: ${{ inputs.preflight_only }}
           RECLAIM_UNUSED_IMAGES: ${{ inputs.reclaim_unused_images }}
@@ -123,15 +141,18 @@ jobs:
           trap 'ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes "ec2-user@$TARGET" "rm -rf $remote_dir"' EXIT
           scp -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
             verified-deployment.json pipeline/deploy-verified-snapshot.py pipeline/runtime_image_security.py pipeline/runtime_storage.py pipeline/demo-disk-maintenance.py \
-            layers.json pipeline/deployment_capacity.py pipeline/demo_capacity_inventory.py \
+            layers.json pipeline/deployment_capacity.py pipeline/demo_capacity_inventory.py pipeline/demo_reset.py \
             catalog/dependency-version-targets.json \
             catalog/security/state-009-grafana-fixed-findings.json "ec2-user@$TARGET:$remote_dir/"
           args="--layer-budget $remote_dir/layers.json"
+          reset=""
+          if [[ "$FRESH_START" == true ]]; then reset="--fresh-start"; fi
           if [[ "$CAPACITY_ONLY" == true ]]; then
             ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
-              "ec2-user@$TARGET" "python3 $remote_dir/deployment_capacity.py"
+              "ec2-user@$TARGET" "python3 $remote_dir/deployment_capacity.py $reset"
             exit 0
           fi
+          args="$args $reset"
           if [[ "$PREFLIGHT_ONLY" == true ]]; then args="$args --preflight-only"; fi
           if [[ "$RECLAIM_UNUSED_IMAGES" == true ]]; then args="$args --reclaim-unused-images"; fi
           status=0
@@ -158,7 +179,7 @@ jobs:
         run: rm -f ~/.ssh/demo_ec2.pem
 
   diagnose:
-    if: ${{ inputs.diagnose_only }}
+    if: ${{ !inputs.fresh_start && inputs.diagnose_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -186,7 +207,7 @@ jobs:
           retention-days: 7
 
   disk-maintenance:
-    if: ${{ !inputs.capacity_only && (inputs.disk_maintenance == 'diagnose' || inputs.disk_maintenance == 'recover' || inputs.disk_maintenance == 'configure' || inputs.disk_maintenance == 'check') }}
+    if: ${{ !inputs.fresh_start && !inputs.capacity_only && (inputs.disk_maintenance == 'diagnose' || inputs.disk_maintenance == 'recover' || inputs.disk_maintenance == 'configure' || inputs.disk_maintenance == 'check') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

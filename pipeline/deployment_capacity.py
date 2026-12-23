@@ -64,7 +64,30 @@ def estimate(images, cached, block_size, resident=None, margin=MARGIN, backup=0)
                 incoming=peak + margin + backup)
 
 
-def check(record, measurements, scanner, work, reports, volume=PG_VOLUME):
+def check_reset_budget(ordered, paths, margin, reset):
+    # Count no reusable layers and no volume/log savings. Only physical image
+    # blocks exclusive to this project enter the prediction, never the live guards.
+    stats = [os.statvfs(p) for p in paths]
+    if len({os.stat(p).st_dev for p in paths}) != 1:
+        raise ValueError('fresh start requires a single demo filesystem')
+    fs = stats[1]
+    block = max(4096, fs.f_frsize)
+    budget = estimate(ordered, set(), block, margin=margin)
+    free = min(stat.f_bavail * stat.f_frsize for stat in stats)
+    required = budget['incoming'] + 5 * GIB
+    print('[fresh-start] ' + json.dumps(dict(budget, free=free, required=required,
+          exclusive_bytes=reset.exclusive_bytes, reserve=5*GIB)), flush=True)
+    if free + reset.exclusive_bytes < required:
+        raise ValueError('insufficient projected space for a clean installation')
+    if fs.f_files and fs.f_favail - budget['entries'] < .05 * fs.f_files:
+        raise ValueError('insufficient projected inodes')
+    # Refresh the scanner before stopping the existing demo.
+    scanner = next(iter(ordered))
+    check_remaining({scanner: ordered[scanner]}, paths, margin=margin)
+    return budget['incoming']
+
+
+def check(record, measurements, scanner, work, reports, volume=PG_VOLUME, reset=None):
     state = record['state']
     if (state not in DEMOS or record['target'] != DEMOS[state][0]
             or measurements['snapshot'] != record['snapshot']):
@@ -77,11 +100,20 @@ def check(record, measurements, scanner, work, reports, volume=PG_VOLUME):
     if state == STATE_009 and volume != PG_VOLUME:
         raise ValueError('Compose volume differs from the measured database')
     margin = deployment_margin(len(record['runtime_images']))
-    backup = backup_budget(postgres_bytes()) if state == STATE_009 else 0
+    if reset is not None:
+        from demo_reset import SEED_BYTES, validate_request
+        validate_request(record, measured=True)
+        margin += SEED_BYTES
+        backup = 0
+    else:
+        backup = backup_budget(postgres_bytes()) if state == STATE_009 else 0
     paths = [work, docker_mount(), reports.parent]
     images = measurements['images']
     ordered = {ref: images[ref] for ref in pull_order(images, scanner)}
-    incoming, _ = check_remaining(ordered, paths, margin=margin, backup=backup)
+    if reset is not None:
+        incoming = check_reset_budget(ordered, paths, margin, reset)
+    else:
+        incoming, _ = check_remaining(ordered, paths, margin=margin, backup=backup)
     cache_root = cache_location(paths, reports, incoming)
     return paths, cache_root, ordered, margin, backup
 
@@ -125,8 +157,18 @@ def cache_location(paths, reports, incoming):
 
 if __name__ == '__main__':
     # Standalone read-only preview. All checks run again under the deployment lock.
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--fresh-start', action='store_true')
+    args = parser.parse_args()
     base = Path(__file__).resolve().parent
     record = json.loads((base / 'verified-deployment.json').read_text())
     scanner = json.loads((base / 'dependency-version-targets.json').read_text())['security']['runtimeImageScanner']['image']
-    check(record, json.loads((base / 'layers.json').read_text()), scanner, Path.home() / 'traderx', base / 'reports')
+    reset = None
+    if args.fresh_start:
+        import demo_reset
+        demo_reset.validate_request(record, measured=True)
+        reset = demo_reset.targets({key.removeprefix('compose/') for key in record['runtime_images']})
+    check(record, json.loads((base / 'layers.json').read_text()), scanner, Path.home() / 'traderx',
+          base / 'reports', reset=reset)
     print('[ok] capacity preview passed, no images pulled')

@@ -393,7 +393,7 @@ def authorize_runtime(config, record, settings, policy):
     return locks
 
 
-def review_runtime_scans(config, record, authorized, settings, policy, reports, cache=None, guard=None):
+def review_runtime_scans(config, record, authorized, settings, policy, reports, cache=None, guard=None, before_pull=None):
     emergency = record.get('break_glass', {}).get('enabled') is True
     if emergency:
         exception = record['break_glass']
@@ -417,6 +417,10 @@ def review_runtime_scans(config, record, authorized, settings, policy, reports, 
             if not emergency:
                 raise
             print(f'[warn] break-glass: scanner database refresh failed: {type(exc).__name__}')
+        if before_pull:
+            if not database_ready or emergency:
+                raise ValueError('fresh start requires current scanner databases')
+            before_pull()
         try:
             scan_infrastructure(config, record['images'], reports, policy=policy,
                                 authorized=authorized, scanner_image=policy_settings(settings)['runtimeImageScanner']['image'],
@@ -450,6 +454,7 @@ def main():
     p.add_argument('--workdir', default=str(Path.home() / 'traderx'))
     p.add_argument('--preflight-only', action='store_true',
                    help='verify and scan infrastructure without starting/replacing containers')
+    p.add_argument('--fresh-start', action='store_true', help='reset the verified 009 demo without backup')
     p.add_argument('--reclaim-unused-images', action='store_true', help='empty state-009 demo host only: reclaim old unused image cache')
     p.add_argument('--report-dir', type=Path, help='new private directory for infrastructure scan reports')
     a = p.parse_args()
@@ -457,6 +462,11 @@ def main():
     sha = record['snapshot']
     if not re.fullmatch('[0-9a-f]{40}', sha):
         raise ValueError('invalid snapshot')
+    project = os.environ.get('TRADERX_COMPOSE_PROJECT_NAME', 'traderx-' + record['state'])
+    if a.fresh_start:
+        import demo_reset
+        demo_reset.validate_request(record, measured=bool(a.layer_budget), preflight=a.preflight_only,
+                                    reclaim=a.reclaim_unused_images, project=project)
     work = Path(a.workdir).resolve()
     if not (work / '.git').exists():
         run('git', 'clone', 'https://github.com/' + record['repository'] + '.git', str(work))
@@ -488,7 +498,9 @@ def main():
         measurements = json.loads(a.layer_budget.read_text())
         scanner = policy_settings(settings)['runtimeImageScanner']['image']
         volume = state009_database_volume(config) if record['state'] == STATE_009 else None
-        paths, cache_root, ordered, margin, backup = check(record, measurements, scanner, audit, reports, volume)
+        reset = demo_reset.targets(config['services']) if a.fresh_start else None
+        paths, cache_root, ordered, margin, backup = check(record, measurements, scanner, audit, reports,
+                                                          volume, reset=reset)
         # Keep Compose startup order independent of the serial scanner pull order.
         order = list(ordered)
         services = sorted(config['services'].items(), key=lambda item: order.index(item[1]['image']))
@@ -499,9 +511,16 @@ def main():
             _, local = check_remaining(remaining, paths, cache_root, margin, backup)
             return local
 
+        def clean_install():
+            def actual_space():
+                check_remaining(ordered, paths, cache_root, margin, 0)
+            demo_reset.purge(reset, config['services'], actual_space)
+            record['fresh_start'] = True
+
         with tempfile.TemporaryDirectory(prefix='traderx-scans-', dir=cache_root) as tmp:
             record['scan_review'] = review_runtime_scans(scan_config, record, authorized, settings, policy,
-                                                         reports, cache=Path(tmp), guard=guard)
+                                                         reports, cache=Path(tmp), guard=guard,
+                                                         before_pull=clean_install if a.fresh_start else None)
         check_space(paths, incoming_bytes=margin + backup)
     else:
         deployment_space(config, audit)
@@ -514,7 +533,6 @@ def main():
         return
     resolved = audit / f'{sha}.compose.json'
     resolved.write_text(json.dumps(config, indent=2) + '\n')
-    project = os.environ.get('TRADERX_COMPOSE_PROJECT_NAME', 'traderx-' + record['state'])
     command = ['docker', 'compose', '-f', str(resolved), '--project-name', project]
     # The measured path has already pulled each authorized digest serially.
     # A second parallel pull would invalidate its peak-space budget.
@@ -526,7 +544,7 @@ def main():
         run(*command, 'pull', env=env)
     # Pull every image before entering the brief database maintenance window.
     check_space([audit])
-    stopped = backup_state009_database(record, project, audit, config)
+    stopped = [] if a.fresh_start else backup_state009_database(record, project, audit, config)
     try:
         run(*command, 'up', '-d', '--no-build', *(['--pull', 'never'] if a.layer_budget else []), '--wait', '--wait-timeout', '180', env=env)
     except BaseException:
@@ -536,6 +554,8 @@ def main():
         except (ValueError, OSError, subprocess.SubprocessError) as exc:
             print(f'[fail] resuming unchanged containers failed: {exc}')
         raise
+    if a.fresh_start:
+        check_space(paths)
     record['frontend_assets'] = verify_assets('http://127.0.0.1:8080/')
     record['deployed_at'] = datetime.datetime.now(datetime.timezone.utc).isoformat()
     record['services'] = {n: s['image'] for n, s in config['services'].items()}
