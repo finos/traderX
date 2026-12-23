@@ -2,6 +2,9 @@
 
 [Issue #486](https://github.com/finos/traderX/issues/486) · TraderX maintainers · December 23, 2026
 
+See the [post-publication review](2026-12-23-review.md) for the latest
+scanner evidence, expiry decision and Node follow-up.
+
 After #546, 48 jobs failed in 10 workflows across eight generated snapshots.
 The [additional scopes](reviewed-states.json) cover those states and services
 only. Merge and regeneration are required. The Java and Grafana rules expire
