@@ -1,0 +1,9 @@
+Module,Rules,Dependency-Check exit,Remaining matches,Remaining JARs
+account-service,reviewed,0,0,
+order-matcher,reviewed,0,0,
+position-service,reviewed,0,0,
+trade-processor,reviewed,0,0,
+trade-service,reviewed,0,0,
+account-service,wrong SHA-1,15,1,opentelemetry-common-1.69.1.jar
+account-service,omitted CVE,15,1,opentelemetry-proto-1.8.0-alpha.jar
+account-service,expired rule,15,1,protobuf-java-4.32.0.jar

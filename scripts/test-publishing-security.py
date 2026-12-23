@@ -387,6 +387,8 @@ class FixedSourceDispositionTests(unittest.TestCase):
         settings.start()
         self.addCleanup(settings.stop)
         self.policy = json.loads((ROOT / 'catalog/security/state-009-grafana-fixed-findings.json').read_text())
+        # Keep the original static-index tests independent of the rebuilt-image policy.
+        self.policy.update(schema_version=1, image='grafana/grafana@' + DIGEST, expires='2026-12-11T00:00:00Z')
         self.finding = {'VulnerabilityID': 'CVE-2026-21728', 'PkgName': self.policy['package'],
                         'InstalledVersion': self.policy['installed_version'], 'Severity': 'HIGH'}
         self.now = deploy.datetime.datetime(2026, 11, 11, tzinfo=deploy.datetime.timezone.utc)
@@ -399,7 +401,7 @@ class FixedSourceDispositionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'expired'):
             deploy.already_fixed(self.finding, self.policy['image'], self.policy,
                                  deploy.datetime.datetime(2026, 12, 11, tzinfo=deploy.datetime.timezone.utc))
-        with self.assertRaisesRegex(ValueError, 'not approved'):
+        with self.assertRaisesRegex(ValueError, 'unapproved'):
             deploy.already_fixed(self.finding, self.policy['image'], self.policy | {'approved': False}, self.now)
 
     def test_disposition_retains_raw_findings_and_never_exempts_secrets(self):

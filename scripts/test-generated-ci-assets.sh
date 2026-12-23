@@ -71,6 +71,12 @@ grep -q "JAVA_HOME: /opt/jdk" "${TARGET_ROOT}/.github/workflows/security.yml" ||
   exit 1
 }
 
+[[ ! -e "${TARGET_ROOT}/ci/state009_java.py" ]]
+if grep -q 'state009_java.py' "${TARGET_ROOT}/.github/workflows/security.yml"; then
+  echo "[fail] state 009 Java exceptions leaked into state 002"
+  exit 1
+fi
+
 echo "[check] state 009 generates convergence workflows + GHCR run bundle"
 rm -rf "${TARGET_ROOT}"
 mkdir -p \
@@ -84,6 +90,7 @@ touch \
   "${TARGET_ROOT}/api-explorer/Dockerfile" \
   "${TARGET_ROOT}/reference-data/package.json" \
   "${TARGET_ROOT}/web-front-end/angular/package.json" \
+  "${TARGET_ROOT}/order-matcher/build.gradle" \
   "${TARGET_ROOT}/order-matcher/Dockerfile.compose" \
   "${TARGET_ROOT}/ingress/Dockerfile.compose"
 cat > "${TARGET_ROOT}/order-management-matcher/docker-compose.yml" <<'EOF'
@@ -126,6 +133,10 @@ for required in \
     exit 1
   }
 done
+
+grep -q 'python3 ci/state009_java.py' "${TARGET_ROOT}/.github/workflows/security.yml"
+cmp "${ROOT}/catalog/security/009/java-evidence.csv" "${TARGET_ROOT}/ci/java-evidence.csv"
+cmp "${ROOT}/pipeline/state009_java.py" "${TARGET_ROOT}/ci/state009_java.py"
 
 grep -q 'IMAGE_NAMESPACE: traderx-c2' "${TARGET_ROOT}/.github/workflows/build-and-publish.yml" || {
   echo "[fail] convergence namespace traderx-c2 not found in build-and-publish workflow"
