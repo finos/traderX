@@ -1941,7 +1941,7 @@ index 48ea8b4..2747525 100644
 +  runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
    implementation 'org.postgresql:postgresql:42.7.12'
    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:3.0.3'
-   implementation 'io.nats:jnats:2.20.5'
+   implementation 'io.nats:jnats:2.27.0'
 diff --git a/trade-service/build.gradle b/trade-service/build.gradle
 index d7a9ae1..5540073 100644
 --- a/trade-service/build.gradle
@@ -1954,4 +1954,4 @@ index d7a9ae1..5540073 100644
 +  runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
    implementation 'com.h2database:h2:2.4.240'
    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:3.0.3'
-   implementation 'io.nats:jnats:2.20.5'
+   implementation 'io.nats:jnats:2.27.0'

@@ -18,3 +18,12 @@ At C1, the learning contract carries forward PostgreSQL persistence and NATS mes
 ## Storage safety (December 2026)
 
 The demo exhausted its root filesystem through unused image accumulation and unbounded logs. Add bounded Compose logging, telemetry retention, protected image cleanup, deployment capacity gates, and full frontend asset checks. These operational safeguards preserve the existing service boundaries, image authorization, database contents, and every Docker volume. Apply storage transforms only after final state composition so descendant patches retain their expected inputs.
+
+## NATS and tracing dependencies
+
+The observability patch builds on the JNATS 2.27.0 declarations from state 006.
+This client replaces the dependency on net.i2p.crypto EdDSA 0.3.0. Preserve the
+same NATS subjects and JSON envelopes when adding telemetry. State 007 also
+introduces Spring tracing. The final generation step selects OpenTelemetry
+1.69.1 for the API, SDK and exporters and constrains semantic conventions to
+1.45.0. These pins apply to traced services in both runtime families.

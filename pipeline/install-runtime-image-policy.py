@@ -296,17 +296,37 @@ def normalize_base_images(target, policy):
         path.write_text(text)
 
 
-def install_application_tracing(target, number):
+def install_application_tracing(target, number, policy):
+    version = policy['java']['properties']['opentelemetry.version']
+    semconv = policy['java']['tracing']['semanticConventions']
+    if not all(re.fullmatch(r'\d+\.\d+\.\d+', v) for v in (version, semconv)):
+        raise ValueError('invalid OpenTelemetry version')
     modules = []
     for path in target.glob('*/build.gradle'):
         text = path.read_text()
         if 'org.springframework.boot' not in text or 'spring-boot-starter-actuator' not in text:
             continue
         modules.append(path.parent.name)
-        if 'spring-boot-starter-opentelemetry' not in text:
-            text = text.replace("implementation 'org.springframework.boot:spring-boot-starter-actuator'",
-                                "implementation 'org.springframework.boot:spring-boot-starter-actuator'\n  implementation 'org.springframework.boot:spring-boot-starter-opentelemetry'")
-            path.write_text(text)
+        starter = "implementation 'org.springframework.boot:spring-boot-starter-opentelemetry'"
+        if starter not in text:
+            actuator = "implementation 'org.springframework.boot:spring-boot-starter-actuator'"
+            text = text.replace(actuator, actuator + '\n  ' + starter)
+        # Semantic conventions are versioned separately from the OpenTelemetry BOM.
+        # A constraint upgrades the transitive library without adding it to other services.
+        coordinate = 'io.opentelemetry.semconv:opentelemetry-semconv'
+        constraint = "constraints { implementation '" + coordinate + ":" + semconv + "' }"
+        text = re.sub(r"^  constraints \{ implementation '" + re.escape(coordinate) + r":[^']+' \}\n",
+                      '', text, flags=re.M)
+        text = text.replace(starter, starter + '\n  ' + constraint)
+        # Spring Boot imports the OpenTelemetry BOM. Align the API, SDK and
+        # exporters together only in services that have application tracing.
+        pin = f"ext['opentelemetry.version'] = '{version}'"
+        text = re.sub(r"^ext\['opentelemetry\.version'\]\s*=.*\n", '', text, flags=re.M)
+        text, count = re.subn(r'^plugins\s*\{[^}]*\}\n', lambda m: m[0] + pin + '\n',
+                              text, count=1, flags=re.M)
+        if count != 1 or text.count(starter) != 1:
+            raise ValueError(f'cannot configure Spring tracing in {path}')
+        path.write_text(text)
     if number in COMPOSE_DIRS:
         path = target / COMPOSE_DIRS[number] / 'docker-compose.yml'
         text = path.read_text()
@@ -385,7 +405,7 @@ def install(state_id, target, policy=None):
     if number >= 14 and number not in COMPOSE_DIRS:
         install_sail_companion(target, policy)
     if number >= 7:
-        install_application_tracing(target, number)
+        install_application_tracing(target, number, policy)
 
 
 if __name__ == '__main__':

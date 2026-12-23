@@ -28,3 +28,11 @@ At C0, the learning contract combines the inherited edge and agent-harness knowl
 ## Storage safety (December 2026)
 
 The demo exhausted its root filesystem through unused image accumulation and unbounded logs. Add bounded Compose logging, telemetry retention, protected image cleanup, deployment capacity gates, and full frontend asset checks. These operational safeguards preserve the existing service boundaries, image authorization, database contents, and every Docker volume. Apply storage transforms only after final state composition so descendant patches retain their expected inputs.
+
+## JSON parsing in the Compose services
+
+The Compose overlay carries its own Gradle declarations for trade-service and
+trade-processor. Both follow the template pin for JSON-java 20261213 to
+address CVE-2026-59171. Keeping these declarations aligned prevents state 004
+from restoring the older parser during generation. Socket.IO message formats
+and the existing exclusion of its transitive JSON library stay unchanged.

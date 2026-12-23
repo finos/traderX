@@ -70,6 +70,8 @@ JAVA_SOURCE_TARGET="$(jq -er '.java.sourceCompatibility' "${TARGETS_FILE}")"
 JAVA_JACKSON_BOM_TARGET="$(jq -er '.java.properties["jackson-bom.version"]' "${TARGETS_FILE}")"
 JAVA_JACKSON_2_BOM_TARGET="$(jq -er '.java.properties["jackson-2-bom.version"]' "${TARGETS_FILE}")"
 JAVA_KOTLIN_BOM_TARGET="$(jq -er '.java.properties["kotlin.version"]' "${TARGETS_FILE}")"
+JAVA_SEMCONV_TARGET="$(jq -er '.java.tracing.semanticConventions' "${TARGETS_FILE}")"
+JAVA_OTEL_BOM_TARGET="$(jq -er '.java.properties["opentelemetry.version"]' "${TARGETS_FILE}")"
 JAVA_TOMCAT_TARGET="$(jq -er '.java.properties["tomcat.version"]' "${TARGETS_FILE}")"
 GRADLE_WRAPPER_TARGET="$(jq -er '.gradleWrapper.distributionVersion' "${TARGETS_FILE}")"
 GRADLE_WRAPPER_SHA_TARGET="$(jq -er '.gradleWrapper.distributionSha256Sum' "${TARGETS_FILE}")"
@@ -103,6 +105,12 @@ while IFS= read -r gradle_file; do
   [[ -n "${kotlin_bom_version}" ]] || fail "missing kotlin.version in ${gradle_file}"
   check_equals "jackson-2-bom.version property" "${gradle_file}" "${JAVA_JACKSON_2_BOM_TARGET}" "${jackson_2_bom_version}"
   check_equals "kotlin.version property" "${gradle_file}" "${JAVA_KOTLIN_BOM_TARGET}" "${kotlin_bom_version}"
+  if grep -q "spring-boot-starter-opentelemetry" "${gradle_file}"; then
+    otel_bom_version="$(sed -n "s/.*ext\\['opentelemetry\\.version'\\][[:space:]]*=[[:space:]]*'\\([^']*\\)'.*/\\1/p" "${gradle_file}" | head -n1)"
+    [[ -n "${otel_bom_version}" ]] || fail "missing opentelemetry.version in ${gradle_file}"
+    grep -Fq "'io.opentelemetry.semconv:opentelemetry-semconv:${JAVA_SEMCONV_TARGET}'" "${gradle_file}" || fail "missing or stale OpenTelemetry semantic conventions in ${gradle_file}"
+    check_equals "opentelemetry.version property" "${gradle_file}" "${JAVA_OTEL_BOM_TARGET}" "${otel_bom_version}"
+  fi
   if [[ -n "${jackson_bom_version}" ]]; then
     jackson_bom_seen=$((jackson_bom_seen + 1))
     check_equals "jackson-bom.version property" "${gradle_file}" "${JAVA_JACKSON_BOM_TARGET}" "${jackson_bom_version}"
@@ -133,8 +141,10 @@ while IFS=$'\t' read -r dep expected; do
     check_equals "Gradle dependency ${dep}" "${gradle_file}" "${expected}" "${actual}"
   done < <(rg -N "" "${tmp_files}" | rg 'build\.gradle$' || true)
 
-  (( seen > 0 )) || fail "dependency target ${dep} not found in generated Gradle files"
-done < <(jq -r '.java.dependencies | to_entries[] | [.key, .value] | @tsv' "${TARGETS_FILE}")
+  if (( seen == 0 )) && ! jq -e --arg key "${dep}" '.java.optionalDependencies | has($key)' "${TARGETS_FILE}" >/dev/null; then
+    fail "dependency target ${dep} not found in generated Gradle files"
+  fi
+done < <(jq -r '(.java.dependencies + .java.optionalDependencies) | to_entries[] | [.key, .value] | @tsv' "${TARGETS_FILE}")
 
 wrapper_files_count=0
 while IFS= read -r wrapper_file; do

@@ -5,11 +5,15 @@
       "org.springframework.boot": "4.0.8",
       "io.spring.dependency-management": "1.1.7"
     },
+    "tracing": {
+      "semanticConventions": "1.45.0"
+    },
     "properties": {
       "jackson-bom.version": "3.1.7",
       "tomcat.version": "11.0.30",
       "jackson-2-bom.version": "2.21.7",
-      "kotlin.version": "2.4.21"
+      "kotlin.version": "2.4.21",
+      "opentelemetry.version": "1.69.1"
     },
     "dependencies": {
       "org.springdoc:springdoc-openapi-starter-webmvc-api": "3.0.3",
@@ -19,7 +23,11 @@
       "ch.qos.logback:logback-classic": "1.6.10",
       "org.apache.commons:commons-lang3": "3.20.0",
       "org.jetbrains.kotlin:kotlin-stdlib": "2.4.21",
+      "org.json:json": "20261213",
       "com.squareup.okhttp3:okhttp": "4.12.1"
+    },
+    "optionalDependencies": {
+      "io.nats:jnats": "2.27.0"
     }
   },
   "gradleWrapper": {
@@ -58,7 +66,7 @@
         "recipe": "postgres"
       },
       "grafana": {
-        "image": "grafana/grafana:13.4.1-ubuntu@sha256:495a3352495cdac7a81ba1167c77c3063fe97200b37290675b843bc7e2c7aebf",
+        "image": "grafana/grafana:12.4.18-ubuntu@sha256:e93ebb3ad6f7100bd54838cf65a7be2d27cf29e56829baafdb9119e2e43f8f58",
         "recipe": "grafana"
       },
       "otel-collector": {
@@ -155,7 +163,7 @@
         }
       },
       "grafana": {
-        "baseImage": "grafana/grafana:13.4.1-ubuntu@sha256:495a3352495cdac7a81ba1167c77c3063fe97200b37290675b843bc7e2c7aebf"
+        "baseImage": "grafana/grafana:12.4.18-ubuntu@sha256:e93ebb3ad6f7100bd54838cf65a7be2d27cf29e56829baafdb9119e2e43f8f58"
       },
       "edge-proxy": {
         "baseImage": "nginx:alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
@@ -229,12 +237,8 @@
         "uuid": "14.0.0",
         "websocket-driver": "0.8.3",
         "parse5@7": "8.1.1",
-        "parse5-htmlparser2-tree-adapter": {
-          "parse5": "8.1.1"
-        },
-        "parse5-parser-stream": {
-          "parse5": "8.1.1"
-        }
+        "domutils@<4": "$domutils",
+        "css-what": "8.1.0"
       },
       "overrideExceptions": {
         "serialize-javascript": {
@@ -264,20 +268,20 @@
         "parse5@7": {
           "owner": "TraderX maintainers",
           "trackingIssue": 534,
-          "reason": "Cheerio requires parse5 7.x.",
+          "reason": "Cheerio, its tree adapter and the streaming parser require parse5 7.x.",
           "removeWhen": "The upstream dependency resolves a version fixed for GHSA-wp8c-jm64-5g84 without this override."
         },
-        "parse5-htmlparser2-tree-adapter": {
+        "domutils@<4": {
           "owner": "TraderX maintainers",
-          "trackingIssue": 534,
-          "reason": "The htmlparser2 tree adapter depends on parse5 7.x.",
-          "removeWhen": "The upstream dependency resolves a version fixed for GHSA-wp8c-jm64-5g84 without this override."
+          "trackingIssue": 486,
+          "reason": "Cheerio and the portal build tools still select affected domutils 2.x and 3.x releases.",
+          "removeWhen": "Cheerio, css-select and renderkid support domutils 4.1.2 or later without the compatibility exports."
         },
-        "parse5-parser-stream": {
+        "css-what": {
           "owner": "TraderX maintainers",
-          "trackingIssue": 534,
-          "reason": "The streaming parser depends on parse5 7.x.",
-          "removeWhen": "The upstream dependency resolves a version fixed for GHSA-wp8c-jm64-5g84 without this override."
+          "trackingIssue": 486,
+          "reason": "The portal selector engine still resolves css-what 6.x with affected selector parsing and serialization.",
+          "removeWhen": "The portal dependency graph resolves css-what >= 8.1.0 without an override."
         }
       },
       "removedDependencies": [
