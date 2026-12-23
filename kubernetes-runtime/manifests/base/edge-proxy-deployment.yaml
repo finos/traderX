@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: edge-proxy
-          image: traderx-remediation/edge-proxy:012
+          image: traderx-remediation/edge-proxy:014
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

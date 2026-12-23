@@ -1,6 +1,6 @@
 {
-  "generatedAtUtc": "2026-12-23T09:32:59.429Z",
-  "stateId": "012-platform-convergence-c3",
+  "generatedAtUtc": "2026-12-23T09:35:25.792Z",
+  "stateId": "014-fdc3-intent-interoperability",
   "mountPath": "/api/docs",
   "pubSubInspectorEnabled": true,
   "services": [
