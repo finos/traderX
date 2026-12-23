@@ -7,10 +7,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    image: traderx-remediation/postgres:005
-    build:
-      context: ../database
-      dockerfile: Dockerfile.compose
+    image: postgres:16-alpine
     environment:
       POSTGRES_DB: "traderx"
       POSTGRES_USER: "traderx"
