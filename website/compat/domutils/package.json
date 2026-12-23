@@ -1,0 +1,11 @@
+{
+  "name": "@traderx/domutils-compat",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./index.js",
+  "dependencies": {
+    "domhandler": "5.0.3",
+    "domutils": "4.1.2"
+  }
+}

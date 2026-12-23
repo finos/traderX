@@ -24,6 +24,8 @@ SPRINGDOC_VERSION="$(jq -er '.java.dependencies["org.springdoc:springdoc-openapi
 LOG4J_API_VERSION="$(jq -er '.java.dependencies["org.apache.logging.log4j:log4j-api"]' "${TARGETS_FILE}")"
 LOG4J_TO_SLF4J_VERSION="$(jq -er '.java.dependencies["org.apache.logging.log4j:log4j-to-slf4j"]' "${TARGETS_FILE}")"
 KOTLIN_STDLIB_VERSION="$(jq -er '.java.dependencies["org.jetbrains.kotlin:kotlin-stdlib"]' "${TARGETS_FILE}")"
+JNATS_VERSION="$(jq -er '.java.optionalDependencies["io.nats:jnats"]' "${TARGETS_FILE}")"
+JSON_JAVA_VERSION="$(jq -er '.java.dependencies["org.json:json"]' "${TARGETS_FILE}")"
 JACKSON_BOM_VERSION="$(jq -er '.java.properties["jackson-bom.version"]' "${TARGETS_FILE}")"
 JACKSON_2_BOM_VERSION="$(jq -er '.java.properties["jackson-2-bom.version"]' "${TARGETS_FILE}")"
 KOTLIN_BOM_VERSION="$(jq -er '.java.properties["kotlin.version"]' "${TARGETS_FILE}")"
@@ -43,6 +45,8 @@ normalize_gradle_file() {
   perl -0pi -e "s/(org\\.apache\\.logging\\.log4j:log4j-api:)[^']+/\${1}${LOG4J_API_VERSION}/g" "${gradle_file}"
   perl -0pi -e "s/(org\\.apache\\.logging\\.log4j:log4j-to-slf4j:)[^']+/\${1}${LOG4J_TO_SLF4J_VERSION}/g" "${gradle_file}"
   perl -0pi -e "s/(org\\.jetbrains\\.kotlin:kotlin-stdlib:)[^']+/\${1}${KOTLIN_STDLIB_VERSION}/g" "${gradle_file}"
+  perl -0pi -e "s/(io\\.nats:jnats:)[^']+/\${1}${JNATS_VERSION}/g" "${gradle_file}"
+  perl -0pi -e "s/(org\\.json:json:)[^']+/\${1}${JSON_JAVA_VERSION}/g" "${gradle_file}"
   perl -0pi -e "s/^\\s*implementation 'org\\.webjars:swagger-ui:[^']+'\\n//mg" "${gradle_file}"
 
   if rg -q "ext\\['jackson-bom\\.version'\\]" "${gradle_file}"; then

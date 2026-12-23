@@ -39,7 +39,7 @@ dependencies {
   }
   implementation 'com.google.guava:guava:33.7.2-jre'
   // NATS client, same version as order-matcher and trade-processor (state 009).
-  implementation 'io.nats:jnats:2.20.5'
+  implementation 'io.nats:jnats:2.27.0'
 
   constraints {
     // CDM functions use javax.inject.Inject. Keep Guice 6, which supports both

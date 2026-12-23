@@ -69,3 +69,14 @@ test('preserves Prism token-line commands, indentation, and blank lines', () => 
   const markdown = convertPage({url, title: 'Quickstart', html: html(url, body)}, new Map(), 'https://preview.example/llms.txt')
   assert.match(markdown, /```bash\n\.\/scripts\/start\.sh\n\.\/scripts\/start\.sh --skip-build\n\nPORT=18080\n# Check health\n  curl localhost:\$PORT\/health\n```/)
 })
+
+test('portal selectors use patched DOM traversal with the legacy Cheerio API', () => {
+  const dom = require('domutils')
+  const {load} = require('cheerio')
+  const $ = load('<main><div class="item"><span>one</span></div><div class="item">two</div></main>')
+  const items = $('main > .item').toArray()
+  assert.equal(items.length, 2)
+  assert.ok(items.every(dom.isTag))
+  assert.equal(dom.textContent(items[0]), 'one')
+  assert.deepEqual(dom.removeSubsets([items[0], $('span')[0], items[1]]), items)
+})
