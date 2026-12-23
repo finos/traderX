@@ -119,6 +119,15 @@ def exclusive_layers(images, eligible):
     return sorted(selected - retained)
 
 
+def retained_chains(images, removed):
+    retained = set()
+    for image in images:
+        if image['Id'] not in removed:
+            chain = tuple(image['RootFS']['Layers'])
+            retained.update(chain[:n] for n in range(1, len(chain) + 1))
+    return retained
+
+
 def reset_preview(containers, images):
     eligible = project_images(containers, images)
     layers = exclusive_layers(images, eligible)
@@ -128,6 +137,22 @@ def reset_preview(containers, images):
         result = output('sudo', '-n', 'du', '-sx', '-B1', '--', *layers)
         size = sum(int(line.split()[0]) for line in result.splitlines())
     return dict(images=len(eligible), layers=len(layers), exclusive_bytes=size)
+
+
+def preview_details(containers, images):
+    preview = reset_preview(containers, images)
+    eligible = project_images(containers, images)
+    retained = retained_chains(images, eligible)
+    preview['retained'] = sorted(map(fingerprint, retained))
+    preview['multiple_tags'] = sum(len(i.get('RepoTags') or []) > 1 for i in images if i['Id'] in eligible)
+    project = [c for c in containers if (c['Config'].get('Labels') or {}).get(
+        'com.docker.compose.project') == PROJECT]
+    preview['containers'] = len(project)
+    preview['other_containers'] = len(containers) - len(project)
+    preview['volumes'] = sum(m['Type'] == 'volume' for c in project for m in c['Mounts'])
+    preview['retained_services'] = sorted(fingerprint((c['Config']['Labels'].get(
+        'com.docker.compose.service'),)) for c in project if c['Image'] not in eligible)
+    return preview
 
 
 def inventory():
@@ -150,7 +175,7 @@ def inventory():
 if __name__ == '__main__':
     report = inventory()
     try:
-        report['reset_preview'] = reset_preview(*project_inventory())
+        report['reset_preview'] = preview_details(*project_inventory())
     except (ValueError, KeyError, OSError, TypeError, subprocess.SubprocessError) as exc:
         report['reset_preview'] = {'unavailable': type(exc).__name__}
     print(json.dumps(report))

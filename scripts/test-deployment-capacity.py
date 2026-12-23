@@ -120,6 +120,7 @@ class MeasuredStorage(unittest.TestCase):
             self.assertEqual(inventory.reset_preview([container], [db, other]),
                              dict(images=1, layers=1, exclusive_bytes=1024))
             du.assert_called_once_with('sudo', '-n', 'du', '-sx', '-B1', '--', upper)
+        self.assertEqual(inventory.retained_chains([db, other], {'db'}), {('a',)})
         self.assertFalse(inventory.project_images([container, dict(container, Config={})], [db]))
         self.assertFalse(inventory.project_images([container], [dict(db, RepoTags=['other:latest'])]))
         db['GraphDriver']['Data']['UpperDir'] = '/not/a/layer'
