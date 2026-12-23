@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: grafana
-          image: traderx-remediation/grafana:012
+          image: traderx-remediation/grafana:013
           imagePullPolicy: IfNotPresent
           env:
             - name: GF_SECURITY_ADMIN_USER
