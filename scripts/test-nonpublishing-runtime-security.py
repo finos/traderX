@@ -188,54 +188,80 @@ class LocalEvidence(unittest.TestCase):
 
 
 class RebuiltGrafanaDisposition(unittest.TestCase):
-    def test_exact_recipe_and_approval_are_required_and_raw_evidence_is_rechecked(self):
+    def test_exact_build_and_raw_evidence_required(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / 'ci').mkdir()
-            module = {'imageName': 'grafana', 'directory': 'runtime/grafana', 'dockerfile': 'Dockerfile.compose'}
-            path = root / module['directory'] / module['dockerfile']
+            ci = root / 'ci'
+            ci.mkdir()
+            source = ROOT / 'catalog/security'
+            review = gate.read(source / '486/reviewed-states.json')
+            policy = gate.read(source / 'state-009-grafana-fixed-findings.json')
+            # Synthetic test dates keep the negative cases usable after expiry.
+            policy['expires'] = review['expires'] = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)).isoformat()
+            gate.write(ci / 'reviewed-states.json', review)
+            policy_path = ci / 'state-009-grafana-fixed-findings.json'
+            gate.write(policy_path, policy)
+            state = METADATA['stateId']
+            recipe = Path(review['states'][state]['grafana']['recipe'])
+            module = dict(imageName='grafana', directory=str(recipe.parent), dockerfile=recipe.name)
+            path = root / recipe
             path.parent.mkdir(parents=True)
-            policy = gate.read(ROOT / 'catalog/security/grafana-rebuild-fixed-findings.json')
-            policy['approved'] = False  # Exercise rejection regardless of the canonical approval state.
-            recipe = (ROOT / 'templates/runtime-image-rebuilds/grafana/Dockerfile').read_text().replace('@@BASE_IMAGE@@', policy['image'])
-            path.write_text(recipe)
-            policy_path = root / 'ci/grafana-rebuild-fixed-findings.json'
-            gate.write(policy_path, policy)
+            path.write_text('FROM ' + policy['base'] + '\nUSER root\n'
+                            'RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y '
+                            '&& rm -rf /var/lib/apt/lists/*\nUSER 472\n')
             report = raw()
-            finding = {'Severity': 'HIGH', 'VulnerabilityID': next(iter(policy['fixed_findings'])),
-                       'PkgName': policy['package'], 'InstalledVersion': policy['installed_version']}
-            report['Results'] = [{'Vulnerabilities': [finding]}]
-            index, disposition = gate.local_disposition(root, module, '017-cdm-lifecycle-mapping')
-            self.assertFalse(disposition['approved'])
-            with self.assertRaisesRegex(ValueError, 'unapproved'):
-                gate.classify_scan(report, 1, index, disposition)
-            policy['approved'] = True  # Test fixture only; canonical policy remains unapproved.
-            policy['expires'] = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1)).isoformat()
-            gate.write(policy_path, policy)
-            index, disposition = gate.local_disposition(root, module, '017-cdm-lifecycle-mapping')
-            status = gate.classify_scan(report, 1, index, disposition)
-            self.assertEqual(status['status'], 'success')
-            self.assertEqual(len(status['fixed_findings']), 1)
-            metadata = METADATA | {'stateId': '017-cdm-lifecycle-mapping', 'modules': {'docker': [module]}}
-            expected = IDENTITY | {'state': metadata['stateId']}
-            gate.write(root / 'local-image.json', fixture() | expected | {'module': module} | status)
+            finding = dict(PkgName=policy['package'], InstalledVersion=policy['installed_version'],
+                           VulnerabilityID=next(iter(policy['fixed_findings'])), Severity='HIGH')
+            report['Results'] = [dict(Type='gobinary', Target=policy['binary'], Vulnerabilities=[finding])]
+            metadata = METADATA | {'modules': {'docker': [module]}}
+            initial = gate.classify_scan(report, 1, ID)
+            self.assertEqual(initial['status'], 'findings')
             gate.write(root / 'scan.json', report)
-            self.assertIn('grafana', gate.validate_modules(root, metadata, expected, POLICY, root=root))
-            for key, value in [('PkgName', 'unrelated'), ('InstalledVersion', 'different'), ('VulnerabilityID', 'CVE-other')]:
-                changed = copy.deepcopy(report);changed['Results'][0]['Vulnerabilities'][0][key] = value
+            inspect = SimpleNamespace(stdout=json.dumps([dict(Id=ID, Os='linux', Architecture='amd64')]))
+            with patch.object(gate, 'command', return_value=inspect), \
+                 patch.object(gate, 'databases', return_value=([], fixture()['databases'])), \
+                 patch.object(gate, 'scan', return_value=(initial, report)), \
+                 patch.object(gate, 'executable_digest', return_value=ID) as digest:
+                with self.assertRaisesRegex(ValueError, 'executable'):
+                    gate.module_record(root, metadata, 'grafana', root, POLICY, IDENTITY)
+                digest.return_value = policy['binary_sha256']
+                gate.module_record(root, metadata, 'grafana', root, POLICY, IDENTITY)
+                digest.assert_called_with(ID, policy['binary'])
+
+            def validate():
+                return gate.validate_modules(root, metadata, IDENTITY, POLICY, root=root)['grafana']
+
+            record = validate()
+            self.assertEqual(record['high'], 0)
+            self.assertEqual(len(record['fixed_findings']), 1)
+            self.assertIsNone(gate.local_disposition(root, record | {'state': 'other'}))
+            self.assertIsNone(gate.local_disposition(root, record | {'module': MODULE}))
+            self.assertIsNone(gate.reviewed_grafana(root, state, 'published'))
+            for key in record['grafana_proof']:
+                gate.write(root / 'local-image.json', record | {'grafana_proof': record['grafana_proof'] | {key: 'other'}})
+                with self.assertRaisesRegex(ValueError, 'evidence'):
+                    validate()
+            gate.write(root / 'local-image.json', record)
+            for field in ('Type', 'Target', 'PkgName', 'InstalledVersion', 'VulnerabilityID', 'Severity', 'Secrets'):
+                changed = copy.deepcopy(report)
+                result = changed['Results'][0]
+                if field == 'Secrets':
+                    result[field] = [finding]
+                elif field in result:
+                    result[field] = 'other'
+                else:
+                    result['Vulnerabilities'][0][field] = 'CRITICAL' if field == 'Severity' else 'other'
                 gate.write(root / 'scan.json', changed)
-                with self.assertRaises(ValueError):
-                    gate.validate_modules(root, metadata, expected, POLICY, root=root)
+                with self.subTest(field=field), self.assertRaises(ValueError):
+                    validate()
             gate.write(root / 'scan.json', report)
-            path.write_text(recipe + 'RUN echo changed-recipe\n')
-            with self.assertRaisesRegex(ValueError, 'exact local recipe'):
-                gate.validate_modules(root, metadata, expected, POLICY, root=root)
-            path.write_text(recipe)
-            policy['expires'] = '2000-01-01T00:00:00Z';gate.write(policy_path, policy)
-            with self.assertRaisesRegex(ValueError, 'expired'):
-                gate.validate_modules(root, metadata, expected, POLICY, root=root)
-            self.assertEqual(gate.local_disposition(root, module, '009-order-management-matcher'), ('', None))
-            self.assertEqual(gate.local_disposition(root, module | {'imageName': 'other'}, '017-cdm-lifecycle-mapping'), ('', None))
+            gate.write(policy_path, policy | {'approved': False})
+            with self.assertRaisesRegex(ValueError, 'unapproved'):
+                validate()
+            gate.write(policy_path, policy)
+            path.write_text('FROM changed\n')
+            with self.assertRaisesRegex(ValueError, 'Dockerfile'):
+                validate()
 
 
 if __name__ == '__main__':

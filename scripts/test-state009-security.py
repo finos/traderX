@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression tests for the reviewed 009 Maven and Grafana artifacts."""
+"""Regression tests for reviewed Maven and Grafana artifacts."""
 import csv
 import datetime as dt
 import hashlib
@@ -15,13 +15,26 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'pipeline'))
 import runtime_image_security as runtime
-import state009_java as java
+import reviewed_java as java
 
 EVIDENCE = ROOT / 'catalog/security/009'
 TODAY = dt.date(2026, 12, 23)
 
 
 class JavaScope(unittest.TestCase):
+    def test_additional_scopes_match_all_and_only_reviewed_reports(self):
+        extra = EVIDENCE.parent / '486'
+        scopes = json.loads((extra / 'reviewed-states.json').read_text())
+        self.assertEqual(scopes['expires'], java.EXPIRES.isoformat() + 'T00:00:00Z')
+        with (extra / 'java-comparison.csv').open() as source:
+            reports = {(r['State'], r['Service']) for r in csv.DictReader(source)
+                       if r['Matches 009 visible hashes and advisories'] == 'True'}
+        self.assertEqual(len(reports), 39)
+        self.assertEqual({(state[:3], service) for state, scope in scopes['states'].items()
+                          for service in scope['java']}, reports)
+        self.assertEqual({state[:3] for state in scopes['states']},
+                         {'007', '008', '010', '011', '012', '013', '014', '017'})
+
     def test_reviewed_pairs(self):
         path = EVIDENCE / 'java-evidence.csv'
         # Pin the reviewed hashes and CVE assignments independently of the generator.
@@ -69,6 +82,14 @@ class JavaScope(unittest.TestCase):
             for module, date in [('account-service', java.EXPIRES), ('database', TODAY)]:
                 java.prepare(root, module, output, date)
                 self.assertEqual(len(ET.parse(output).getroot()), 0)
+            scopes = (EVIDENCE.parent / '486/reviewed-states.json').read_text()
+            (root / 'ci/reviewed-states.json').write_text(scopes)
+            for name in json.loads(scopes)['states']:
+                state.write_text(json.dumps(dict(stateId=name)))
+                java.prepare(root, 'account-service', output, TODAY)
+                self.assertEqual(len(ET.parse(output).getroot()), 1)
+                java.prepare(root, 'account-service', output, java.EXPIRES)
+                self.assertEqual(len(ET.parse(output).getroot()), 0)
             state.write_text('{"stateId":"other"}')
             java.prepare(root, 'account-service', output, TODAY)
             self.assertEqual(len(ET.parse(output).getroot()), 0)
@@ -102,6 +123,35 @@ class GrafanaScope(unittest.TestCase):
 
     def bind(self, **kwargs):
         return runtime.grafana_policy(self.policy, self.record, self.meta, self.snapshot, **kwargs)
+
+    def test_only_published_007_and_012_use_their_own_runtime_keys(self):
+        ci = self.root / 'ci'
+        ci.mkdir()
+        scopes = (EVIDENCE.parent / '486/reviewed-states.json').read_text()
+        (ci / 'reviewed-states.json').write_text(scopes)
+        (ci / 'state-009-grafana-fixed-findings.json').write_text(json.dumps(self.policy))
+        for state in json.loads(scopes)['states']:
+            policy = runtime.reviewed_grafana(self.root, state, 'published')
+            if state[:3] not in ('007', '012'):
+                self.assertIsNone(policy)
+                continue
+            self.assertIsNone(runtime.reviewed_grafana(self.root, state, 'local'))
+            ns = 'c1' if state.startswith('007-') else 'c3'
+            repo = 'ghcr.io/finos/traderx-' + ns + '/grafana'
+            key = 'compose/grafana' if ns == 'c1' else 'traderx/Deployment/grafana/spec/template/spec/containers/grafana'
+            self.meta['stateId'] = state
+            self.meta['modules']['docker'][0]['directory'] = str(Path(policy['recipe']).parent)
+            target = self.root / policy['recipe']
+            target.parent.mkdir(parents=True)
+            target.write_bytes(self.recipe.read_bytes())
+            record = {k: v.replace(self.policy['repository'], repo) for k, v in self.record.items()}
+            record['key'] = key
+            with patch.object(runtime, 'executable_digest', return_value=self.proof['binary_sha256']):
+                bound = runtime.grafana_policy(policy, record, self.meta, self.snapshot, root=self.root)
+            self.assertEqual(bound['image'], record['index_image'])
+            self.assertEqual(bound, runtime.grafana_policy(policy, record, self.meta, self.snapshot))
+            for change in [dict(key='compose/other'), dict(source=self.record['source'])]:
+                self.assertIsNone(runtime.grafana_policy(policy, record | change, self.meta, self.snapshot))
 
     def test_ci_lock_and_host_require_matching_proof(self):
         with self.assertRaises(ValueError):

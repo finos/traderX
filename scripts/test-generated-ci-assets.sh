@@ -71,9 +71,9 @@ grep -q "JAVA_HOME: /opt/jdk" "${TARGET_ROOT}/.github/workflows/security.yml" ||
   exit 1
 }
 
-[[ ! -e "${TARGET_ROOT}/ci/state009_java.py" ]]
-if grep -q 'state009_java.py' "${TARGET_ROOT}/.github/workflows/security.yml"; then
-  echo "[fail] state 009 Java exceptions leaked into state 002"
+[[ ! -e "${TARGET_ROOT}/ci/reviewed_java.py" && ! -e "${TARGET_ROOT}/ci/reviewed-states.json" ]]
+if grep -q 'reviewed_java.py' "${TARGET_ROOT}/.github/workflows/security.yml"; then
+  echo "[fail] reviewed Java exceptions leaked into state 002"
   exit 1
 fi
 
@@ -134,9 +134,9 @@ for required in \
   }
 done
 
-grep -q 'python3 ci/state009_java.py' "${TARGET_ROOT}/.github/workflows/security.yml"
+grep -q 'python3 ci/reviewed_java.py' "${TARGET_ROOT}/.github/workflows/security.yml"
 cmp "${ROOT}/catalog/security/009/java-evidence.csv" "${TARGET_ROOT}/ci/java-evidence.csv"
-cmp "${ROOT}/pipeline/state009_java.py" "${TARGET_ROOT}/ci/state009_java.py"
+cmp "${ROOT}/pipeline/reviewed_java.py" "${TARGET_ROOT}/ci/reviewed_java.py"
 
 grep -q 'IMAGE_NAMESPACE: traderx-c2' "${TARGET_ROOT}/.github/workflows/build-and-publish.yml" || {
   echo "[fail] convergence namespace traderx-c2 not found in build-and-publish workflow"
@@ -244,6 +244,8 @@ echo "published image mode: ${TRADERX_USE_PUBLISHED_IMAGES} ${TRADERX_PUBLISHED_
 EOF
 
 bash "${ROOT}/pipeline/install-generated-ci-assets.sh" 012-platform-convergence-c3 "${TARGET_ROOT}"
+cmp "${ROOT}/catalog/security/486/reviewed-states.json" "${TARGET_ROOT}/ci/reviewed-states.json"
+cmp "${ROOT}/pipeline/reviewed_java.py" "${TARGET_ROOT}/ci/reviewed_java.py"
 
 grep -q 'directory: ingress' "${TARGET_ROOT}/.github/workflows/build-and-publish.yml" || {
   echo "[fail] state 012 should publish retained ingress container image"
@@ -301,6 +303,8 @@ mkdir -p "${TARGET_ROOT}/fdc3-intent-interoperability/sail/runtime-images/sail"
 cp "${ROOT}/templates/runtime-image-rebuilds/sail/Dockerfile" "${TARGET_ROOT}/fdc3-intent-interoperability/sail/runtime-images/sail/Dockerfile.compose"
 printf '%s\n' 'services:' '  sail:' '    image: traderx-remediation/sail:014' > "${TARGET_ROOT}/fdc3-intent-interoperability/sail/docker-compose.yml"
 bash "${ROOT}/pipeline/install-generated-ci-assets.sh" 014-fdc3-intent-interoperability "${TARGET_ROOT}"
+cmp "${ROOT}/catalog/security/486/reviewed-states.json" "${TARGET_ROOT}/ci/reviewed-states.json"
+cmp "${ROOT}/pipeline/reviewed_java.py" "${TARGET_ROOT}/ci/reviewed_java.py"
 jq -e '.modules.docker | any(.imageName == "sail" and .directory == "fdc3-intent-interoperability/sail/runtime-images/sail")' "${TARGET_ROOT}/ci/state-metadata.json" >/dev/null
 [[ ! -f "${TARGET_ROOT}/.github/workflows/build-and-publish.yml" ]]
 grep -q 'fdc3-intent-interoperability/sail/runtime-images/sail' "${TARGET_ROOT}/.github/workflows/build-container-images.yml"
@@ -331,6 +335,10 @@ for mapping in '005-postgres-database-replacement:postgres-database-replacement'
     printf '%s\n' '{"name":"excluded-inherited-service"}' > "${local_target}/trade-feed/package.json"
   fi
   bash "${ROOT}/pipeline/install-generated-ci-assets.sh" "${state}" "${local_target}"
+  case "${state}" in
+    005-*|006-*) [[ ! -e "${local_target}/ci/reviewed-states.json" && ! -e "${local_target}/ci/reviewed_java.py" ]] ;;
+    008-*|017-*) cmp "${ROOT}/catalog/security/486/reviewed-states.json" "${local_target}/ci/reviewed-states.json" ;;
+  esac
   if [[ "${state}" == "017-cdm-lifecycle-mapping" ]]; then
     jq -e '.modules.gradle | index("cdm-service") != null' "${local_target}/ci/state-metadata.json" >/dev/null
     jq -e '.modules.node | index("trade-feed") == null' "${local_target}/ci/state-metadata.json" >/dev/null

@@ -1,7 +1,7 @@
 # State 009 scanner decisions for issue #486
 
-TraderX maintainers own these proposed exceptions. Review and merge only for
-`009-order-management-matcher`. Both expire at **2026-12-30 00:00 UTC**.
+TraderX maintainers own this review for `009-order-management-matcher`.
+See the [separate scope review](../486/README.md) for other states. Both rules expire at **2026-12-30 00:00 UTC**.
 Remove them earlier when upstream matching is corrected or the affected
 dependencies change. Recheck the advisories and artifacts before any renewal.
 
@@ -32,7 +32,7 @@ coordinates on December 23. Known vulnerable controls returned advisories.
 This is supporting evidence for package identification only.
 
 The [exact list](java-evidence.csv) contains 20 hash and CVE pairs for 16 libraries.
-The [rule generator](../../../pipeline/state009_java.py) checks both SHA-256
+The [rule generator](../../../pipeline/reviewed_java.py) checks both SHA-256
 and the scanner's SHA-1 selector against nested boot JAR entries. Each job
 receives only rules for matched libraries. CI uses an isolated checkout per
 module and local prepublication uses a separate report directory per module.
@@ -47,7 +47,7 @@ for `account-service`. Use the same Dependency-Check database to compare runs.
 ```bash
 service=account-service
 (cd "$service" && bash gradlew --no-daemon bootJar)
-python3 ci/state009_java.py "$service" "ci/$service.xml"
+python3 ci/reviewed_java.py "$service" "ci/$service.xml"
 dependency-check.sh --project "$service" --scan "$service" --format JSON \
   --out "ci/$service-reports" --suppression "ci/$service.xml" \
   --failOnCVSS 5 --enableRetired --disableCentral
@@ -90,7 +90,9 @@ Run `python3 scripts/test-state009-security.py` and
 
 ## Rollout
 
-Publication and deployment remain pending. After merge, regenerate and publish
-through the normal pipeline and require fresh checks on the exact snapshot.
-Review the raw reports, lock, scanner database age and read-only capacity
-preview before considering a fresh start. No scanner failure counts as a pass.
+After #546, [snapshot b8c9686a](https://github.com/finos/traderX/commit/b8c9686a44d48534c895e0d4e74d6895219d12fc)
+passed its generated checks. The [fresh deployment](https://github.com/finos/traderX/actions/runs/51271087723)
+on December 23 verified all 19 images without break-glass. The
+[storage check](https://github.com/finos/traderX/actions/runs/51271895821)
+confirmed the reserve. Future snapshots still require fresh checks, evidence
+and a capacity review before any reset.

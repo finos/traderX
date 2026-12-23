@@ -158,8 +158,8 @@
           "sha256": "ee5fc68e724c4bdba38db9d96d9c661d4e736e4be7001ae44d2fbbaa52159514"
         },
         "tar": {
-          "version": "7.5.24",
-          "sha256": "c6720e7bb10839d1bc01261741b12ec0e5f46d16f15f5e5691ce6bae561d85f6"
+          "version": "8.1.12",
+          "sha256": "002aba3677e222829f8f3800e537bce7259a95ff0f6c7e2e9a300eaccf9669a0"
         }
       },
       "grafana": {

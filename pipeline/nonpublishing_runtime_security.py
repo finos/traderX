@@ -10,6 +10,7 @@ import subprocess
 import uuid
 
 from runtime_image_security import (DIGEST, SHA, UTC, command, policy_settings, fresh,
+    reviewed_grafana, grafana_recipe, executable_digest,
     database_age_limit, classify_scan, resolve_image, canonical_inventory, kubernetes_inventory)
 
 
@@ -77,21 +78,25 @@ def scan(scanner, reference, output, index_image, disposition=None, local=False)
             output.with_suffix('.cleanup-warning.txt').write_text(container)
 
 
-def local_disposition(root, module, state_id):
-    # A rebuilt image may inherit source-confirmed findings only for the exact
-    # approved recipe. The current immutable image ID is still checked separately.
-    path = root / 'ci/grafana-rebuild-fixed-findings.json'
-    if module['imageName'] != 'grafana' or not path.is_file():
-        return '', None
-    disposition = read(path)
-    if state_id not in disposition.get('state_ids', []):
-        return '', None
-    recipe = disposition['local_recipe']
-    dockerfile = confined(root, Path(module['directory']) / module['dockerfile'])
-    digest = 'sha256:' + hashlib.sha256(dockerfile.read_bytes()).hexdigest()
-    if recipe['imageName'] != module['imageName'] or digest != recipe['dockerfile_sha256']:
-        raise ValueError('finding disposition does not match the exact local recipe')
-    return disposition['image'], disposition
+def local_disposition(root, record, *, measure=False):
+    """Measure once on the build runner, then replay proof against the raw scan."""
+    module = record['module']
+    if root is None or module['imageName'] != 'grafana':
+        return None
+    policy = reviewed_grafana(root, record['state'], 'local')
+    if not policy:
+        return None
+    image_id = record['image_id']
+    confined(root, policy['recipe'])
+    proof = grafana_recipe(policy, module, root)
+    proof.update(image_id=image_id, snapshot=record['snapshot'], state=record['state'])
+    if measure:
+        if executable_digest(image_id, policy['binary']) != policy['binary_sha256']:
+            raise ValueError('unreviewed Grafana executable')
+        record['grafana_proof'] = proof
+    elif record.get('grafana_proof') != proof:
+        raise ValueError('missing or mismatched local Grafana evidence')
+    return dict(policy, image=image_id)
 
 
 def module_record(root, metadata, module_name, reports, policy, expected):
@@ -101,10 +106,14 @@ def module_record(root, metadata, module_name, reports, policy, expected):
     if not DIGEST.fullmatch(image_id) or inspected['Os'] != 'linux' or inspected['Architecture'] != 'amd64':
         raise ValueError('local build image lacks supported immutable configuration identity')
     scanner, db = databases(root, reports, policy)
-    index_image, disposition = local_disposition(root, module, metadata['stateId'])
-    status, _ = scan(scanner, image_id, reports / 'scan.json', index_image, disposition, local=True)
+    status, raw = scan(scanner, image_id, reports / 'scan.json', image_id, local=True)
     record = dict(expected, module=module, image_id=image_id, platform='linux/amd64',
-                  scanner=policy['runtimeImageScanner'], databases=db, scanned_at=dt.datetime.now(UTC).isoformat(), **status)
+                  scanner=policy['runtimeImageScanner'], databases=db, scanned_at=dt.datetime.now(UTC).isoformat())
+    if status['high']:
+        disposition = local_disposition(root, record, measure=True)
+        if disposition:
+            status = classify_scan(raw, 1, image_id, disposition)
+    record.update(status)
     write(reports / 'local-image.json', record)
     if status['status'] != 'success':
         raise ValueError('local image scan blocked')
@@ -134,8 +143,8 @@ def validate_modules(artifacts, metadata, expected, policy, root=None):
             if not DIGEST.fullmatch(data.get('metadata_sha256', '')):
                 raise ValueError('missing local database identity')
         raw = read(path.parent / 'scan.json')
-        index_image, disposition = local_disposition(root, modules[name], metadata['stateId']) if root is not None else ('', None)
-        status = classify_scan(raw, 0, index_image, disposition)
+        disposition = local_disposition(root, record) if record.get('fixed_findings') else None
+        status = classify_scan(raw, 0, record['image_id'], disposition)
         if (raw['Metadata'].get('ImageID') != record['image_id']
                 or raw['Metadata'].get('ImageConfig', {}).get('architecture') != 'amd64'
                 or raw['Metadata'].get('ImageConfig', {}).get('os') != 'linux' or status['status'] != 'success'
@@ -243,7 +252,6 @@ def main():
         write(args.reports / 'inventory.json', entries)
         scanner, db = databases(root, args.reports, policy)
         local = {local_reference(r): r for r in records.values()}
-        disposition = read(root / 'ci/state-009-grafana-fixed-findings.json')
         for i, entry in enumerate(entries):
             record = dict(entry, status='error')
             try:
@@ -253,7 +261,7 @@ def main():
                     if entry['source'].startswith('local-build/'):
                         raise ValueError('runtime local alias has no independent build scan')
                     record.update(resolve_image(entry['source'], 'linux/amd64'))
-                    status, _ = scan(scanner, record['image'], args.reports / f'{i}.json', record['index_image'], disposition)
+                    status, _ = scan(scanner, record['image'], args.reports / f'{i}.json', record['index_image'])
                     record.update(status)
             except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError) as exc:
                 record['error'] = str(exc)
