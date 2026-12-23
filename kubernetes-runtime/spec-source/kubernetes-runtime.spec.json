@@ -8,14 +8,14 @@
     },
     "edge": {
       "serviceName": "edge-proxy",
-      "image": "traderx-remediation/edge-proxy:011",
+      "image": "traderx-remediation/edge-proxy:012",
       "containerPort": 8080
     }
   },
   "components": [
     {
       "name": "database",
-      "image": "traderx-remediation/postgres:011",
+      "image": "traderx-remediation/postgres:012",
       "replicas": 1,
       "ports": [
         {
