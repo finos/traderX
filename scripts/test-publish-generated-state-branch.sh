@@ -38,6 +38,9 @@ make_state_012_fixture() {
   touch "${fixture_root}/conformance/state-009/fresh-init.sql" "${fixture_root}/conformance/state-009/legacy-orderbook.sql"
   mkdir -p "${fixture_root}/ci"
   printf '{}\n' > "${fixture_root}/ci/state-metadata.json"
+  cp "${ROOT}/pipeline/reviewed_java.py" "${ROOT}/catalog/security/009/java-evidence.csv" \
+    "${ROOT}/catalog/security/486/reviewed-states.json" \
+    "${ROOT}/catalog/security/state-009-grafana-fixed-findings.json" "${fixture_root}/ci/"
   cp "${ROOT}/pipeline/build-test-generated-snapshot.sh" "${fixture_root}/ci/build-test-generated-snapshot.sh"
   touch "${fixture_root}/api-explorer/Dockerfile"
   cat > "${fixture_root}/kubernetes-runtime/build-plan.json" <<EOF

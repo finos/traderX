@@ -1,0 +1,9 @@
+State,Snapshot,Mode,Original platform digest or local image ID,GitHub job
+007,bc93725007d7c2a31165a58cd12022a21aa1db44,published,ghcr.io/finos/traderx-c1/grafana@sha256:9b45cf66af086bac95be6f4a1a6744de20207260007c465966ba6e1f500dfcb0,https://github.com/finos/traderX/actions/runs/51262506290/job/158352550631
+008,b2cb187289581511349e8bc1316f4ad6a21e4db2,local,sha256:92ef1b0f8e0306557bf138b7c9e723369523e4c1a71dd55a5703dcf90a46547e,https://github.com/finos/traderX/actions/runs/51262507203/job/158347717186
+010,adb975a39f3b67229155d92a14ddadd88d79eb4d,local,sha256:4e98c8a830d2984fae77d8fe20f862cb92fe7d4f5d8e245ada175cb2cc354e08,https://github.com/finos/traderX/actions/runs/51263940848/job/158352383730
+011,0535f67b2fea5a31a4bcd07dc9cd26d67bf5d147,local,sha256:3c34458b9f80a90cef83cec86e1f979d3a53fbbdc7128fb2cfba8082c293d556,https://github.com/finos/traderX/actions/runs/51263942389/job/158352387647
+012,93095d57abe769202a228ad1b1d3802677e6ef38,published,ghcr.io/finos/traderx-c3/grafana@sha256:1531a82ecfc432866ae668ae9ac3cc980398682a713ec4a74f22b4815b198934,https://github.com/finos/traderX/actions/runs/51263940405/job/158357587095
+013,cea8169b3af78bbac5ffb25f92a1580b8d3614f3,local,sha256:4965bb44fa3dcb415a8160f72833f6935c3f4934be8b4114f40d8933c1acbe0b,https://github.com/finos/traderX/actions/runs/51263939712/job/158352379559
+014,52f8751e1357a81988635d179abc6f5c019d90d8,local,sha256:03221166054b90d13ab3ceaab25401cf9308f3bc0e45b707d8e8e7a7bcfc1b28,https://github.com/finos/traderX/actions/runs/51263941233/job/158352385396
+017,fe25fdef1c0ae18295474efdef9782710cd9c710,local,sha256:3ccae099336d2252dcf816f254edf68321c47fae83064296e0903926c13b41c0,https://github.com/finos/traderX/actions/runs/51263939936/job/158352380475

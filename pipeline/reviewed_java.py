@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare Dependency-Check rules only for reviewed libraries in a state 009 build."""
+"""Prepare Dependency-Check rules only for reviewed libraries in a reviewed state build."""
 import csv
 import datetime as dt
 import hashlib
@@ -20,7 +20,14 @@ def prepare(root, module, output, today=None):
     baseline = canonical.read_text()
     state = json.loads((root / 'ci/state-metadata.json').read_text())['stateId']
     today = today or dt.datetime.now(dt.timezone.utc).date()
-    if state != STATE or module not in SERVICES or today >= EXPIRES:
+    services = SERVICES if state == STATE else ()
+    scopes = root / 'ci/reviewed-states.json'
+    if state != STATE and scopes.is_file():
+        review = json.loads(scopes.read_text())
+        if review['expires'] != EXPIRES.isoformat() + 'T00:00:00Z':
+            raise ValueError('reviewed Java expiry differs from the approved window')
+        services = review['states'].get(state, {}).get('java', ())
+    if module not in services or today >= EXPIRES:
         output.write_text(baseline)
         return
 
@@ -46,13 +53,13 @@ def prepare(root, module, output, today=None):
     for name in sorted(matched):
         row = rows[name]
         rule = ET.SubElement(rules, 'suppress', until=EXPIRES.isoformat() + 'Z')
-        ET.SubElement(rule, 'notes').text = (f'TraderX #486 state 009 cross-language match. {name} '
+        ET.SubElement(rule, 'notes').text = (f'TraderX #486 {state} cross-language match. {name} '
                                              f'SHA256 {row["SHA-256"]}. See catalog/security/009.')
         ET.SubElement(rule, 'sha1').text = row['SHA-1']
         for cve in row['Advisories'].split(','):
             ET.SubElement(rule, 'cve').text = cve
     ET.ElementTree(rules).write(output, encoding='utf-8', xml_declaration=True)
-    print(f'{module}: verified {len(matched)} state 009 Java libraries, expires {EXPIRES} UTC')
+    print(f'{module}: verified {len(matched)} {state} Java libraries, expires {EXPIRES} UTC')
 
 
 if __name__ == '__main__':

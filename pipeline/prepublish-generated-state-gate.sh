@@ -356,11 +356,11 @@ run_cve_scan() {
     for module in "${GRADLE_MODULES[@]}"; do
       echo "[step] cve scan (gradle): ${module}"
       local rules="${gradle_suppression}"
-      if [[ "${STATE_ID}" == "009-order-management-matcher" ]]; then
+      if [[ -f "${TARGET_ROOT}/ci/reviewed_java.py" ]]; then
         report_dir="${TARGET_ROOT}/ci/local-security-reports/${module}-gradle"
         mkdir -p "${report_dir}"
         rules="${report_dir}/gradle-cve-ignore-list.xml"
-        python3 "${TARGET_ROOT}/ci/state009_java.py" "${module}" "${rules}"
+        python3 "${TARGET_ROOT}/ci/reviewed_java.py" "${module}" "${rules}"
       fi
       run_dependency_check_local "${module}-gradle" "${TARGET_ROOT}/${module}" "${rules}" "--disableCentral"
     done

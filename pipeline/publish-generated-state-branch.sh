@@ -551,8 +551,11 @@ fi
 
 # Local scanner reports are diagnostic artifacts, not snapshot runtime inputs.
 rm -rf "${SNAPSHOT_DIR}/ci/local-security-reports"
-if [[ "${STATE_ID}" == "009-order-management-matcher" ]]; then
-  cmp "${ROOT}/pipeline/state009_java.py" "${SNAPSHOT_DIR}/ci/state009_java.py"
+if [[ "${STATE_ID}" == "009-order-management-matcher" ]] || jq -e --arg state "${STATE_ID}" '.states | has($state)' "${ROOT}/catalog/security/486/reviewed-states.json" >/dev/null; then
+  if [[ "${STATE_ID}" != "009-order-management-matcher" ]]; then
+    cmp "${ROOT}/catalog/security/486/reviewed-states.json" "${SNAPSHOT_DIR}/ci/reviewed-states.json"
+  fi
+  cmp "${ROOT}/pipeline/reviewed_java.py" "${SNAPSHOT_DIR}/ci/reviewed_java.py"
   cmp "${ROOT}/catalog/security/009/java-evidence.csv" "${SNAPSHOT_DIR}/ci/java-evidence.csv"
   cmp "${ROOT}/catalog/security/state-009-grafana-fixed-findings.json" "${SNAPSHOT_DIR}/ci/state-009-grafana-fixed-findings.json"
 fi

@@ -233,6 +233,44 @@ def executable_digest(image, path):
         command('docker', 'rm', '-v', container, timeout=30)
 
 
+def reviewed_grafana(root, state, mode):
+    """Select one reviewed scope. Local images cannot authorize published locks."""
+    path = root / 'ci/state-009-grafana-fixed-findings.json'
+    if not path.is_file():
+        return None
+    base = json.loads(path.read_text())
+    if base.get('state') == state and mode == 'published':
+        return base
+    path = root / 'ci/reviewed-states.json'
+    if not path.is_file():
+        return None
+    review = json.loads(path.read_text())
+    scope = review['states'].get(state, {}).get('grafana')
+    if not scope or scope['mode'] != mode:
+        return None
+    if (base['schema_version'] != 2 or base['issue'] != review['issue']
+            or base['expires'] != review['expires'] or 'image' in base):
+        raise ValueError('Grafana review differs from shared evidence')
+    policy = dict(base, state=state, recipe=scope['recipe'], approval=review['approval'])
+    if mode == 'published':
+        policy.update(key=scope['key'], repository=scope['repository'])
+    else:
+        del policy['repository']
+    return policy
+
+
+def grafana_recipe(policy, module, root):
+    if (module['directory'] + '/' + module['dockerfile'] != policy['recipe']
+            or not policy['installed_version'].endswith('-' + policy['source_commit'][:12])):
+        raise ValueError('unexpected Grafana recipe or Tempo revision')
+    if root is not None:
+        recipe = (root / policy['recipe']).read_bytes()
+        if ('sha256:' + hashlib.sha256(recipe).hexdigest() != policy['recipe_sha256']
+                or recipe.splitlines()[0] != ('FROM ' + policy['base']).encode()):
+            raise ValueError('unreviewed Grafana base or Dockerfile')
+    return {key: policy[key] for key in ('base', 'recipe_sha256', 'binary', 'binary_sha256', 'source_commit')}
+
+
 def grafana_policy(policy, record, metadata, snapshot, *, root=None, host=False):
     """Bind the reviewed recipe and binary to this push's index and platform child.
 
@@ -241,25 +279,17 @@ def grafana_policy(policy, record, metadata, snapshot, *, root=None, host=False)
     """
     if not policy or policy.get('schema_version') != 2:
         return policy
-    if (metadata['stateId'] != policy['state'] or record['key'] != 'compose/grafana'
+    if (metadata['stateId'] != policy['state'] or record['key'] != policy.get('key', 'compose/grafana')
             or record['source'] != policy['repository'] + ':' + snapshot):
         return None
     verify_image_binding(record)
     if (record['platform'] != 'linux/amd64'
-            or any(image_repository(record[k]) != policy['repository'] for k in ('image', 'index_image'))
-            or not policy['installed_version'].endswith('-' + policy['source_commit'][:12])):
+            or any(image_repository(record[k]) != policy['repository'] for k in ('image', 'index_image'))):
         raise ValueError('Grafana image or Tempo revision mismatch')
     module, = [m for m in metadata['modules']['docker'] if m['imageName'] == 'grafana']
-    if module['directory'] + '/' + module['dockerfile'] != policy['recipe']:
-        raise ValueError('unexpected Grafana recipe')
-    proof = {key: policy[key] for key in ('base', 'recipe_sha256', 'binary', 'binary_sha256', 'source_commit')}
+    proof = grafana_recipe(policy, module, root)
     proof.update(image=record['image'], index_image=record['index_image'], snapshot=snapshot)
-    if root is not None:
-        recipe = (root / policy['recipe']).read_bytes()
-        if ('sha256:' + hashlib.sha256(recipe).hexdigest() != policy['recipe_sha256']
-                or recipe.splitlines()[0] != ('FROM ' + policy['base']).encode()):
-            raise ValueError('unreviewed Grafana base or Dockerfile')
-    elif record.get('grafana_proof') != proof:
+    if root is None and record.get('grafana_proof') != proof:
         raise ValueError('missing or mismatched Grafana image evidence')
     if root is not None or host:
         if executable_digest(record['image'], policy['binary']) != policy['binary_sha256']:
@@ -496,8 +526,7 @@ def main():
             data = json.loads(raw)
             fresh(data.get('UpdatedAt'), database_age_limit(policy, name))
             databases[name] = {'UpdatedAt': data['UpdatedAt'], 'metadata_sha256': 'sha256:' + hashlib.sha256(raw).hexdigest()}
-        disposition_file = root / 'ci/state-009-grafana-fixed-findings.json'
-        disposition = json.loads(disposition_file.read_text()) if disposition_file.exists() else None
+        disposition = reviewed_grafana(root, metadata['stateId'], 'published')
         for index, entry in enumerate(entries):
             record = dict(entry, status='error', high=0, critical=0, fixed_findings=[])
             container = 'traderx-security-' + uuid.uuid4().hex
