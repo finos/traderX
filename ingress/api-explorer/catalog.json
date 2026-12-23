@@ -1,6 +1,6 @@
 {
-  "generatedAtUtc": "2026-12-23T09:25:15.806Z",
-  "stateId": "004-containerized-compose-runtime",
+  "generatedAtUtc": "2026-12-23T09:26:02.814Z",
+  "stateId": "005-postgres-database-replacement",
   "mountPath": "/api/docs",
   "pubSubInspectorEnabled": false,
   "services": [
