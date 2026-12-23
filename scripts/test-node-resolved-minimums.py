@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import importlib.util
+import json
 from pathlib import Path
 import unittest
 
@@ -10,6 +11,21 @@ spec.loader.exec_module(minimums)
 
 
 class MinimumTests(unittest.TestCase):
+    def test_catalog_rejects_stale_nested_web_dependencies(self):
+        policy = json.loads((path.parents[1] / 'catalog/dependency-version-targets.json').read_text())['npm']
+        self.assertNotIn('ws', policy['overrides'])
+        for name, stale, fixed in [('ws', '8.21.3', '8.23.0'),
+                                   ('domutils', '3.2.2', '4.1.0'),
+                                   ('domutils', '4.0.2', '4.1.0')]:
+            with self.subTest(name=name, stale=stale):
+                nested = f'node_modules/parent/node_modules/{name}'
+                lock = {'packages': {f'node_modules/{name}': {'version': fixed},
+                                     nested: {'version': stale}}}
+                with self.assertRaisesRegex(ValueError, nested):
+                    minimums.validate(lock, policy['resolvedMinimums'])
+                lock['packages'][nested]['version'] = fixed
+                minimums.validate(lock, policy['resolvedMinimums'])
+
     def test_nested_stale_resolution_is_rejected(self):
         lock = {'packages': {'node_modules/engine.io': {'version': '6.6.13'},
             'node_modules/karma/node_modules/engine.io': {'version': '6.6.12'}}}
