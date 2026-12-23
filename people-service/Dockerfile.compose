@@ -1,0 +1,17 @@
+FROM mcr.microsoft.com/dotnet/sdk:9.0-noble@sha256:eeaa543fc683baaae7389e83786f749add545f68cd2fecff19212f23a3bec58f AS build
+# Canonical base OS security refresh
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY . .
+WORKDIR /src/PeopleService.WebApi
+RUN dotnet publish -c Release -o /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:9.0-noble@sha256:d3c3622111a4f6b380975634fb20dd18b5ecf9b230731017e5eb49ddd765db64
+# Canonical base OS security refresh
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+USER $APP_UID
+WORKDIR /app
+COPY --from=build /app/publish .
+EXPOSE 18089
+ENV PEOPLE_SERVICE_PORT=18089
+ENTRYPOINT ["dotnet", "PeopleService.WebApi.dll"]

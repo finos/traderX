@@ -1,0 +1,10 @@
+# syntax=docker/dockerfile:1.7
+FROM eclipse-temurin:21-jdk-noble@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630
+# Canonical base OS security refresh
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY . .
+RUN --mount=type=cache,target=/root/.gradle,sharing=locked \
+    chmod +x gradlew run.sh && ./gradlew --no-daemon clean build
+EXPOSE 18082 18083 18084
+ENTRYPOINT ["./run.sh"]
