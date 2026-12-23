@@ -1,0 +1,114 @@
+{
+  "issue": "https://github.com/finos/traderX/issues/486",
+  "approval": "Additional scopes for the exact catalog/security/009 evidence. Effective only on merge and regeneration.",
+  "expires": "2026-12-30T00:00:00Z",
+  "states": {
+    "007-observability-lgtm-compose": {
+      "java": [
+        "account-service",
+        "position-service",
+        "trade-processor",
+        "trade-service"
+      ],
+      "grafana": {
+        "recipe": "observability-lgtm-compose/runtime-images/grafana/Dockerfile.compose",
+        "mode": "published",
+        "key": "compose/grafana",
+        "repository": "ghcr.io/finos/traderx-c1/grafana"
+      }
+    },
+    "008-pricing-awareness-market-data": {
+      "java": [
+        "account-service",
+        "position-service",
+        "trade-processor",
+        "trade-service"
+      ],
+      "grafana": {
+        "recipe": "pricing-awareness-market-data/runtime-images/grafana/Dockerfile.compose",
+        "mode": "local"
+      }
+    },
+    "010-kubernetes-runtime": {
+      "java": [
+        "account-service",
+        "order-matcher",
+        "position-service",
+        "trade-processor",
+        "trade-service"
+      ],
+      "grafana": {
+        "recipe": "kubernetes-runtime/runtime-images/grafana/Dockerfile.compose",
+        "mode": "local"
+      }
+    },
+    "011-tilt-kubernetes-dev-loop": {
+      "java": [
+        "account-service",
+        "order-matcher",
+        "position-service",
+        "trade-processor",
+        "trade-service"
+      ],
+      "grafana": {
+        "recipe": "kubernetes-runtime/runtime-images/grafana/Dockerfile.compose",
+        "mode": "local"
+      }
+    },
+    "012-platform-convergence-c3": {
+      "java": [
+        "account-service",
+        "order-matcher",
+        "position-service",
+        "trade-processor",
+        "trade-service"
+      ],
+      "grafana": {
+        "recipe": "kubernetes-runtime/runtime-images/grafana/Dockerfile.compose",
+        "mode": "published",
+        "key": "traderx/Deployment/grafana/spec/template/spec/containers/grafana",
+        "repository": "ghcr.io/finos/traderx-c3/grafana"
+      }
+    },
+    "013-radius-kubernetes-platform": {
+      "java": [
+        "account-service",
+        "order-matcher",
+        "position-service",
+        "trade-processor",
+        "trade-service"
+      ],
+      "grafana": {
+        "recipe": "kubernetes-runtime/runtime-images/grafana/Dockerfile.compose",
+        "mode": "local"
+      }
+    },
+    "014-fdc3-intent-interoperability": {
+      "java": [
+        "account-service",
+        "order-matcher",
+        "position-service",
+        "trade-processor",
+        "trade-service"
+      ],
+      "grafana": {
+        "recipe": "kubernetes-runtime/runtime-images/grafana/Dockerfile.compose",
+        "mode": "local"
+      }
+    },
+    "017-cdm-lifecycle-mapping": {
+      "java": [
+        "account-service",
+        "cdm-service",
+        "order-matcher",
+        "position-service",
+        "trade-processor",
+        "trade-service"
+      ],
+      "grafana": {
+        "recipe": "cdm-lifecycle-mapping/runtime-images/grafana/Dockerfile.compose",
+        "mode": "local"
+      }
+    }
+  }
+}
