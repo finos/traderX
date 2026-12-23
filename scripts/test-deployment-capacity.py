@@ -123,6 +123,9 @@ class MeasuredStorage(unittest.TestCase):
         self.assertEqual(inventory.retained_chains([db, other], {'db'}), {('a',)})
         self.assertFalse(inventory.project_images([container, dict(container, Config={})], [db]))
         self.assertFalse(inventory.project_images([container], [dict(db, RepoTags=['other:latest'])]))
+        labels['com.docker.compose.service'] = 'grafana'
+        self.assertEqual(inventory.project_images([container], [dict(db, RepoDigests=['grafana/grafana@sha256:abc'])]), {'db'})
+        self.assertFalse(inventory.project_images([container], [dict(db, RepoDigests=['grafana/grafana-other@sha256:abc'])]))
         db['GraphDriver']['Data']['UpperDir'] = '/not/a/layer'
         with self.assertRaises(ValueError):
             inventory.exclusive_layers([db], {'db'})

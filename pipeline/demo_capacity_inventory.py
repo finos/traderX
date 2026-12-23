@@ -73,6 +73,11 @@ def fingerprint(parts):
     return hashlib.sha256(json.dumps(parts, separators=(',', ':')).encode()).hexdigest()
 
 
+# Older demos ran the upstream Grafana image directly.
+UPSTREAM = {'grafana': 'grafana/grafana', 'promtail': 'timberio/vector',
+            'otel-collector': 'otel/opentelemetry-collector-contrib', 'nats-broker': 'nats'}
+
+
 def project_images(containers, images):
     """Only current 009 service images with no users outside this Compose project."""
     owners = {}
@@ -90,7 +95,9 @@ def project_images(containers, images):
         service, = users
         repo = 'ghcr.io/finos/traderx-c2/' + service
         refs = (image.get('RepoTags') or []) + (image.get('RepoDigests') or [])
-        if refs and all(ref.startswith((repo + ':', repo + '@')) for ref in refs):
+        repos = {repo, UPSTREAM.get(service, repo)}
+        if (refs and len(image.get('RepoTags') or []) <= 1
+                and all(re.split(r'[:@]', ref, 1)[0] in repos for ref in refs)):
             eligible.add(image['Id'])
     return eligible
 
@@ -144,7 +151,8 @@ def preview_details(containers, images):
     eligible = project_images(containers, images)
     retained = retained_chains(images, eligible)
     preview['retained'] = sorted(map(fingerprint, retained))
-    preview['multiple_tags'] = sum(len(i.get('RepoTags') or []) > 1 for i in images if i['Id'] in eligible)
+    preview['multiple_references'] = sum(len((i.get('RepoDigests') or []) + (i.get('RepoTags') or [])) > 1
+                                         for i in images if i['Id'] in eligible)
     project = [c for c in containers if (c['Config'].get('Labels') or {}).get(
         'com.docker.compose.project') == PROJECT]
     preview['containers'] = len(project)
@@ -152,6 +160,17 @@ def preview_details(containers, images):
     preview['volumes'] = sum(m['Type'] == 'volume' for c in project for m in c['Mounts'])
     preview['retained_services'] = sorted(fingerprint((c['Config']['Labels'].get(
         'com.docker.compose.service'),)) for c in project if c['Image'] not in eligible)
+    preview['project_labels_match'] = all(
+        (c['Config']['Labels'].get('com.docker.compose.oneoff') or '').lower() == 'false' for c in project)
+    m = [m for c in project for m in c['Mounts'] if m['Type'] == 'volume']
+    if m:
+        volumes = json.loads(output('docker', 'volume', 'inspect', *[v['Name'] for v in m]))
+        preview['local_volumes'] = sum(v['Driver'] == 'local' and not v.get('Options') and
+                                      v['Mountpoint'] == '/var/lib/docker/volumes/' + v['Name'] + '/_data'
+                                      for v in volumes)
+        preview['postgres_owned'] = any(
+            v['Name'] == PG_VOLUME and (v.get('Labels') or {}).get('com.docker.compose.project')
+            in {PROJECT, PROJECT + '-ghcr'} for v in volumes)
     return preview
 
 
