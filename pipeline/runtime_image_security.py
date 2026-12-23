@@ -8,6 +8,8 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import tarfile
+import threading
 import uuid
 
 DIGEST = re.compile(r'sha256:[0-9a-f]{64}$')
@@ -196,8 +198,90 @@ def database_age_limit(policy, name):
     return policy['maxJavaDatabaseAgeHours' if name == 'java' else 'maxDatabaseAgeHours']
 
 
+def executable_digest(image, path):
+    """Hash one file from a stopped container without running it or staging it on disk."""
+    container = command('docker', 'create', '--pull=never', '--platform', 'linux/amd64',
+                        '--network', 'none', image).stdout.strip()
+    try:
+        with subprocess.Popen(['docker', 'cp', container + ':/' + path, '-'],
+                              stdout=subprocess.PIPE) as proc:
+            deadline = threading.Timer(120, proc.kill)
+            deadline.start()
+            try:
+                with tarfile.open(fileobj=proc.stdout, mode='r|', bufsize=1024 * 1024) as archive:
+                    member = archive.next()
+                    if not member or not member.isfile() or member.name != Path(path).name:
+                        raise ValueError('missing or unexpected Grafana executable')
+                    digest = hashlib.sha256()
+                    with archive.extractfile(member) as binary:
+                        for chunk in iter(lambda: binary.read(1024 * 1024), b''):
+                            digest.update(chunk)
+                    if archive.next() is not None:
+                        raise ValueError('multiple files in executable proof')
+                while proc.stdout.read(65536):
+                    pass
+                if proc.wait():
+                    raise ValueError('could not read Grafana executable')
+                return 'sha256:' + digest.hexdigest()
+            finally:
+                deadline.cancel()
+                if proc.poll() is None:
+                    proc.kill()
+    except tarfile.TarError as exc:
+        raise ValueError('unreadable Grafana executable archive') from exc
+    finally:
+        command('docker', 'rm', '-v', container, timeout=30)
+
+
+def grafana_policy(policy, record, metadata, snapshot, *, root=None, host=False):
+    """Bind the reviewed recipe and binary to this push's index and platform child.
+
+    CI measures the recipe and binary. Lock verification replays the binding.
+    The host repeats the binary measurement against the actual staged image.
+    """
+    if not policy or policy.get('schema_version') != 2:
+        return policy
+    if (metadata['stateId'] != policy['state'] or record['key'] != 'compose/grafana'
+            or record['source'] != policy['repository'] + ':' + snapshot):
+        return None
+    verify_image_binding(record)
+    if (record['platform'] != 'linux/amd64'
+            or any(image_repository(record[k]) != policy['repository'] for k in ('image', 'index_image'))
+            or not policy['installed_version'].endswith('-' + policy['source_commit'][:12])):
+        raise ValueError('Grafana image or Tempo revision mismatch')
+    module, = [m for m in metadata['modules']['docker'] if m['imageName'] == 'grafana']
+    if module['directory'] + '/' + module['dockerfile'] != policy['recipe']:
+        raise ValueError('unexpected Grafana recipe')
+    proof = {key: policy[key] for key in ('base', 'recipe_sha256', 'binary', 'binary_sha256', 'source_commit')}
+    proof.update(image=record['image'], index_image=record['index_image'], snapshot=snapshot)
+    if root is not None:
+        recipe = (root / policy['recipe']).read_bytes()
+        if ('sha256:' + hashlib.sha256(recipe).hexdigest() != policy['recipe_sha256']
+                or recipe.splitlines()[0] != ('FROM ' + policy['base']).encode()):
+            raise ValueError('unreviewed Grafana base or Dockerfile')
+    elif record.get('grafana_proof') != proof:
+        raise ValueError('missing or mismatched Grafana image evidence')
+    if root is not None or host:
+        if executable_digest(record['image'], policy['binary']) != policy['binary_sha256']:
+            raise ValueError('unreviewed Grafana executable')
+    if root is not None:
+        record['grafana_proof'] = proof
+    return dict(policy, image=record['index_image'])
+
+
+def audit_finding(finding, result, policy):
+    audit = {k: finding.get(k) for k in ('VulnerabilityID', 'PkgName', 'InstalledVersion', 'Severity')}
+    if policy and policy.get('schema_version') == 2:
+        audit.update(Target=result.get('Target'), Type=result.get('Type'))
+    return audit
+
+
 def accepted_disposition(finding, index_image, policy, now=None):
-    if not policy or index_image != policy.get('image'):
+    if not policy or not index_image or index_image != policy.get('image'):
+        return False
+    if policy.get('schema_version') == 2 and (
+            finding.get('Target') != policy['binary'] or finding.get('Type') != 'gobinary'
+            or finding.get('Severity') != 'HIGH'):
         return False
     if policy.get('approved') is not True:
         raise ValueError('unapproved finding disposition')
@@ -227,8 +311,9 @@ def classify_scan(report, returncode, index_image, disposition=None):
                     raise ValueError('malformed finding severity')
                 if finding['Severity'] not in ('HIGH', 'CRITICAL'):
                     continue
-                if kind == 'Vulnerabilities' and accepted_disposition(finding, index_image, disposition):
-                    fixed.append({k: finding.get(k) for k in ('VulnerabilityID', 'PkgName', 'InstalledVersion', 'Severity')})
+                audit = audit_finding(finding, result, disposition)
+                if kind == 'Vulnerabilities' and accepted_disposition(audit, index_image, disposition):
+                    fixed.append(audit)
                 elif finding['Severity'] == 'HIGH':
                     high += 1
                 else:
@@ -362,9 +447,11 @@ def validate_lock(lock, metadata, entries, repository, snapshot, run_id, attempt
         fresh(record.get('scanned_at'), policy['maxEvidenceAgeHours'], now, allow_stale=allow_stale)
         if not isinstance(record.get('fixed_findings'), list):
             raise ValueError('missing disposition audit')
-        for finding in record['fixed_findings']:
-            if not accepted_disposition(finding, record['index_image'], disposition, now):
-                raise ValueError('runtime evidence contains an unauthorized disposition')
+        if record['fixed_findings']:
+            bound = grafana_policy(disposition, record, metadata, snapshot)
+            for finding in record['fixed_findings']:
+                if not accepted_disposition(finding, record['index_image'], bound, now):
+                    raise ValueError('runtime evidence contains an unauthorized disposition')
         seen.add(key)
     return {r['key']: r for r in records}
 
@@ -424,7 +511,13 @@ def main():
                     capture_output=True, text=True, timeout=600)
                 (args.reports / f'{index}.json').write_text(result.stdout)
                 (args.reports / f'{index}.stderr.txt').write_text(result.stderr)
-                record.update(classify_scan(json.loads(result.stdout), result.returncode, record['index_image'], disposition))
+                report = json.loads(result.stdout)
+                status = classify_scan(report, result.returncode, record['index_image'], disposition)
+                if status['high'] and disposition and disposition.get('schema_version') == 2:
+                    bound = grafana_policy(disposition, record, metadata, snapshot, root=root)
+                    if bound:
+                        status = classify_scan(report, result.returncode, record['index_image'], bound)
+                record.update(status)
                 record['scanned_at'] = dt.datetime.now(UTC).isoformat()
             except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError) as exc:
                 record['error'] = str(exc)

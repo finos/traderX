@@ -1,0 +1,26 @@
+{
+  "image": "ghcr.io/finos/traderx-c2/grafana@sha256:34ea6a0d6973c40549d11edb04946d1d3e8f60c110e0d0aa0fbbd4af021e695e",
+  "index": "ghcr.io/finos/traderx-c2/grafana@sha256:b924633a8342e466e74eb80e108dc7e72189a924770cb3e1f93d1993099822d5",
+  "base": "sha256:e93ebb3ad6f7100bd54838cf65a7be2d27cf29e56829baafdb9119e2e43f8f58",
+  "amd64_base": "sha256:2af74d3b9971378905e9dfa8f47d51e63b8849ae7f39dfcf5e0c473ea0b59c32",
+  "layer": "sha256:5470b76548b6c18a481b1c8d1adce50012aaa8e2bd08b6d0800b626ddeeec8db",
+  "checked_later_layers": 7,
+  "binary": "usr/share/grafana/bin/grafana",
+  "binary_sha256": "sha256:78eaee94066a6f5d88cb45f1d33247d2cef8ff9c4d353dbf92b0610663bd8892",
+  "version": "v1.5.1-0.20260427112133-525d1bab07e0",
+  "revision": "525d1bab07e0257b7b9dc73189eaa6b9d32059e8",
+  "fixes": {
+    "CVE-2026-21728": {
+      "fix": "650eb1985a0776789c8564122990f588a742356f",
+      "ahead": 337,
+      "behind": 0,
+      "comparison": "https://github.com/grafana/tempo/compare/650eb1985a0776789c8564122990f588a742356f...525d1bab07e0257b7b9dc73189eaa6b9d32059e8"
+    },
+    "CVE-2026-28377": {
+      "fix": "bb8ca663db34a0980c9758b40d918fda3b4dbec3",
+      "ahead": 218,
+      "behind": 0,
+      "comparison": "https://github.com/grafana/tempo/compare/bb8ca663db34a0980c9758b40d918fda3b4dbec3...525d1bab07e0257b7b9dc73189eaa6b9d32059e8"
+    }
+  }
+}

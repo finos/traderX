@@ -15,7 +15,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from runtime_storage import backup_budget, deployment_margin, bound_runtime_configs, bound_config, deployment_space, check_space, verify_assets
-from runtime_image_security import compose_inventory, validate_lock, policy_settings, timestamp, fresh, database_age_limit
+from runtime_image_security import accepted_disposition as already_fixed, audit_finding, grafana_policy
+from runtime_image_security import compose_inventory, validate_lock, policy_settings, fresh, database_age_limit
 
 
 class InfrastructureScanBlocked(ValueError):
@@ -41,20 +42,6 @@ def pin_services(config, images):
     return config
 
 
-def already_fixed(finding, image, policy, now=None):
-    if not policy or image != policy.get('image'):
-        return False
-    if policy.get('approved') is not True:
-        raise ValueError('fixed-source disposition is not approved')
-    now = now or datetime.datetime.now(datetime.timezone.utc)
-    expiry = timestamp(policy['expires'])
-    if now >= expiry:
-        raise ValueError('fixed-source disposition expired')
-    return (finding.get('PkgName') == policy['package']
-            and finding.get('InstalledVersion') == policy['installed_version']
-            and finding.get('VulnerabilityID') in policy['fixed_findings'])
-
-
 def scanner_mount(cache):
     # Keep temporary registry downloads in the same private area as the databases.
     flags = ['--env', 'TMPDIR=/cache', '--memory=6g'] if cache.parent == Path('/dev/shm') else []
@@ -62,7 +49,7 @@ def scanner_mount(cache):
 
 
 def scan_infrastructure(config, images, reports, policy=None, authorized=None, scanner_image=None, database_ready=False,
-                        cache=None, guard=None):
+                        cache=None, guard=None, deployment=None):
     """Inventory every infrastructure blocker; diagnostic output is not authorization."""
     reports.mkdir(mode=0o700, parents=True, exist_ok=False)
     summary = []
@@ -113,6 +100,12 @@ def scan_infrastructure(config, images, reports, policy=None, authorized=None, s
             report = json.loads(result.stdout)
             if not isinstance(report, dict) or not isinstance(report.get('Results'), list):
                 raise ValueError('missing or malformed scanner results')
+            bound = policy
+            if policy and policy.get('schema_version') == 2:
+                bound = None
+                if authorized is not None and lock['fixed_findings'] and deployment:
+                    bound = grafana_policy(policy, lock, deployment['runtime_metadata'],
+                                           deployment['snapshot'], host=True)
             for target in report['Results']:
                 if not isinstance(target, dict):
                     raise ValueError('malformed scanner target')
@@ -123,9 +116,9 @@ def scan_infrastructure(config, images, reports, policy=None, authorized=None, s
                     if not isinstance(finding, dict) or finding.get('Severity') not in ('UNKNOWN', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'):
                         raise ValueError('malformed vulnerability')
                     if finding['Severity'] in ('HIGH', 'CRITICAL'):
-                        if already_fixed(finding, disposition_image, policy):
-                            entry['fixed_findings'].append({k: finding.get(k) for k in
-                                ('VulnerabilityID', 'PkgName', 'InstalledVersion', 'Severity')})
+                        audit = audit_finding(finding, target, bound)
+                        if already_fixed(audit, disposition_image, bound):
+                            entry['fixed_findings'].append(audit)
                         else:
                             entry[finding['Severity'].lower()] += 1
                 for secret in target.get('Secrets', []):
@@ -137,7 +130,7 @@ def scan_infrastructure(config, images, reports, policy=None, authorized=None, s
             if result.returncode not in (0, 1) or (result.returncode == 1 and not findings and not entry['fixed_findings']):
                 raise ValueError(f'scanner failed with exit code {result.returncode}')
             entry['status'] = 'findings' if findings else 'success'
-        except (OSError, subprocess.SubprocessError, ValueError, TypeError) as exc:
+        except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError) as exc:
             entry['error'] = str(exc)
             if isinstance(exc, subprocess.CalledProcessError):
                 (reports / f'{name}.stderr.txt').write_text(exc.stderr or '')
@@ -424,7 +417,7 @@ def review_runtime_scans(config, record, authorized, settings, policy, reports, 
         try:
             scan_infrastructure(config, record['images'], reports, policy=policy,
                                 authorized=authorized, scanner_image=policy_settings(settings)['runtimeImageScanner']['image'],
-                                database_ready=database_ready, cache=cache, guard=guard)
+                                database_ready=database_ready, cache=cache, guard=guard, deployment=record)
         except InfrastructureScanBlocked:
             issues.append('runtime image scans reported findings or errors')
             if not emergency:

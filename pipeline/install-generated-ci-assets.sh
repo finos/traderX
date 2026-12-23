@@ -374,6 +374,12 @@ for suppression in gradle-cve-ignore-list.xml node-cve-ignore-list.xml dotnet-cv
   fi
 done
 
+if [[ "${STATE_ID}" == "009-order-management-matcher" ]]; then
+  cp "${ROOT}/pipeline/state009_java.py" "${ROOT}/catalog/security/009/java-evidence.csv" "${TARGET_ROOT}/ci/"
+else
+  rm -f "${TARGET_ROOT}/ci/state009_java.py" "${TARGET_ROOT}/ci/java-evidence.csv"
+fi
+
 write_security_workflow() {
   local file_path="$1"
   cat > "${file_path}" <<'EOF'
@@ -554,6 +560,14 @@ EOF
           else
             gradle clean build --no-daemon
           fi
+EOF
+    if [[ "${STATE_ID}" == "009-order-management-matcher" ]]; then
+      cat >> "${file_path}" <<'EOF'
+      - name: Verify state 009 Java libraries before applying scoped rules
+        run: python3 ci/state009_java.py '${{ matrix.module_folder }}' .github/gradle-cve-ignore-list.xml
+EOF
+    fi
+    cat >> "${file_path}" <<'EOF'
       - name: Prepare artifact name
         shell: bash
         run: |
