@@ -3,7 +3,7 @@ import json
 import re
 from dataclasses import dataclass
 
-from demo_capacity_inventory import (PG_VOLUME, PROJECT, STATE_009, output, postgres_bytes,
+from demo_capacity_inventory import (PG_VOLUME, PROJECT, STATE_009, fingerprint, output, postgres_bytes,
                                      project_images, project_inventory, reset_preview)
 
 TARGET = 'demo-advanced.traderx.finos.org'
@@ -34,16 +34,35 @@ def volume_identity(name):
             or volume['Mountpoint'] != '/var/lib/docker/volumes/' + name + '/_data'
             or ((name == PG_VOLUME or owner) and owner not in {PROJECT, PROJECT + '-ghcr'})):
         raise ValueError('unexpected volume ownership or storage')
-    return name, volume['CreatedAt']
+    # Docker's local driver may report a mutable directory timestamp as
+    # CreatedAt. Compare both directory objects, including birth times where
+    # available, without depending on writes made by a clean shutdown.
+    mount = volume['Mountpoint']
+    identity = output('sudo', '-n', 'stat', '-c', '%d:%i:%w', '--', mount.rsplit('/', 1)[0], mount).splitlines()
+    if len(identity) != 2 or not all(re.fullmatch(r'[0-9]+:[1-9][0-9]*:.+', line) for line in identity):
+        raise ValueError('missing volume directory identity')
+    return name, fingerprint((identity, sorted(labels.items())))
 
 
-def targets(services):
+def targets(services, *, snapshot=None, resume=None, preview=False):
     containers, images = project_inventory()
     if not containers:
-        # Allow a retry after teardown and a failed pull, never adopt a detached database.
-        if PG_VOLUME in output('docker', 'volume', 'ls', '-q').split():
+        if PG_VOLUME not in output('docker', 'volume', 'ls', '-q').split():
+            if resume:
+                raise ValueError('detached database no longer present')
+            return Targets((), (), (), 0)
+        if not (preview or resume) or not snapshot or 'database' not in services:
             raise ValueError('detached database requires operator review')
-        return Targets((), (), (), 0)
+        volume = volume_identity(PG_VOLUME)
+        size = postgres_bytes()  # Verify the exact local PostgreSQL 16 data mount.
+        token = fingerprint((TARGET, snapshot, volume, size))
+        if preview:
+            print(f'[recovery] detached 009 PostgreSQL 16 bytes={size} resume_database={token}', flush=True)
+        elif resume != token:
+            raise ValueError('detached database differs from reviewed preview')
+        return Targets((), (), (volume,), 0)
+    if resume:
+        raise ValueError('detached recovery requires an empty container inventory')
     ids, mounts = {}, {}
     for c in containers:
         labels = c['Config'].get('Labels') or {}
@@ -74,9 +93,9 @@ def targets(services):
                    tuple(sorted(mounts.values())), inventory['exclusive_bytes'])
 
 
-def purge(plan, services, check_actual_space):
+def purge(plan, services, check_actual_space, *, snapshot=None, resume=None):
     """Run under the deployment lock. No prune, force, bind deletion or volume wildcard."""
-    if targets(services) != plan:
+    if targets(services, snapshot=snapshot, resume=resume) != plan:
         raise ValueError('demo inventory changed since fresh-start preview')
     if plan.containers:
         output('docker', 'stop', '--time', '30', *plan.containers)
@@ -94,8 +113,8 @@ def purge(plan, services, check_actual_space):
         else:
             output('docker', 'image', 'rm', '--no-prune', image)
     check_actual_space()
-    for name, created in plan.volumes:
-        if volume_identity(name) != (name, created):
+    for name, identity in plan.volumes:
+        if volume_identity(name) != (name, identity):
             raise ValueError('volume identity changed during fresh start')
         output('docker', 'volume', 'rm', name)
     if PG_VOLUME in output('docker', 'volume', 'ls', '-q').split():

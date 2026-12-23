@@ -168,7 +168,8 @@ if __name__ == '__main__':
     if args.fresh_start:
         import demo_reset
         demo_reset.validate_request(record, measured=True)
-        reset = demo_reset.targets({key.removeprefix('compose/') for key in record['runtime_images']})
+        reset = demo_reset.targets({key.removeprefix('compose/') for key in record['runtime_images']},
+                                   snapshot=record['snapshot'], preview=True)
     check(record, json.loads((base / 'layers.json').read_text()), scanner, Path.home() / 'traderx',
           base / 'reports', reset=reset)
     print('[ok] capacity preview passed, no images pulled')

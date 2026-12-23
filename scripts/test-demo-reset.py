@@ -79,8 +79,48 @@ class FreshStart(unittest.TestCase):
                 output.return_value = json.dumps([bad])
                 with self.assertRaises(ValueError):
                     reset.volume_identity(PG)
-            output.return_value = json.dumps([v])
-            self.assertEqual(reset.volume_identity(PG), (PG, 'now'))
+            identity = '8:111:-\n8:112:2026-01-01 23:04:05.000000000 +0000'
+            output.side_effect = [json.dumps([v]), identity, json.dumps([dict(v, CreatedAt='later')]),
+                                  identity, json.dumps([v]), identity.replace('112', '113')]
+            initial = reset.volume_identity(PG)
+            self.assertEqual(initial, reset.volume_identity(PG))
+            self.assertNotEqual(initial, reset.volume_identity(PG))
+
+    def test_detached_recovery_only_for_reviewed_database_and_snapshot(self):
+        sha = 'a' * 40
+        volume = (PG, 'identity')
+        token = reset.fingerprint((reset.TARGET, sha, volume, 42))
+        with patch.object(reset, 'project_inventory', return_value=([], [])) as inventory, patch.object(
+                reset, 'output', return_value=PG + '\nunrelated') as output, patch.object(
+                reset, 'volume_identity', return_value=volume) as identity, patch.object(
+                reset, 'postgres_bytes', return_value=42) as size:
+            plan = reset.targets(['database'], snapshot=sha, preview=True)
+            self.assertEqual(plan, reset.Targets((), (), (volume,), 0))
+            self.assertEqual(plan, reset.targets(['database'], snapshot=sha, resume=token))
+            for other_sha, supplied in [(sha, None), ('b' * 40, token), (sha, 'f' * 64)]:
+                with self.assertRaises(ValueError):
+                    reset.targets(['database'], snapshot=other_sha, resume=supplied)
+            size.return_value = 43
+            with self.assertRaises(ValueError):
+                reset.purge(plan, ['database'], Mock(), snapshot=sha, resume=token)
+            size.return_value = 42
+            identity.return_value = (PG, 'different')
+            with self.assertRaises(ValueError):
+                reset.purge(plan, ['database'], Mock(), snapshot=sha, resume=token)
+            identity.return_value = volume
+            inventory.return_value = ([DB], [])
+            with self.assertRaises(ValueError):
+                reset.targets(['database'], snapshot=sha, resume=token)
+            inventory.return_value = ([], [])
+            output.return_value = 'unrelated'
+            with self.assertRaises(ValueError):
+                reset.targets(['database'], snapshot=sha, resume=token)
+            self.assertFalse(any('rm' in c.args for c in output.call_args_list))
+            output.reset_mock()
+            output.side_effect = [PG + '\nunrelated', '', 'unrelated']
+            reset.purge(plan, ['database'], Mock(), snapshot=sha, resume=token)
+            self.assertEqual([c.args for c in output.call_args_list if 'rm' in c.args],
+                             [('docker', 'volume', 'rm', PG)])
 
     def test_empty_retry_never_adopts_detached_database(self):
         with patch.object(reset, 'project_inventory', return_value=([], [])), patch.object(reset, 'output') as output:
