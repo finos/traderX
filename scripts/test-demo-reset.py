@@ -3,6 +3,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -26,6 +27,22 @@ MOUNT = dict(Type='volume', Name=PG, Destination='/var/lib/postgresql/data')
 DB = dict(Id=CID, Image=IMAGE, Config={'Labels': {reset.LABEL+'project': reset.PROJECT,
           reset.LABEL+'service': 'database', reset.LABEL+'oneoff': 'False'}}, Mounts=[MOUNT])
 PLAN = reset.Targets((CID,), ((IMAGE, (DIGEST,), ()),), ((PG, 'now'),), 2*GIB)
+
+
+class ResetStagingTests(unittest.TestCase):
+    def test_private_work_directory_is_on_the_expected_mount(self):
+        workflow = (ROOT / '.github/workflows/redeploy-live-demo.yml').read_text()
+        start = workflow.index('          remote_base=')
+        end = workflow.index("          trap 'ssh", start)
+        # Exercise the actual shell path selection and validation without SSH.
+        script = 'set -eu\nssh() { echo "${!#}" >&2; echo "$reply"; }\n' + workflow[start:end]
+        for reset, base in [('true', '/home/ec2-user'), ('false', '/tmp')]:
+            path = base + '/traderx-deploy.AbCd0123'
+            for reply in [path, '/other/traderx-deploy.AbCd0123', path + '/..', path + '; echo']:
+                result = subprocess.run(['bash', '-c', script], capture_output=True, text=True,
+                                        env=dict(FRESH_START=reset, TARGET='test', reply=reply))
+                self.assertEqual(result.stderr.strip(), 'mktemp -d ' + base + '/traderx-deploy.XXXXXXXX')
+                self.assertEqual(result.returncode == 0, reply == path)
 
 
 class FreshStart(unittest.TestCase):

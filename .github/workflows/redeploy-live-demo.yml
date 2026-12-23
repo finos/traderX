@@ -136,8 +136,12 @@ jobs:
           RECLAIM_UNUSED_IMAGES: ${{ inputs.reclaim_unused_images }}
         run: |
           set -euo pipefail
-          remote_dir=$(ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes "ec2-user@$TARGET" 'mktemp -d /tmp/traderx-deploy.XXXXXXXX')
-          [[ "$remote_dir" =~ ^/tmp/traderx-deploy\.[a-zA-Z0-9]+$ ]]
+          # /tmp can be tmpfs. Keep reset reports beside the checkout so the
+          # preview and live run both enforce the same single-filesystem budget.
+          remote_base=/tmp
+          if [[ "$FRESH_START" == true ]]; then remote_base=/home/ec2-user; fi
+          remote_dir=$(ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes "ec2-user@$TARGET" "mktemp -d $remote_base/traderx-deploy.XXXXXXXX")
+          [[ "$remote_dir" =~ ^"$remote_base"/traderx-deploy\.[a-zA-Z0-9]{8}$ ]]
           trap 'ssh -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes "ec2-user@$TARGET" "rm -rf $remote_dir"' EXIT
           scp -i ~/.ssh/demo_ec2.pem -o BatchMode=yes -o StrictHostKeyChecking=yes \
             verified-deployment.json pipeline/deploy-verified-snapshot.py pipeline/runtime_image_security.py pipeline/runtime_storage.py pipeline/demo-disk-maintenance.py \
