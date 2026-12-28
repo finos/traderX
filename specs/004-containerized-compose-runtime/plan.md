@@ -18,6 +18,10 @@
 6. Regenerate impacted runtime assets from spec inputs.
 7. Run validation suite in containerized mode and capture evidence.
 
+## Runtime packaging (NFR-328)
+
+Build H2 with the Java 21 JDK and Gradle, then copy the JAR, executable launcher and SQL schema to a Java 21 JRE stage. Copy any future startup dependencies explicitly. Use the slim Alpine Nginx image for compiled Angular assets. Keep the official Node images for Node services to avoid maintaining a custom runtime.
+
 ## Validation
 
 - State-specific container runtime smoke tests.

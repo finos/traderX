@@ -13,6 +13,12 @@ Primary intent:
 - preserve approved functional behavior,
 - document runtime NFR changes explicitly in spec artifacts.
 
+## Learning objective: Build versus runtime
+
+Explain which tools and files a service needs to build and which it needs to run. Start with a maintained runtime image and keep build-only tools out of the final stage when the separation is straightforward. Favor a clear build over the smallest possible image.
+
+Compare H2 and Angular. Gradle builds the database JAR, but Java runs it. Node builds the UI, but Nginx serves it. For services that actually run JavaScript, keep the official Node runtime.
+
 Implemented architecture artifacts:
 
 - `system/architecture.model.json` + generated `system/architecture.md`

@@ -2370,16 +2370,22 @@ index 0000000..f3c1e53
 +.gradle/
 diff --git a/database/Dockerfile.compose b/database/Dockerfile.compose
 new file mode 100644
-index 0000000..1b10344
+index 0000000..5b403fb
 --- /dev/null
 +++ b/database/Dockerfile.compose
-@@ -0,0 +1,8 @@
+@@ -0,0 +1,14 @@
 +# syntax=docker/dockerfile:1.7
-+FROM eclipse-temurin:21-jdk
++FROM eclipse-temurin:21-jdk AS build
 +WORKDIR /app
 +COPY . .
 +RUN --mount=type=cache,target=/root/.gradle,sharing=locked \
-+    chmod +x gradlew run.sh && ./gradlew --no-daemon clean build
++    chmod +x gradlew && ./gradlew --no-daemon clean build
++
++FROM eclipse-temurin:21-jre
++WORKDIR /app
++COPY --from=build /app/build/libs/database-specfirst.jar ./build/libs/database-specfirst.jar
++COPY --chmod=755 run.sh ./
++COPY initialSchema.sql ./
 +EXPOSE 18082 18083 18084
 +ENTRYPOINT ["./run.sh"]
 diff --git a/database/README.md b/database/README.md
@@ -17358,7 +17364,7 @@ index 0000000..4cc7b01
 \ No newline at end of file
 diff --git a/web-front-end/angular/Dockerfile.compose b/web-front-end/angular/Dockerfile.compose
 new file mode 100644
-index 0000000..feb3af7
+index 0000000..51d0ecd
 --- /dev/null
 +++ b/web-front-end/angular/Dockerfile.compose
 @@ -0,0 +1,51 @@
@@ -17376,7 +17382,7 @@ index 0000000..feb3af7
 +RUN npm run build
 +
 +# Production stage with minimal nginx
-+FROM nginx:alpine
++FROM nginx:alpine-slim
 +
 +# Remove default nginx configuration
 +RUN rm /etc/nginx/conf.d/default.conf
@@ -17415,7 +17421,7 @@ index 0000000..feb3af7
 +CMD ["nginx", "-g", "daemon off;"]
 diff --git a/web-front-end/angular/Dockerfile.prod b/web-front-end/angular/Dockerfile.prod
 new file mode 100644
-index 0000000..feb3af7
+index 0000000..51d0ecd
 --- /dev/null
 +++ b/web-front-end/angular/Dockerfile.prod
 @@ -0,0 +1,51 @@
@@ -17433,7 +17439,7 @@ index 0000000..feb3af7
 +RUN npm run build
 +
 +# Production stage with minimal nginx
-+FROM nginx:alpine
++FROM nginx:alpine-slim
 +
 +# Remove default nginx configuration
 +RUN rm /etc/nginx/conf.d/default.conf

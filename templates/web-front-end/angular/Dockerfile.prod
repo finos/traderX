@@ -12,7 +12,7 @@ COPY . .
 RUN npm run build
 
 # Production stage with minimal nginx
-FROM nginx:alpine
+FROM nginx:alpine-slim
 
 # Remove default nginx configuration
 RUN rm /etc/nginx/conf.d/default.conf
