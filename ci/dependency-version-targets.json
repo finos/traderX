@@ -1,0 +1,356 @@
+{
+  "java": {
+    "sourceCompatibility": "21",
+    "plugins": {
+      "org.springframework.boot": "4.0.8",
+      "io.spring.dependency-management": "1.1.7"
+    },
+    "tracing": {
+      "semanticConventions": "1.45.0"
+    },
+    "properties": {
+      "jackson-bom.version": "3.1.7",
+      "tomcat.version": "11.0.30",
+      "jackson-2-bom.version": "2.21.7",
+      "kotlin.version": "2.4.21",
+      "opentelemetry.version": "1.69.1"
+    },
+    "dependencies": {
+      "org.springdoc:springdoc-openapi-starter-webmvc-api": "3.0.3",
+      "org.apache.logging.log4j:log4j-api": "2.26.1",
+      "org.apache.logging.log4j:log4j-to-slf4j": "2.26.1",
+      "ch.qos.logback:logback-core": "1.6.10",
+      "ch.qos.logback:logback-classic": "1.6.10",
+      "org.apache.commons:commons-lang3": "3.20.0",
+      "org.jetbrains.kotlin:kotlin-stdlib": "2.4.21",
+      "org.json:json": "20261213",
+      "com.squareup.okhttp3:okhttp": "4.12.1"
+    },
+    "optionalDependencies": {
+      "io.nats:jnats": "2.27.0"
+    }
+  },
+  "gradleWrapper": {
+    "distributionVersion": "8.14.9",
+    "distributionSha256Sum": "a74b0d619ee5e00f660528209c00d653b176ff2bdd98f449573c5817c74cb8ff"
+  },
+  "docker": {
+    "images": {
+      "nats": "2.14.11-scratch"
+    },
+    "runtimeImages": {
+      "reference-data": "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
+      "trade-feed": "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
+      "price-publisher": "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
+      "people-service": "mcr.microsoft.com/dotnet/aspnet:9.0-noble@sha256:d3c3622111a4f6b380975634fb20dd18b5ecf9b230731017e5eb49ddd765db64"
+    },
+    "infrastructure": {
+      "loki": {
+        "image": "grafana/loki:3.7.9@sha256:0db216b630ae1f348a1584c67f3cead8b4c1fc839169a39501db664744158e28",
+        "recipe": "loki"
+      },
+      "tempo": {
+        "image": "grafana/tempo:3.1.1@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044",
+        "recipe": "tempo"
+      },
+      "blackbox-exporter": {
+        "image": "prom/blackbox-exporter:v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13",
+        "recipe": "blackbox-exporter"
+      },
+      "prometheus": {
+        "image": "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06",
+        "recipe": "prometheus"
+      },
+      "database": {
+        "image": "postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93",
+        "recipe": "postgres"
+      },
+      "grafana": {
+        "image": "grafana/grafana:12.4.18-ubuntu@sha256:e93ebb3ad6f7100bd54838cf65a7be2d27cf29e56829baafdb9119e2e43f8f58",
+        "recipe": "grafana"
+      },
+      "otel-collector": {
+        "image": "otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0"
+      },
+      "promtail": {
+        "image": "timberio/vector:0.61.0-distroless-static@sha256:6901c28cc86ed3d41880198dad12ba7b6df83efdf9c61c0c175d23980689a16f"
+      },
+      "nats-broker": {
+        "image": "nats:2.14.11-scratch@sha256:e8189cd87edf1ba6729298689caa54b709c8f466f2efcab08adc426fb85e9c89"
+      },
+      "edge-proxy": {
+        "image": "nginx:alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865",
+        "recipe": "edge-proxy"
+      },
+      "sail": {
+        "image": "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
+        "recipe": "sail"
+      }
+    },
+    "rebuilds": {
+      "loki": {
+        "baseImage": "grafana/loki:3.7.9@sha256:0db216b630ae1f348a1584c67f3cead8b4c1fc839169a39501db664744158e28",
+        "sourceRepository": "https://github.com/grafana/loki.git",
+        "sourceCommit": "d3b4a2f76bfc5625abee7ceb00b8896fa3c31549",
+        "goDependencies": [
+          "golang.org/x/net@v0.64.0",
+          "github.com/go-openapi/swag/yamlutils@v0.27.1",
+          "github.com/klauspost/compress@v1.20.2"
+        ]
+      },
+      "postgres": {
+        "baseImage": "postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93",
+        "sourceRepository": "https://github.com/tianon/gosu.git",
+        "sourceCommit": "29b939aa5bd4dc588af765b8248f6e39150d2565"
+      },
+      "tempo": {
+        "baseImage": "grafana/tempo:3.1.1@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044",
+        "sourceRepository": "https://github.com/grafana/tempo.git",
+        "sourceCommit": "9db7df79d2af105a90d96484e6403e1fda0d011e",
+        "goDependencies": [
+          "golang.org/x/net@v0.64.0",
+          "github.com/go-jose/go-jose/v4@v4.1.6",
+          "go.opentelemetry.io/collector/config/configgrpc@v1.71.0",
+          "go.opentelemetry.io/collector/config/confighttp@v1.71.0",
+          "go.opentelemetry.io/collector/confmap/xconfmap@v0.165.0",
+          "github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor@v0.165.0",
+          "github.com/open-telemetry/opentelemetry-collector-contrib/pkg/ottl@v1.4.1",
+          "go.opentelemetry.io/collector/service@v0.165.0",
+          "go.opentelemetry.io/collector/receiver/otlpreceiver@v0.165.0",
+          "github.com/open-telemetry/opentelemetry-collector-contrib/exporter/zipkinexporter@v0.165.0",
+          "github.com/open-telemetry/opentelemetry-collector-contrib/pkg/sampling@v0.165.0",
+          "github.com/open-telemetry/opentelemetry-collector-contrib/pkg/translator/jaeger@v0.165.0",
+          "github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor@v0.165.0",
+          "github.com/open-telemetry/opentelemetry-collector-contrib/processor/spanpruningprocessor@v0.165.0",
+          "github.com/open-telemetry/opentelemetry-collector-contrib/receiver/jaegerreceiver@v0.165.0",
+          "github.com/open-telemetry/opentelemetry-collector-contrib/receiver/kafkareceiver@v0.165.0",
+          "github.com/open-telemetry/opentelemetry-collector-contrib/receiver/zipkinreceiver@v0.165.0",
+          "go.opentelemetry.io/collector/exporter/otlpexporter@v0.165.0",
+          "go.opentelemetry.io/collector/exporter/otlphttpexporter@v0.165.0"
+        ],
+        "sourceTag": "v3.1.1",
+        "version": "3.1.1"
+      },
+      "blackbox-exporter": {
+        "baseImage": "prom/blackbox-exporter:v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13",
+        "sourceRepository": "https://github.com/prometheus/blackbox_exporter.git",
+        "sourceCommit": "ad91668339ca265f460c23fc422a27ba6d788db9",
+        "goDependencies": [
+          "golang.org/x/net@v0.64.0"
+        ]
+      },
+      "prometheus": {
+        "baseImage": "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06",
+        "sourceRepository": "https://github.com/prometheus/prometheus.git",
+        "sourceCommit": "e2e28adeee2c5883d000fc82aca6008cfbf7e96d",
+        "goDependencies": [
+          "golang.org/x/net@v0.64.0"
+        ],
+        "sourceTag": "v3.16.0",
+        "version": "3.16.0",
+        "uiArchive": "https://github.com/prometheus/prometheus/releases/download/v3.16.0/prometheus-web-ui-3.16.0.tar.gz",
+        "uiArchiveSha256": "000a45231f6dd22a5703218aad3ee11da125c8a44d1824a27670416c07531001"
+      },
+      "sail": {
+        "baseImage": "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
+        "npm": {
+          "version": "11.21.3",
+          "sha256": "ee5fc68e724c4bdba38db9d96d9c661d4e736e4be7001ae44d2fbbaa52159514"
+        },
+        "tar": {
+          "version": "8.1.12",
+          "sha256": "002aba3677e222829f8f3800e537bce7259a95ff0f6c7e2e9a300eaccf9669a0"
+        }
+      },
+      "grafana": {
+        "baseImage": "grafana/grafana:12.4.18-ubuntu@sha256:e93ebb3ad6f7100bd54838cf65a7be2d27cf29e56829baafdb9119e2e43f8f58"
+      },
+      "edge-proxy": {
+        "baseImage": "nginx:alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
+      }
+    },
+    "buildImages": {
+      "go": "golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa"
+    },
+    "baseImages": {
+      "node:24-alpine": "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
+      "node:24-bookworm-slim": "node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202",
+      "nginx:alpine": "nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8",
+      "nginx:alpine-slim": "nginx:alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865",
+      "eclipse-temurin:21-jdk": "eclipse-temurin:21-jdk-noble@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630",
+      "eclipse-temurin:21-jre": "eclipse-temurin:21-jre-noble@sha256:24993b031606539deb2743c4623a63285995177fcabbf8f99378a241dddab5f7",
+      "mcr.microsoft.com/dotnet/sdk:9.0": "mcr.microsoft.com/dotnet/sdk:9.0-noble@sha256:eeaa543fc683baaae7389e83786f749add545f68cd2fecff19212f23a3bec58f",
+      "mcr.microsoft.com/dotnet/aspnet:9.0-noble-chiseled-extra": "mcr.microsoft.com/dotnet/aspnet:9.0-noble@sha256:d3c3622111a4f6b380975634fb20dd18b5ecf9b230731017e5eb49ddd765db64",
+      "nginx:1.27-alpine": "nginx:alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865",
+      "node:24-bookworm": "node:24-bookworm@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f",
+      "mcr.microsoft.com/dotnet/aspnet:9.0-noble": "mcr.microsoft.com/dotnet/aspnet:9.0-noble@sha256:d3c3622111a4f6b380975634fb20dd18b5ecf9b230731017e5eb49ddd765db64"
+    },
+    "baseImageRefresh": {
+      "nginx:alpine": "apk upgrade --no-cache",
+      "mcr.microsoft.com/dotnet/sdk:9.0-noble": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*",
+      "nginx:alpine-slim": "apk upgrade --no-cache",
+      "mcr.microsoft.com/dotnet/aspnet:9.0-noble": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*",
+      "eclipse-temurin:21-jdk-noble": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*",
+      "eclipse-temurin:21-jre-noble": "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*"
+    }
+  },
+  "npm": {
+    "dependencies": {
+      "jasmine-core": "~5.13.0",
+      "@angular/animations": "^20.3.35",
+      "@angular/common": "^20.3.35",
+      "@angular/compiler": "^20.3.35",
+      "@angular/core": "^20.3.35",
+      "@angular/forms": "^20.3.35",
+      "@angular/platform-browser": "^20.3.35",
+      "@angular/platform-browser-dynamic": "^20.3.35",
+      "@angular/router": "^20.3.35",
+      "@angular-devkit/build-angular": "^20.3.35",
+      "@angular/cli": "^20.3.35",
+      "@angular/compiler-cli": "^20.3.35",
+      "@angular/language-service": "^20.3.35",
+      "@types/node": "^22.20.5",
+      "@faker-js/faker": "^10.6.0",
+      "puppeteer": "^25.17.0"
+    },
+    "overrides": {
+      "uuid": "^14.0.0",
+      "vite@7": "7.3.8",
+      "http-proxy-middleware@3": "3.0.11",
+      "websocket-driver": "0.8.3",
+      "tar": "8.1.12",
+      "beasties": "0.5.7"
+    },
+    "resolvedMinimums": {
+      "engine.io": "6.6.13",
+      "http-proxy-middleware@3": "3.0.11",
+      "ws@8": "8.23.0",
+      "domutils": "4.1.0"
+    },
+    "portal": {
+      "dependencies": {
+        "@docusaurus/core": "3.10.2",
+        "@docusaurus/preset-classic": "3.10.2",
+        "@docusaurus/theme-mermaid": "3.10.2"
+      },
+      "overrides": {
+        "serialize-javascript": "7.1.4",
+        "tinypool": "2.2.0",
+        "uuid": "14.0.0",
+        "websocket-driver": "0.8.3",
+        "parse5@7": "8.1.1",
+        "domutils@<4": "$domutils",
+        "css-what": "8.1.0"
+      },
+      "overrideExceptions": {
+        "serialize-javascript": {
+          "owner": "TraderX maintainers",
+          "trackingIssue": 486,
+          "reason": "Current Docusaurus bundler constrains the serializer to vulnerable 6.x.",
+          "removeWhen": "The compatible upstream dependency graph resolves serialize-javascript >=7.1.3 without override."
+        },
+        "tinypool": {
+          "owner": "TraderX maintainers",
+          "trackingIssue": 486,
+          "reason": "Docusaurus 3.10.2 requires tinypool ^1.0.2, which has critical worker-option prototype-pollution findings.",
+          "removeWhen": "Docusaurus resolves patched tinypool >=2.1.2 without override."
+        },
+        "uuid": {
+          "owner": "TraderX maintainers",
+          "trackingIssue": 486,
+          "reason": "Compatible development server dependencies retain older vulnerable uuid versions.",
+          "removeWhen": "All compatible upstream paths resolve uuid >=11.1.1 without override."
+        },
+        "websocket-driver": {
+          "owner": "TraderX maintainers",
+          "trackingIssue": 486,
+          "reason": "Docusaurus development server paths through sockjs and faye-websocket constrain websocket-driver to vulnerable 0.7.x. Pin the patched 0.8.3 release until those upstream ranges advance.",
+          "removeWhen": "All portal upstream paths resolve websocket-driver >=0.8.3 without override."
+        },
+        "parse5@7": {
+          "owner": "TraderX maintainers",
+          "trackingIssue": 534,
+          "reason": "Cheerio, its tree adapter and the streaming parser require parse5 7.x.",
+          "removeWhen": "The upstream dependency resolves a version fixed for GHSA-wp8c-jm64-5g84 without this override."
+        },
+        "domutils@<4": {
+          "owner": "TraderX maintainers",
+          "trackingIssue": 486,
+          "reason": "Cheerio and the portal build tools still select affected domutils 2.x and 3.x releases.",
+          "removeWhen": "Cheerio, css-select and renderkid support domutils 4.1.2 or later without the compatibility exports."
+        },
+        "css-what": {
+          "owner": "TraderX maintainers",
+          "trackingIssue": 486,
+          "reason": "The portal selector engine still resolves css-what 6.x with affected selector parsing and serialization.",
+          "removeWhen": "The portal dependency graph resolves css-what >= 8.1.0 without an override."
+        }
+      },
+      "removedDependencies": [
+        "docusaurus-plugin-openapi-docs",
+        "docusaurus-theme-openapi-docs"
+      ]
+    },
+    "sail": {
+      "sourceCommit": "4990547b06090eee167bbcadf850844e458babd5",
+      "files": [
+        "package.json",
+        "package-lock.json",
+        "packages/common/package.json",
+        "packages/da-impl/package.json",
+        "packages/web/package.json"
+      ],
+      "dependencies": {
+        "pm2": "^7.1.2"
+      },
+      "excludedWorkspaces": [
+        "packages/electron"
+      ],
+      "removedDependencies": [
+        "electron",
+        "@cucumber/html-formatter",
+        "@cucumber/messages"
+      ]
+    },
+    "nodeVersion": "^24.15.0",
+    "browserAssets": {
+      "nats.ws": {
+        "version": "1.30.3",
+        "integrity": "sha512-aM77V2SEc+B6lbxCMZK3qfRy4jg8pmHj+wZzQKDiDIQYhLPj6U2NSHHBex0syj72Ayzl4uR5Lp3aKXTaVLbRpw=="
+      },
+      "swagger-ui": {
+        "version": "5.36.0",
+        "integrity": "sha512-BTV1hKZM3yg02SFmQWpE4QV1PofbY5nrNkMVUTdb3drPRunhb71X+mApRpHwRIavO9Hn/8HYDDE6ztuVTQot5A=="
+      },
+      "dompurify": {
+        "version": "3.5.2",
+        "integrity": "sha512-RvrJuC66vrhoj+qX7KJCM8b4831WYkav0NakRZhnAT283CIBYTfl87wAkqO6r9OPKJDoaNcMexNQRIDW94azOg=="
+      }
+    }
+  },
+  "nuget": {
+    "packages": {
+      "Swashbuckle.AspNetCore": "8.1.4"
+    }
+  },
+  "security": {
+    "runtimeImageScanner": {
+      "image": "aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb",
+      "version": "0.76.2"
+    },
+    "supportedPlatforms": [
+      "linux/amd64"
+    ],
+    "maxEvidenceAgeHours": 24,
+    "maxDatabaseAgeHours": 24,
+    "kubernetesManifestParser": {
+      "package": "PyYAML",
+      "version": "6.0.3"
+    },
+    "kubernetesManifestRenderer": {
+      "version": "v1.37.2",
+      "sha256": "c04487523e7aa7d1493f7808174c899db93d7a9cf57531420cd76b9bd415f8f4"
+    },
+    "maxJavaDatabaseAgeHours": 96
+  }
+}
