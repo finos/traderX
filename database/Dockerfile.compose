@@ -1,10 +1,12 @@
-# syntax=docker/dockerfile:1.7
-FROM eclipse-temurin:21-jdk-noble@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630
-# Canonical base OS security refresh
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
-WORKDIR /app
-COPY . .
-RUN --mount=type=cache,target=/root/.gradle,sharing=locked \
-    chmod +x gradlew run.sh && ./gradlew --no-daemon clean build
-EXPOSE 18082 18083 18084
-ENTRYPOINT ["./run.sh"]
+# Keep PostgreSQL major 16 and the official entrypoint/data layout.
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
+ARG TARGETARCH
+ENV GOMEMLIMIT=512MiB GOMAXPROCS=2
+RUN apk add --no-cache git
+WORKDIR /src
+RUN git init && git remote add origin https://github.com/tianon/gosu.git \
+ && git fetch --depth=1 origin 29b939aa5bd4dc588af765b8248f6e39150d2565 && git checkout --detach FETCH_HEAD
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -o /out/gosu .
+FROM postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+RUN apk upgrade --no-cache
+COPY --from=build /out/gosu /usr/local/bin/gosu
