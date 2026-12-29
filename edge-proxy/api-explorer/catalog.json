@@ -1,6 +1,6 @@
 {
-  "generatedAtUtc": "2026-12-29T06:37:47.002Z",
-  "stateId": "002-edge-proxy-uncontainerized",
+  "generatedAtUtc": "2026-12-29T06:48:01.355Z",
+  "stateId": "003-agentic-harness-foundation",
   "mountPath": "/api/docs",
   "pubSubInspectorEnabled": false,
   "services": [
