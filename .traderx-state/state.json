@@ -1,0 +1,19 @@
+{
+  "stateId": "001-baseline-uncontainerized-parity",
+  "stateTitle": "Simple App - Base Uncontainerized App",
+  "stateStatus": "released",
+  "featurePack": "specs/001-baseline-uncontainerized-parity",
+  "previousStates": [],
+  "nextStates": ["002-edge-proxy-uncontainerized"],
+  "isConvergenceState": false,
+  "convergenceLevel": "none",
+  "lineageRole": "prelude",
+  "dottedParents": [],
+  "previousConvergenceState": "",
+  "nextConvergenceState": "004-containerized-compose-runtime",
+  "sourceBranch": "",
+  "sourceCommit": "a013336ac156859eedaf20d6cfa263baaf7dae99",
+  "generatedAtUtc": "2026-12-29T06:37:11Z",
+  "generationEntryPoint": "bash pipeline/generate-from-spec.sh",
+  "publishTagHint": "generated/001-baseline-uncontainerized-parity/v1"
+}
