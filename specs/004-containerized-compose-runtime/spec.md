@@ -52,6 +52,7 @@
 - NFR-325: Generated deploy-bundle clone defaults for public FINOS generated-state branches SHALL use tokenless repository URLs; token-authenticated clone guidance MAY be documented only as optional for private overlays/forks.
 - NFR-326: Generated runtime env wrappers (`start-env.sh`, `status-env.sh`, `stop-env.sh`, `test-env.sh`) SHALL resolve to the active generated state entrypoints for the emitted state and SHALL NOT remain pinned to legacy parent-state scripts.
 - NFR-327: Component-removal lifecycle contracts for this and later states SHALL be declared in state spec/generation artifacts and enforced during generation so removed component paths and legacy wrapper references are pruned from post-removal states unless explicitly reintroduced by a later approved state spec.
+- NFR-328: The H2 runtime image MUST include the database JAR, startup script and initial schema and MUST run without the JDK compiler, Gradle wrapper or source tree. The production UI MUST serve compiled assets without Node or the Angular build toolchain. Both MUST preserve existing startup commands and ports.
 
 ## Success Criteria
 
@@ -73,6 +74,7 @@
 - SC-316: Generated `runtime/deploy/aws-ec2-compose/` output includes `host-setup-check.sh` and `host-setup-install.sh`, and both scripts support `--dry-run` execution paths.
 - SC-317: For emitted state snapshots, `start-env.sh`, `status-env.sh`, and `stop-env.sh` delegate to scripts matching the active state id/numbered entrypoint lineage for that state.
 - SC-318: State `004+` generation fails if declared-pruned legacy artifacts (for example Node `edge-proxy`) or their forbidden wrapper references persist after generation.
+- SC-319: Build and start State 004 with the documented Compose commands. Verify schema initialization with a seeded account lookup and load a UI route through ingress. Check that the database runtime lacks javac, gradlew and the source tree, and the UI runtime lacks Node and npm.
 
 ## Publishing and deployment acceptance (issue #466)
 
