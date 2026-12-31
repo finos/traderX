@@ -1,0 +1,12 @@
+-- State 009, split branch only. Quantities are mathematical naturals.
+from Prim.Native.Nat use ℕ, ◌%◌, ◌+◌, ◌/◌, ◌≤◌
+
+-- Give the extra share, if any, to the fill.
+abbrev pub fill : ℕ → ℕ
+fill n = n / 2 + n % 2
+
+-- Path ℕ x y states that x equals y.
+-- The two parts sum to n, and the fill is the larger half or equal.
+pub split_policy : (n : ℕ) →
+    Path ℕ (fill n + n / 2) n × (n / 2 ≤ fill n) × (fill n ≤ n / 2 + 1)
+split_policy n = omega

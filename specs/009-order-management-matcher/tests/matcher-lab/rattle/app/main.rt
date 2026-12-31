@@ -1,0 +1,33 @@
+// FR-01309 for positive signed 32-bit inputs. Stage 0 runs without std.
+fn fill(remaining: i32, threshold: i32) -> i32 {
+    if remaining < threshold {
+        remaining
+    } else {
+        remaining / 2 + remaining % 2
+    }
+}
+
+// The process status identifies the first failed check.
+fn main() -> u8 {
+    if fill(999, 1000) != 999 { return 1; }
+    if fill(1000, 1000) != 500 { return 2; }
+    if fill(1001, 1000) != 501 { return 3; }
+    if fill(1201, 1000) != 601 { return 4; }
+    if fill(2147483646, 2147483647) != 2147483646 { return 5; }
+    if fill(2147483646, 1000) != 1073741823 { return 6; }
+    if fill(2147483647, 1000) != 1073741824 { return 7; }
+    if fill(2147483647, 2147483647) != 1073741824 { return 8; }
+
+    let mut r = 1;
+    while r <= 64 {
+        let mut t = 1;
+        while t <= 64 {
+            // The small domain makes the independent rounding formula safe.
+            let expected = if r < t { r } else { (r + 1) / 2 };
+            if fill(r, t) != expected { return 9; }
+            t += 1;
+        }
+        r += 1;
+    }
+    0
+}

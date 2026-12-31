@@ -88,3 +88,13 @@
 ## Disk recovery and prevention
 
 Inherit FR-340–343 and FR-740–742. Live storage migration must back up PostgreSQL, pin existing image IDs and volume identities, validate telemetry configuration before recreation, and verify all volumes remain present. Host maintenance must preserve database volumes, cap the journal at 256 MB/seven days, and run protected cleanup daily.
+
+## Optional matcher research exercise (#561)
+
+The [matcher lab](tests/matcher-lab/README.md) tests the quantity calculation in
+FR-01309 in isolation. Given an eligible automatic fill and a remaining quantity
+and threshold each in 1..2,147,483,647, the expected fill is the full remainder
+below the threshold and half rounded up otherwise. A check must reject wrong
+rounding and wrong boundary behaviour even when quantity is conserved.
+Keep historical observations separate from the expected rule. This exercise
+does not change runtime behaviour or satisfy NFR-01323.

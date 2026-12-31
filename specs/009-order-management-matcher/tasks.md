@@ -32,3 +32,10 @@
 - [x] T940 Recover disk space without deleting volumes or stopping containers.
 - [x] T941 Apply retention and host maintenance, verify database volume identity and public assets.
 - [x] T942 Add external hourly storage and asset checks.
+
+## Optional matcher research exercise (#561)
+
+- [x] T01325 Define the positive integer domain, fixtures, oracle and defect checks.
+- [x] T01326 Exercise the 009 Java calculation and Rust control against the same cases.
+- [x] T01327 Evaluate verification and an agent-oriented toolchain, recording limitations.
+- [x] T01328 Test the minimal Rattle bootstrap and check the split arithmetic in AnTT.
