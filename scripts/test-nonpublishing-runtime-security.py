@@ -197,7 +197,7 @@ class RebuiltGrafanaDisposition(unittest.TestCase):
             review = gate.read(source / '486/reviewed-states.json')
             policy = gate.read(source / 'state-009-grafana-fixed-findings.json')
             # Synthetic test dates keep the negative cases usable after expiry.
-            policy['expires'] = review['expires'] = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)).isoformat()
+            policy['shared_scope_expires'] = review['expires'] = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)).isoformat()
             gate.write(ci / 'reviewed-states.json', review)
             policy_path = ci / 'state-009-grafana-fixed-findings.json'
             gate.write(policy_path, policy)
