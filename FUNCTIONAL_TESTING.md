@@ -1,12 +1,14 @@
 # Functional Testing Guide
 
-State: `009-order-management-matcher`
+State: `010-kubernetes-runtime`
 
 This guide captures intended functional behavior for this generated snapshot branch.
 
 ## What Should Work
 
-- Generated code snapshot for TraderX state transition.
+- Builds on state `009` by moving runtime from Docker Compose to Kubernetes (Kind baseline).
+- Uses in-cluster NGINX edge-proxy as browser/API/WebSocket entrypoint at `http://localhost:8080`.
+- Preserves C2 functional behavior while changing runtime orchestration and deployment model.
 
 ## Suggested Functional Validation
 
@@ -18,18 +20,16 @@ This guide captures intended functional behavior for this generated snapshot bra
 ## Smoke Test Commands
 
 ```bash
-./scripts/test-state-009-order-management-matcher.sh
+ls ./scripts/test-state-*.sh
 ```
-```bash
-./scripts/test-state-009-order-management-matcher.sh --skip-messaging
-./scripts/test-messaging-009-order-management-matcher.sh
-```
+
+Use the script matching this state id when available.
 
 ## Canonical References
 
-- Spec pack: `specs/009-order-management-matcher`
+- Spec pack: `specs/010-kubernetes-runtime`
 - Runtime guide: [RUN_FROM_CLONE.md](./RUN_FROM_CLONE.md)
 - Snapshot learning guide: [LEARNING.md](./LEARNING.md)
 - Snapshot metadata: [STATE.md](./STATE.md)
 - Canonical Getting Started (main): https://github.com/finos/traderX/blob/main/docs/spec-kit/getting-started-with-traderx.md
-- Canonical SpecKit docs (source commit): https://github.com/finos/traderX/tree/643711d72883c3e5886c4f6a71680ac3b0cdd7cf/docs/spec-kit
+- Canonical SpecKit docs (source commit): https://github.com/finos/traderX/tree/cf934b1c7811e0b317b41d989a1f129977c38831/docs/spec-kit
