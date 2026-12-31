@@ -31,8 +31,40 @@ python3 -B check.py python3 java/run.py             # historical mismatch, exit 
 python3 -B check.py python3 java/run.py --ceil-div  # experimental control, exit 0
 ```
 
-This observation is limited to arithmetic after eligibility is assumed.
-It says nothing about whether an order of that size reaches the matcher,
-or about concurrent updates, persistence or booking. Use the
-[service conformance pack](../../conformance/README.md) for its separate
-runtime guarantees.
+## Can the matcher take this path?
+
+In a disposable copy of the [009 test fixture](https://github.com/finos/traderX/blob/543daac8e156933c575fcd97d1a7bc1712043421/order-matcher/src/test/java/finos/traderx/ordermatcher/service/OrderMatcherBehaviorTest.java),
+add this test inside `OrderMatcherBehaviorTest`. Run that class before
+and after substituting the ceiling division in the scratch matcher.
+
+```java
+@Test
+void largestLimitUsesRoundedHalfOnFirstTick() {
+    OrderCreateRequest request = request(OrderType.LIMIT, OrderSide.Buy);
+    request.setLimitPrice(new BigDecimal("100"));
+    request.setQuantity(Integer.MAX_VALUE);
+    OrderResponse order = service.createOrder(request);
+    assertEquals(Integer.MAX_VALUE, order.getRemainingQuantity());
+    verifyNoInteractions(tradeClient);
+    service.onPriceTick("IBM", new BigDecimal("99"));
+    OrderResponse after = service.getOrder(order.getOrderId());
+    ArgumentCaptor<Map> payload = ArgumentCaptor.forClass(Map.class);
+    verify(tradeClient).postForEntity(eq("http://trade"), payload.capture(), eq(Map.class));
+    assertAll(
+        () -> assertEquals(OrderStatus.PARTIALLY_FILLED, after.getStatus()),
+        () -> assertEquals(1073741824, payload.getValue().get("quantity")),
+        () -> assertEquals(1073741824, after.getLastFillQuantity()),
+        () -> assertEquals(1073741823, after.getRemainingQuantity())
+    );
+}
+```
+
+With Java 21, JUnit Platform Console 6.0.3 and Mockito 5.20.0, the
+unmodified service accepted the order and submitted **one** share to
+the mock trade client. All eight existing tests passed and this test
+failed. After changing just the division, all nine tests passed.
+
+The repository, publisher and HTTP client were mocked. This checks the
+service method and outgoing payload. Live ingress, persistence, concurrent
+ticks and booking remain open. See the [service conformance pack](../../conformance/README.md)
+for the separate runtime checks.

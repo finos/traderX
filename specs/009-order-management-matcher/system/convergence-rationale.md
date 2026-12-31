@@ -40,3 +40,12 @@ The matcher has a separate Gradle build. It must use the same JSON-java
 The generated matcher and its descendants keep the existing order envelope,
 pricing subjects and persistence rules. The fresh and legacy PostgreSQL
 regressions cover the order book before and after restart.
+
+## Matcher research at C2
+
+The [optional matcher lab](../tests/matcher-lab/README.md) uses 009 because
+it already has limit orders, partial fills and an observable position.
+Conserving shares can hide a wrong split. Test the exact quantity before
+tracing a fill through the trading workflow. The experiments stay outside
+the generated runtime and leave C2, its toolchains and the NFR-01323
+conformance requirements unchanged.
