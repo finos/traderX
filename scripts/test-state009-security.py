@@ -25,7 +25,7 @@ class JavaScope(unittest.TestCase):
     def test_additional_scopes_match_all_and_only_reviewed_reports(self):
         extra = EVIDENCE.parent / '486'
         scopes = json.loads((extra / 'reviewed-states.json').read_text())
-        self.assertEqual(scopes['expires'], java.EXPIRES.isoformat() + 'T00:00:00Z')
+        self.assertEqual(scopes['expires'], java.PREVIOUS_EXPIRY.isoformat() + 'T00:00:00Z')
         with (extra / 'java-comparison.csv').open() as source:
             reports = {(r['State'], r['Service']) for r in csv.DictReader(source)
                        if r['Matches 009 visible hashes and advisories'] == 'True'}
@@ -52,7 +52,7 @@ class JavaScope(unittest.TestCase):
             row = rows[report['JAR']]
             self.assertEqual(row['SHA-256'], report['SHA-256'])
             self.assertEqual(set(row['Advisories'].split(',')), set(map(str.strip, report['Reported advisories'].split(','))))
-        self.assertEqual(java.EXPIRES, dt.date(2026, 12, 30))
+        self.assertEqual(java.EXPIRES, dt.date(2027, 1, 30))
 
     def test_rules_require_both_hashes_and_expire(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -76,7 +76,7 @@ class JavaScope(unittest.TestCase):
                         java.prepare(root, 'account-service', output, TODAY)
             java.prepare(root, 'account-service', output, TODAY)
             rule, = ET.parse(output).getroot()
-            self.assertEqual(rule.attrib, {'until': '2026-12-30Z'})
+            self.assertEqual(rule.attrib, {'until': '2027-01-30Z'})
             self.assertEqual([e.tag.split('}')[-1] for e in rule], ['notes', 'sha1', 'cve'])
             self.assertEqual((rule[1].text, rule[2].text), (sha1, 'CVE-2026-54285'))
             for module, date in [('account-service', java.EXPIRES), ('database', TODAY)]:
@@ -88,6 +88,9 @@ class JavaScope(unittest.TestCase):
                 state.write_text(json.dumps(dict(stateId=name)))
                 java.prepare(root, 'account-service', output, TODAY)
                 self.assertEqual(len(ET.parse(output).getroot()), 1)
+                java.prepare(root, 'account-service', output, dt.date(2026, 12, 31))
+                expected = 1 if name[:3] in {'007', '008'} else 0
+                self.assertEqual(len(ET.parse(output).getroot()), expected, name)
                 java.prepare(root, 'account-service', output, java.EXPIRES)
                 self.assertEqual(len(ET.parse(output).getroot()), 0)
             state.write_text('{"stateId":"other"}')

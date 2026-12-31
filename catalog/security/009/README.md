@@ -1,7 +1,15 @@
 # State 009 scanner decisions for issue #486
 
 TraderX maintainers own this review for `009-order-management-matcher`.
-See the [separate scope review](../486/README.md) for other states. Both rules expire at **2026-12-30 00:00 UTC**.
+See the [separate scope review](../486/README.md) for other states. The Grafana review expired on 2026-12-30. The Java renewal for 007–009
+expires at **2027-01-30 00:00 UTC**. The other scopes retain their original expiry.
+
+On December 31, 2026, the generated builds from main at `a013336ac`
+matched all 16 entries in [java-evidence.csv](java-evidence.csv) by SHA-256
+and SHA-1 in each of the four reviewed services in 007 and 008 and the five
+in 009. The six advisories below still identify non-Java implementations.
+The renewal keeps the same artifact and advisory pairs. It requires merge
+and regeneration. The original cross-state scope file remains unchanged.
 Remove them earlier when upstream matching is corrected or the affected
 dependencies change. Recheck the advisories and artifacts before any renewal.
 
