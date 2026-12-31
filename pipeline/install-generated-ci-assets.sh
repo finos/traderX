@@ -374,6 +374,20 @@ for suppression in gradle-cve-ignore-list.xml node-cve-ignore-list.xml dotnet-cv
   fi
 done
 
+if [[ "${STATE_ID}" == "017-cdm-lifecycle-mapping" ]]; then
+  # Rebuild from the canonical copy above so repeated installs cannot duplicate rules.
+  python3 - "${TARGET_ROOT}/.github/dotnet-cve-ignore-list.xml" "${ROOT}/catalog/security/017/dotnet-reference-matches.xml" <<'PYTHON'
+import sys
+import xml.etree.ElementTree as ET
+
+baseline, review = sys.argv[1:]
+rules = ET.parse(baseline)
+ET.register_namespace('', rules.getroot().tag[1:].split('}')[0])
+rules.getroot().extend(ET.parse(review).getroot())
+rules.write(baseline, encoding='utf-8', xml_declaration=True)
+PYTHON
+fi
+
 rm -f "${TARGET_ROOT}/ci/state009_java.py" "${TARGET_ROOT}/ci/reviewed-states.json"
 if jq -e --arg state "${STATE_ID}" '.states | has($state)' "${ROOT}/catalog/security/486/reviewed-states.json" >/dev/null; then
   cp "${ROOT}/catalog/security/486/reviewed-states.json" "${TARGET_ROOT}/ci/"
