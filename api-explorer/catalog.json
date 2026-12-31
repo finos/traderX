@@ -1,6 +1,6 @@
 {
-  "generatedAtUtc": "2026-12-31T16:46:01.658Z",
-  "stateId": "012-platform-convergence-c3",
+  "generatedAtUtc": "2026-12-31T16:50:59.415Z",
+  "stateId": "013-radius-kubernetes-platform",
   "mountPath": "/api/docs",
   "pubSubInspectorEnabled": true,
   "services": [
