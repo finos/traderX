@@ -1,11 +1,13 @@
 package finos.traderx.tradeprocessor.model;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
@@ -48,6 +50,15 @@ public class Trade implements Serializable {
 
   @Column(name = "CREATED")
   private Date created;
+
+  /** Order-matcher order id this trade fills; null for direct trades. Always present on the wire. */
+  @JsonInclude(JsonInclude.Include.ALWAYS)
+  @Column(length = 32, name = "ORDERID")
+  private String orderId;
+
+  /** Derived CDM reference ({@code cdm:trade:<id>}); not persisted. */
+  @Transient
+  private String cdmRef;
 
   public String getId() {
     return id;
@@ -119,5 +130,24 @@ public class Trade implements Serializable {
 
   public void setCreated(Date created) {
     this.created = created;
+  }
+
+  public String getOrderId() {
+    return orderId;
+  }
+
+  public void setOrderId(String orderId) {
+    this.orderId = orderId;
+  }
+
+  public String getCdmRef() {
+    if (cdmRef != null) {
+      return cdmRef;
+    }
+    return id == null ? null : "cdm:trade:" + id;
+  }
+
+  public void setCdmRef(String cdmRef) {
+    this.cdmRef = cdmRef;
   }
 }

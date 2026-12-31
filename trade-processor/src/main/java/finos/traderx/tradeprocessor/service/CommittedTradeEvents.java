@@ -15,6 +15,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 final class CommittedTradeEvents {
   private static final Logger log = LoggerFactory.getLogger(CommittedTradeEvents.class);
 
+  static final String BOOKED_TRADES_TOPIC = "/trades/booked";
+
   private CommittedTradeEvents() {}
 
   static void requireTransaction() {
@@ -38,6 +40,8 @@ final class CommittedTradeEvents {
         log.info("Trade booking committed: {}", trade.getId());
         publish(trades, "/accounts/" + trade.getAccountId() + "/trades", trade, trade.getId());
         publish(positions, "/accounts/" + position.getAccountId() + "/positions", position, trade.getId());
+        // Additive global subject for downstream consumers (CDM lifecycle adapter); same best-effort rules.
+        publish(trades, BOOKED_TRADES_TOPIC, trade, trade.getId());
       }
     });
   }

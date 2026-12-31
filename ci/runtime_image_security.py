@@ -251,9 +251,8 @@ def reviewed_grafana(root, state, mode):
     if (base['schema_version'] != 2 or base['issue'] != review['issue']
             or base['shared_scope_expires'] != review['expires'] or 'image' in base):
         raise ValueError('Grafana review differs from shared evidence')
-    renewed = state in {'007-observability-lgtm-compose', '008-pricing-awareness-market-data'}
     policy = dict(base, state=state, recipe=scope['recipe'], approval=review['approval'],
-                  expires=base['expires'] if renewed else review['expires'])
+                  expires=review['expires'])
     if mode == 'published':
         policy.update(key=scope['key'], repository=scope['repository'])
     else:

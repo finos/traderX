@@ -43,8 +43,10 @@ class OrderMatcherBehaviorTest {
         });
         when(tradeClient.postForEntity(anyString(), any(), eq(Map.class)))
             .thenReturn(ResponseEntity.ok(Map.of()));
-        service = new OrderMatcherService(repository, mock(Publisher.class), tradeClient,
-            false, "http://prices", "http://trade", 1000, 1000);
+        // State 017: the matcher also publishes rejections and checks reference data (R77) through
+        // the same RestTemplate; an unstubbed getForEntity answers null, which reads as "exists".
+        service = new OrderMatcherService(repository, mock(Publisher.class), mock(Publisher.class), tradeClient,
+            false, "", "http://prices", "http://trade", "http://ref", "http://acct", 1000, 1000);
     }
 
     private OrderCreateRequest request(OrderType type, OrderSide side) {
@@ -71,8 +73,8 @@ class OrderMatcherBehaviorTest {
         assertEquals(new BigDecimal("150.250"), response.getLastExecutionPrice());
         ArgumentCaptor<Map> payload = ArgumentCaptor.forClass(Map.class);
         verify(tradeClient).postForEntity(eq("http://trade"), payload.capture(), eq(Map.class));
-        assertEquals(Map.of("security", "IBM", "quantity", 10, "accountId", 22214, "side", side.name()),
-            payload.getValue());
+        assertEquals(Map.of("security", "IBM", "quantity", 10, "accountId", 22214, "side", side.name(),
+            "orderId", response.getOrderId()), payload.getValue());
     }
 
     @Test
@@ -88,7 +90,7 @@ class OrderMatcherBehaviorTest {
         assertEquals(10, after.getRemainingQuantity());
         assertNull(after.getLastExecutionPrice());
         assertEquals(updatedAt, after.getUpdatedAt());
-        verifyNoInteractions(tradeClient);
+        verify(tradeClient, never()).postForEntity(anyString(), any(), eq(Map.class));
         verify(repository, never()).save(any());
     }
 
@@ -96,7 +98,7 @@ class OrderMatcherBehaviorTest {
     void queuedMarketFillsOnFirstTick() {
         OrderResponse order = service.createOrder(request(OrderType.MARKET, OrderSide.Buy));
         assertEquals(OrderStatus.NEW, order.getStatus());
-        verifyNoInteractions(tradeClient);
+        verify(tradeClient, never()).postForEntity(anyString(), any(), eq(Map.class));
         service.onPriceTick("IBM", new BigDecimal("151"));
         assertEquals(OrderStatus.FILLED, service.getOrder(order.getOrderId()).getStatus());
         verify(tradeClient).postForEntity(anyString(), any(), eq(Map.class));
@@ -125,7 +127,7 @@ class OrderMatcherBehaviorTest {
         assertEquals(OrderType.LIMIT, order.getOrderType());
         service.onPriceTick("IBM", new BigDecimal("101"));
         assertEquals(OrderStatus.NEW, service.getOrder(order.getOrderId()).getStatus());
-        verifyNoInteractions(tradeClient);
+        verify(tradeClient, never()).postForEntity(anyString(), any(), eq(Map.class));
         service.onPriceTick("IBM", new BigDecimal("99"));
         assertEquals(OrderStatus.FILLED, service.getOrder(order.getOrderId()).getStatus());
     }
@@ -135,7 +137,7 @@ class OrderMatcherBehaviorTest {
         OrderResponse order = partialLimit();
         clearInvocations(tradeClient);
         assertEquals(OrderStatus.CANCELED, service.cancelOrder(order.getOrderId()).getStatus());
-        verifyNoInteractions(tradeClient);
+        verify(tradeClient, never()).postForEntity(anyString(), any(), eq(Map.class));
     }
 
     @Test

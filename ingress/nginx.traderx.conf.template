@@ -93,6 +93,10 @@ server {
         proxy_pass ${ORDER_MATCHER_URL};
     }
 
+    location /cdm-service/ {
+        proxy_pass ${CDM_SERVICE_URL};
+    }
+
     location = /grafana {
         return 301 /grafana/;
     }

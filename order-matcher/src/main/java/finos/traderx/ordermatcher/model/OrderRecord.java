@@ -58,6 +58,10 @@ public class OrderRecord {
     @Column(name = "LastFillQuantity")
     private Integer lastFillQuantity;
 
+    /** State 017: the unfilled remainder at the moment the order was canceled (else null). */
+    @Column(name = "CanceledQuantity")
+    private Integer canceledQuantity;
+
     @PrePersist
     public void prePersist() {
         Instant now = Instant.now();
@@ -182,5 +186,13 @@ public class OrderRecord {
 
     public void setLastFillQuantity(Integer lastFillQuantity) {
         this.lastFillQuantity = lastFillQuantity;
+    }
+
+    public Integer getCanceledQuantity() {
+        return canceledQuantity;
+    }
+
+    public void setCanceledQuantity(Integer canceledQuantity) {
+        this.canceledQuantity = canceledQuantity;
     }
 }

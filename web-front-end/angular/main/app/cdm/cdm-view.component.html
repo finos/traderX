@@ -1,0 +1,411 @@
+<div class="cdm-view-container p-4">
+  <div class="d-flex flex-wrap align-items-baseline gap-3 mb-1">
+    <a class="small" routerLink="/cdm">&larr; CDM overview</a>
+    <h4 class="mb-0">
+      CDM lineage
+      <span class="text-muted">· {{ kind === 'trade' ? 'Trade' : 'Order' }}</span>
+      <code class="cdm-id ms-1">{{ id }}</code>
+    </h4>
+    <code class="cdm-ref" title="TraderX cdmRef">{{ cdmRef }}</code>
+  </div>
+  <div class="text-muted small mb-3" *ngIf="kind === 'trade'; else orderIntro">
+    The trade's FINOS CDM TradeState, then the workflow that produced it: a fill of an order, or a direct trade's
+    own proposed and accepted steps. Every version is validated (cardinality, types, data rules;
+    <code>Qualify_Execution</code> for executions).
+  </div>
+  <ng-template #orderIntro>
+    <div class="text-muted small mb-3">
+      The order is a FINOS CDM proposal answered by the venue; each fill is its own proposed and accepted workflow
+      whose execution produced a trade state, so fills are drawn inside the order, not after it. Every version is
+      validated (cardinality, types, data rules; <code>Qualify_Execution</code> for executions).
+    </div>
+  </ng-template>
+
+  <!-- pending: 404 {"status":"pending"} -->
+  <div *ngIf="state === 'pending' || state === 'pending-timeout'" class="cdm-pending alert alert-info d-flex align-items-center gap-3">
+    <div *ngIf="state === 'pending'" class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></div>
+    <div>
+      <div><strong>CDM record is being built…</strong></div>
+      <div class="small">
+        cdm-service has no CDM object for <code>{{ pendingRef || cdmRef }}</code> yet (the lifecycle adapter has not caught up).
+        <span *ngIf="state === 'pending'">Retrying automatically (attempt {{ pendingAttempts }}).</span>
+        <span *ngIf="state === 'pending-timeout'">Still not available after {{ pendingAttempts - 1 }} retries.</span>
+      </div>
+    </div>
+    <button *ngIf="state === 'pending-timeout'" type="button" class="btn btn-sm btn-outline-primary ms-auto" (click)="retryNow()">Retry</button>
+  </div>
+
+  <div *ngIf="state === 'loading'" class="text-muted">Loading CDM lineage…</div>
+  <div *ngIf="state === 'error'" class="alert alert-danger">{{ errorMessage }}</div>
+
+  <ng-container *ngIf="state === 'ready'">
+    <!-- quantities -->
+    <div class="row g-2 mb-3 cdm-quantities" *ngIf="quantities as q">
+      <div class="col-6 col-md">
+        <div class="cdm-stat"><span class="cdm-stat-label">Status</span><strong class="cdm-status">{{ q.status }}</strong></div>
+      </div>
+      <div class="col-6 col-md" *ngIf="q.instruction !== null">
+        <div class="cdm-stat"><span class="cdm-stat-label">Instructed</span><strong class="cdm-instructed">{{ formatQuantity(q.instruction) }}</strong></div>
+      </div>
+      <div class="col-6 col-md">
+        <div class="cdm-stat"><span class="cdm-stat-label">Executed</span><strong class="cdm-executed">{{ formatQuantity(q.executed) }}</strong></div>
+      </div>
+      <div class="col-6 col-md" *ngIf="q.remaining !== null">
+        <div class="cdm-stat"><span class="cdm-stat-label">Remaining</span><strong class="cdm-remaining">{{ formatQuantity(q.remaining) }}</strong></div>
+      </div>
+      <div class="col-6 col-md" *ngIf="q.canceled !== null">
+        <div class="cdm-stat"><span class="cdm-stat-label">Canceled</span><strong class="cdm-canceled">{{ formatQuantity(q.canceled) }}</strong></div>
+      </div>
+    </div>
+    <div *ngIf="order?.quantityWarning" class="alert alert-warning py-2 px-3">{{ order?.quantityWarning }}</div>
+
+    <div class="cdm-layout">
+      <!-- order: proposal tree -->
+      <section class="cdm-chain-panel" *ngIf="tree as t">
+        <h6 class="cdm-section-title">Lineage</h6>
+        <ol class="cdm-chain">
+          <li class="cdm-chain-step cdm-step-proposal"
+              [class.selected]="!!selected && t.versions.includes(selected)"
+              [class.cdm-step-rejected]="t.approval.approved === false">
+            <span class="cdm-chain-dot" aria-hidden="true"></span>
+            <div class="cdm-chain-body">
+              <div class="cdm-node-head d-flex flex-wrap align-items-center gap-2" (click)="select(t.proposal)">
+                <span class="step-label">Order proposal</span>
+                <span [ngClass]="badgeClass(t.validation?.status)" [title]="validationTitle(t.validation)">{{ t.validation?.status || 'NOT VALIDATED' }}</span>
+                <span class="badge cdm-approval"
+                      [ngClass]="t.approval.approved === true ? 'cdm-approval-approved bg-primary-subtle text-primary-emphasis'
+                        : t.approval.approved === false ? 'cdm-approval-rejected bg-danger-subtle text-danger-emphasis'
+                        : 'cdm-approval-pending bg-secondary-subtle text-secondary-emphasis'"
+                      title="The venue's answer to the proposal (CDM WorkflowStep.approval)">{{ t.approval.text }}</span>
+              </div>
+              <div class="cdm-step-detail cdm-proposal-execution-type" *ngIf="t.executionType">
+                <span class="cdm-k me-1">Execution type</span>
+                <ng-container *ngTemplateOutlet="executionType; context: { $implicit: t.executionType, meaning: t.executionTypeMeaning }"></ng-container>
+              </div>
+              <!-- A rejected proposal without a price may have been a limit order missing one, so it is not called Market. -->
+              <div class="cdm-step-detail cdm-proposal-price" *ngIf="t.priceInstruction && (t.approval.approved !== false || t.priceInstruction === 'Limit')">
+                <span class="cdm-k me-1">Price</span>
+                <ng-container *ngIf="t.priceInstruction === 'Limit'"><code>Limit</code> {{ t.limitPrice | number:'1.2-3' }} USD <em class="text-muted">instructed on the proposal (PriceQuantity.price)</em></ng-container>
+                <ng-container *ngIf="t.priceInstruction === 'Market'"><code>Market</code> <em class="text-muted">no price instructed; each fill's trade carries the price it executed at</em></ng-container>
+              </div>
+
+              <!-- the proposal's own versions -->
+              <ul class="cdm-versions list-unstyled mt-1 mb-0">
+                <li *ngFor="let version of t.versions; trackBy: trackNode" class="cdm-version cdm-node-row"
+                    [class.selected]="version === selected" (click)="select(version, $event)">
+                  <ng-container *ngTemplateOutlet="nodeRow; context: { $implicit: version }"></ng-container>
+                </li>
+              </ul>
+
+              <!-- fills: each its own workflow under the order -->
+              <div class="cdm-fills-title cdm-section-title mt-2 mb-0" *ngIf="t.fills.length">Fills ({{ t.fills.length }})</div>
+              <ol class="cdm-fills list-unstyled mb-0" *ngIf="t.fills.length">
+                <li *ngFor="let fill of t.fills; trackBy: trackFill" class="cdm-fill"
+                    [class.highlight]="fill.highlight" [class.cdm-fill-selected]="fillSelected(fill)">
+                  <div class="cdm-fill-head d-flex flex-wrap align-items-center gap-2">
+                    <span class="cdm-fill-title fw-semibold">{{ fill.title }}</span>
+                    <span [ngClass]="badgeClass(fill.validation?.status)" class="cdm-validation"
+                          [title]="validationTitle(fill.validation)">{{ fill.validation?.status || 'NOT VALIDATED' }}</span>
+                    <span *ngIf="fill.highlight" class="badge text-bg-primary">this trade</span>
+                  </div>
+                  <div class="cdm-step-detail" *ngIf="fill.fill.executionType">
+                    <span class="cdm-k me-1">Execution type</span>
+                    <ng-container *ngTemplateOutlet="executionType; context: { $implicit: fill.fill.executionType, meaning: fill.fill.executionTypeMeaning }"></ng-container>
+                  </div>
+                  <div class="cdm-fill-trade-state cdm-node-row d-flex flex-wrap align-items-center gap-2 small" *ngIf="fill.tradeState as ts; else noTradeState"
+                       [class.selected]="ts === selected" (click)="select(ts, $event)">
+                    <span class="cdm-k">Trade state</span>
+                    <a [routerLink]="['/cdm', 'trade', fill.fill.tradeId]" (click)="$event.stopPropagation()" title="Open the trade page"><code>{{ fill.fill.tradeId }}</code></a>
+                    <span *ngIf="fill.fill.tradeState?.positionState" class="text-muted">({{ fill.fill.tradeState?.positionState }})</span>
+                    <span [ngClass]="badgeClass(ts.validation?.status)" class="cdm-validation" [title]="validationTitle(ts.validation)"
+                          (click)="toggleMessages(ts, $event)">{{ ts.validation?.status || 'NOT VALIDATED' }}</span>
+                    <ul *ngIf="expandedMessages.has(ts.id) && ts.validation?.messages?.length" class="cdm-validation-messages">
+                      <li *ngFor="let message of ts.validation?.messages">{{ message }}</li>
+                    </ul>
+                  </div>
+                  <ng-template #noTradeState>
+                    <div class="cdm-fill-trade-state small">
+                      <span class="cdm-k">Trade state</span> <code>{{ fill.fill.tradeId }}</code>
+                      <span class="cdm-badge cdm-badge-pending ms-1">not stored yet</span>
+                    </div>
+                  </ng-template>
+                  <button type="button" class="btn btn-link btn-sm p-0 small cdm-fill-toggle" (click)="toggleFill(fill, $event)"
+                          [attr.aria-expanded]="isFillExpanded(fill)">
+                    {{ isFillExpanded(fill) ? 'Hide' : 'Show' }} proposed and accepted steps
+                  </button>
+                  <ul class="cdm-fill-steps list-unstyled mt-1 mb-0" *ngIf="isFillExpanded(fill)">
+                    <li *ngFor="let step of fill.steps; trackBy: trackNode" class="cdm-fill-step cdm-node-row"
+                        [class.selected]="step === selected" (click)="select(step, $event)">
+                      <ng-container *ngTemplateOutlet="nodeRow; context: { $implicit: step }"></ng-container>
+                    </li>
+                    <li *ngIf="!fill.fill.accepted" class="cdm-step-detail text-muted">Accepted step not stored yet.</li>
+                  </ul>
+                </li>
+              </ol>
+              <div *ngIf="!t.fills.length && t.approval.approved" class="cdm-step-detail text-muted mt-1">No fills yet.</div>
+            </div>
+          </li>
+          <li *ngIf="t.cancel as cancel" class="cdm-chain-step cdm-step-cancel" [class.selected]="cancel === selected" (click)="select(cancel)">
+            <ng-container *ngTemplateOutlet="chainBody; context: { $implicit: cancel }"></ng-container>
+          </li>
+        </ol>
+
+        <!-- failures & pending -->
+        <div *ngIf="hasFailures" class="cdm-failures mt-3">
+          <h6 class="cdm-section-title text-danger">Lifecycle failures</h6>
+          <table class="table table-sm cdm-table">
+            <thead><tr><th>When</th><th>Stage</th><th>Ref</th><th>Message</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let failure of order?.failures">
+                <td class="text-nowrap">{{ failure.failedAt | date:'MM-dd HH:mm:ss':'UTC' }}</td>
+                <td>{{ failure.stage }}</td>
+                <td><code>{{ failure.cdmRef }}</code></td>
+                <td>{{ failure.message }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div *ngIf="hasPending" class="cdm-parked mt-3">
+          <h6 class="cdm-section-title text-warning-emphasis">Parked events (waiting for their order)</h6>
+          <ul class="small mb-0">
+            <li *ngFor="let parked of order?.pending?.trades">Trade <code>{{ parked.tradeId }}</code> received {{ parked.receivedAt }}</li>
+            <li *ngIf="order?.pending?.cancel as cancel">Cancel received {{ cancel.receivedAt }}</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- trade: trade state first, then what produced it -->
+      <section class="cdm-chain-panel" *ngIf="tradePage as tp">
+        <div class="card cdm-card cdm-trade-state-card mb-3" role="button" *ngIf="tp.lineage.tradeState as ts"
+             [class.cdm-card-selected]="!!selected && selected === tp.tradeState" (click)="select(tp.tradeState)">
+          <div class="card-header d-flex align-items-center gap-2">
+            <span>Trade state</span>
+            <span [ngClass]="badgeClass(ts.validation.status)" class="cdm-validation" [title]="validationTitle(ts.validation)">{{ ts.validation.status || 'NOT VALIDATED' }}</span>
+          </div>
+          <div class="card-body">
+            <div class="cdm-kv"><span class="cdm-k">Trade id</span><span class="cdm-v"><code>{{ ts.tradeId || tp.lineage.tradeId }}</code></span></div>
+            <div class="cdm-kv"><span class="cdm-k">Side</span><span class="cdm-v">{{ ts.side || '-' }}</span></div>
+            <div class="cdm-kv"><span class="cdm-k">Quantity</span><span class="cdm-v cdm-trade-quantity">{{ formatQuantity(ts.quantity) }}</span></div>
+            <div class="cdm-kv"><span class="cdm-k">Price</span><span class="cdm-v cdm-trade-price">{{ formatPrice(ts.price) }}</span></div>
+            <div class="cdm-kv"><span class="cdm-k">Account</span><span class="cdm-v">{{ ts.account?.name || '-' }} <code class="ms-1" *ngIf="ts.account">{{ ts.account.cdmRef }}</code></span></div>
+            <div class="cdm-kv"><span class="cdm-k">Dealer</span><span class="cdm-v cdm-trade-dealer">{{ ts.dealer?.name || '-' }} <code class="ms-1" *ngIf="ts.dealer">{{ ts.dealer.cdmRef }}</code></span></div>
+            <div class="cdm-kv"><span class="cdm-k">Venue</span><span class="cdm-v cdm-trade-venue">{{ ts.venue?.name || 'none (off facility)' }} <code class="ms-1" *ngIf="ts.venue">{{ ts.venue.cdmRef }}</code></span></div>
+            <div class="cdm-kv"><span class="cdm-k">Security</span><span class="cdm-v">{{ ts.security?.ticker || '-' }}<span class="text-muted" *ngIf="ts.security?.companyName"> · {{ ts.security?.companyName }}</span></span></div>
+            <div class="cdm-kv"><span class="cdm-k">Position state</span><span class="cdm-v">{{ ts.positionState || '-' }}</span></div>
+            <div class="cdm-kv" *ngIf="tp.lineage.executionType">
+              <span class="cdm-k">Execution type</span>
+              <span class="cdm-v"><ng-container *ngTemplateOutlet="executionType; context: { $implicit: tp.lineage.executionType, meaning: tp.lineage.executionTypeMeaning }"></ng-container></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="cdm-produced-by">
+          <h6 class="cdm-section-title">Workflow</h6>
+          <ng-container *ngIf="tp.lineage.producedBy as producer; else noProducer">
+            <ng-container *ngIf="producer.kind === 'fill'; else directProducer">
+              <div class="cdm-produced-by-title mb-1">
+                Produced by: fill {{ producer.fillNumber }} of order
+                <a class="cdm-produced-by-link" [routerLink]="['/cdm', 'order', producer.orderId]"
+                   [queryParams]="{ fill: producer.fillNumber }" title="Open the order with this fill highlighted"><code>{{ producer.orderId }}</code></a>
+              </div>
+              <div class="cdm-step-detail mb-2">
+                <span *ngIf="producer.label">{{ producer.label }} · </span>its own proposed and accepted steps under <code>{{ producer.cdmRef }}</code>
+              </div>
+            </ng-container>
+            <ng-template #directProducer>
+              <div class="cdm-produced-by-title mb-1"><strong>Direct trade</strong></div>
+              <div class="cdm-step-detail mb-2">
+                Booked from the trade ticket without an order; its own workflow is <code>{{ producer.cdmRef }}</code>.
+              </div>
+            </ng-template>
+            <ol class="cdm-chain" *ngIf="tp.producerSteps.length">
+              <li *ngFor="let step of tp.producerSteps; trackBy: trackNode" class="cdm-chain-step"
+                  [ngClass]="'cdm-step-' + step.stepType" [class.selected]="step === selected" (click)="select(step)">
+                <ng-container *ngTemplateOutlet="chainBody; context: { $implicit: step }"></ng-container>
+              </li>
+            </ol>
+          </ng-container>
+          <ng-template #noProducer>
+            <div class="alert alert-warning py-2 px-3 small">No stored workflow produced this trade state (no fill or direct
+              workflow links to it).</div>
+          </ng-template>
+        </div>
+      </section>
+
+      <!-- cards + selected node -->
+      <section class="cdm-side">
+        <div class="cdm-cards">
+          <div class="card cdm-card party-card">
+            <div class="card-header">Parties</div>
+            <div class="card-body">
+              <div *ngIf="accountParty as party; else noParty">
+                <div class="cdm-card-title">
+                  {{ party.name || 'Account' }}
+                  <span class="badge text-bg-light">Party2 · client</span>
+                </div>
+                <div class="cdm-kv" *ngFor="let identifier of party.identifiers">
+                  <span class="cdm-k">partyId</span>
+                  <span class="cdm-v"><code>{{ identifier.value }}</code><small class="text-muted ms-2">{{ identifier.scheme }}</small></span>
+                </div>
+                <div class="cdm-kv"><span class="cdm-k">cdmRef</span><span class="cdm-v"><code>cdm:party:{{ accountId }}</code></span></div>
+                <div class="cdm-kv cdm-servicing">
+                  <span class="cdm-k" title="The account's current servicing subsidiary">Serviced by (now)</span>
+                  <span class="cdm-v">
+                    <select class="form-select form-select-sm cdm-servicing-select" aria-label="Subsidiary servicing this client"
+                            [disabled]="servicingSaving || !entities.length"
+                            (change)="changeServicingEntity($any($event.target).value, $any($event.target))">
+                      <option *ngIf="!entities.length" [value]="party.servicingEntity">{{ entityName(party.servicingEntity) }}</option>
+                      <option *ngFor="let entity of entities" [value]="entity.externalKey" [selected]="entity.externalKey === party.servicingEntity">{{ entity.name }}</option>
+                    </select>
+                    <small class="text-muted d-block">CDM Account.servicingParty. Applies to later orders and trades.</small>
+                    <small class="text-danger d-block" *ngIf="servicingError">{{ servicingError }}</small>
+                  </span>
+                </div>
+                <div class="cdm-persons" *ngIf="party.persons.length">
+                  <div class="cdm-k mb-1">Related persons</div>
+                  <div class="cdm-person" *ngFor="let person of party.persons">
+                    <strong>{{ person.name }}</strong>
+                    <span *ngFor="let role of person.roles" class="badge text-bg-secondary ms-1">{{ role }}</span>
+                    <div class="small text-muted">
+                      <code>{{ person.logonId }}</code><span *ngIf="person.email" class="ms-1">· {{ person.email }}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <ng-template #noParty>
+                <div class="text-muted small">{{ partyError ? 'Account party unavailable' : (accountId != null ? 'Loading account party…' : 'No account party in this lineage') }}</div>
+              </ng-template>
+              <ng-container *ngIf="dealer as d">
+                <hr class="my-2" />
+                <div class="cdm-dealer">
+                  <div class="cdm-card-title">{{ d.name || d.cdmRef }} <span class="badge text-bg-light">Party1 · dealer</span></div>
+                  <div class="cdm-kv"><span class="cdm-k">cdmRef</span><span class="cdm-v"><code>{{ d.cdmRef }}</code></span></div>
+                  <div class="small text-muted">Dealer on this {{ tradePage ? 'trade' : 'order' }}: the TraderX subsidiary that faced the client when it was booked (ExecutingEntity, BookingParty)</div>
+                  <div class="small text-warning-emphasis cdm-dealer-changed" *ngIf="dealerChanged()">
+                    The client is now serviced by {{ entityName(accountParty?.servicingEntity ?? null) }}; this {{ tradePage ? 'trade' : 'order' }} keeps {{ d.name || d.cdmRef }}.
+                  </div>
+                </div>
+              </ng-container>
+              <hr class="my-2" />
+              <div class="text-muted small cdm-no-venue" *ngIf="!venueParty && (order || tradePage)">No venue: booked off facility</div>
+              <div *ngIf="venueParty as venue" class="cdm-venue">
+                <div class="cdm-card-title">{{ venue.name }} <span class="badge text-bg-light">ExecutionFacility · venue</span></div>
+                <div class="small text-muted">Not a counterparty; approves orders against the market</div>
+                <div class="cdm-kv" *ngFor="let identifier of venue.identifiers">
+                  <span class="cdm-k">partyId</span>
+                  <span class="cdm-v"><code>{{ identifier.value }}</code><small class="text-muted ms-2">{{ identifier.scheme }}</small></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card cdm-card security-card">
+            <div class="card-header">Security</div>
+            <div class="card-body">
+              <div *ngIf="security as sec; else noSecurity">
+                <div class="cdm-card-title">
+                  {{ sec.ticker || ticker }}
+                  <span class="text-muted fw-normal ms-1" *ngIf="companyName && companyName !== (sec.ticker || ticker)">· {{ companyName }}</span>
+                </div>
+                <div class="small text-muted mb-1">{{ sec.assetType }} · {{ sec.securityType }}<span *ngIf="sec.equityType"> · {{ sec.equityType }}</span></div>
+                <div class="cdm-kv security-identifier" *ngFor="let identifier of sec.identifiers" [attr.data-type]="identifier.type">
+                  <span class="cdm-k">{{ identifier.type }}</span>
+                  <span class="cdm-v">
+                    <code>{{ identifier.value }}</code>
+                    <span *ngIf="identifier.demo" class="badge cdm-demo-label ms-1 bg-warning-subtle text-warning-emphasis border border-warning-subtle" title="Synthetic identifier generated by TraderX for the demo; not a real ISIN/FIGI">demo identifier</span>
+                  </span>
+                </div>
+                <div class="cdm-kv"><span class="cdm-k">cdmRef</span><span class="cdm-v"><code>cdm:security:{{ sec.ticker || ticker }}</code></span></div>
+              </div>
+              <ng-template #noSecurity>
+                <div *ngIf="securityMissing; else securityStatus" class="security-missing">
+                  <div class="cdm-card-title">{{ ticker }}</div>
+                  <div class="small text-danger">Not in reference data: TraderX has no security master record for this ticker.</div>
+                  <div class="cdm-kv"><span class="cdm-k">EXCHANGE_CODE</span><span class="cdm-v"><code>{{ ticker }}</code><small class="text-muted ms-2">as requested on the order</small></span></div>
+                </div>
+                <ng-template #securityStatus>
+                <div class="text-muted small">{{ securityError ? 'Security unavailable' : (ticker ? 'Loading security…' : 'No security in this lineage') }}</div>
+                </ng-template>
+              </ng-template>
+            </div>
+          </div>
+        </div>
+
+        <div class="card cdm-card cdm-selected mt-3" *ngIf="selected as node">
+          <div class="card-header d-flex align-items-center gap-2">
+            <span>Selected: <strong>{{ node.label }}</strong></span>
+            <span [ngClass]="badgeClass(node.validation?.status)">{{ node.validation?.status || 'NOT VALIDATED' }}</span>
+          </div>
+          <div class="card-body">
+            <div class="cdm-kv"><span class="cdm-k">cdmRef</span><span class="cdm-v"><code>{{ node.cdmRef }}</code></span></div>
+            <div class="cdm-kv"><span class="cdm-k">cdmType</span><span class="cdm-v"><code>{{ node.cdmType }}</code></span></div>
+            <div class="cdm-kv"><span class="cdm-k" title="SHA-256 of the canonical JSON; versions are chained by it">storeGlobalKey</span><span class="cdm-v"><code class="cdm-key">{{ node.storeGlobalKey || '-' }}</code></span></div>
+            <div class="cdm-kv"><span class="cdm-k" title="Rune meta.globalKey; CDM references such as previousWorkflowStep use it">cdmGlobalKey</span><span class="cdm-v"><code>{{ node.cdmGlobalKey || '-' }}</code></span></div>
+            <div class="cdm-kv"><span class="cdm-k">previous</span><span class="cdm-v"><code class="cdm-key">{{ node.previousStoreGlobalKey || '-' }}</code></span></div>
+            <div class="cdm-kv cdm-selected-identifiers" *ngIf="selectedIdentifiers.length">
+              <span class="cdm-k" [title]="node.nodeType === 'step' ? 'WorkflowStep.eventIdentifier: links a fill step to its order by order-id' : 'Trade.tradeIdentifier'">{{ node.nodeType === 'step' ? 'eventIdentifier' : 'tradeIdentifier' }}</span>
+              <span class="cdm-v">
+                <span *ngFor="let identifier of selectedIdentifiers; let last = last" class="cdm-identifier">
+                  <span class="text-muted">{{ identifier.scheme }}</span> = <code>{{ identifier.value }}</code><small class="text-muted" *ngIf="identifier.version != null"> v{{ identifier.version }}</small><span *ngIf="!last"> · </span>
+                </span>
+              </span>
+            </div>
+            <div class="cdm-kv cdm-selected-previous-step" *ngIf="selectedPreviousStep as previous">
+              <span class="cdm-k" title="CDM WorkflowStep.previousWorkflowStep: the step this one follows">previousWorkflowStep</span>
+              <span class="cdm-v"><code>{{ previous.globalReference || '-' }}</code><small class="text-muted ms-2">{{ previous.externalReference }}</small></span>
+            </div>
+            <div class="cdm-kv" *ngIf="node.validation?.messages?.length">
+              <span class="cdm-k">validation</span>
+              <span class="cdm-v"><ul class="cdm-validation-messages mb-0"><li *ngFor="let message of node.validation?.messages">{{ message }}</li></ul></span>
+            </div>
+
+            <div class="d-flex align-items-center gap-2 mt-2">
+              <button type="button" class="btn btn-sm btn-outline-secondary cdm-json-toggle" (click)="showJson = !showJson" [attr.aria-expanded]="showJson">
+                {{ showJson ? 'Hide' : 'Show' }} raw CDM JSON
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" *ngIf="showJson && selectedJson" (click)="copyJson()">{{ copied ? 'Copied' : 'Copy' }}</button>
+            </div>
+            <pre *ngIf="showJson" class="cdm-json mt-2">{{ selectedJson || (node.nodeType === 'tradeState' ? 'The order lineage summarises this trade state; open its trade page for the stored object.' : 'This node has no stored object in the API response.') }}</pre>
+          </div>
+        </div>
+      </section>
+    </div>
+  </ng-container>
+
+  <!-- a top-level chain step: label, validation, time, detail -->
+  <ng-template #chainBody let-node>
+    <span class="cdm-chain-dot" aria-hidden="true"></span>
+    <div class="cdm-chain-body">
+      <div class="cdm-node-head d-flex flex-wrap align-items-center gap-2">
+        <span class="step-label">{{ node.label }}</span>
+        <span [ngClass]="badgeClass(node.validation?.status)" class="cdm-validation" [title]="validationTitle(node.validation)"
+              (click)="toggleMessages(node, $event)">{{ node.validation?.status || 'NOT VALIDATED' }}<span *ngIf="node.validation?.messages?.length"> ({{ node.validation?.messages?.length }})</span></span>
+      </div>
+      <div class="cdm-step-meta" *ngIf="node.timestamp">{{ node.timestamp | date:'yyyy-MM-dd HH:mm:ss.SSS':'UTC' }} UTC</div>
+      <div *ngIf="node.detail" class="cdm-step-detail">{{ node.detail }}</div>
+      <ul *ngIf="expandedMessages.has(node.id) && node.validation?.messages?.length" class="cdm-validation-messages">
+        <li *ngFor="let message of node.validation?.messages">{{ message }}</li>
+      </ul>
+    </div>
+  </ng-template>
+
+  <!-- a step nested inside a chain step (a proposal version, a fill's proposed or accepted step) -->
+  <ng-template #nodeRow let-node>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="cdm-node-label fw-semibold small">{{ node.label }}</span>
+      <span [ngClass]="badgeClass(node.validation?.status)" class="cdm-validation" [title]="validationTitle(node.validation)"
+            (click)="toggleMessages(node, $event)">{{ node.validation?.status || 'NOT VALIDATED' }}<span *ngIf="node.validation?.messages?.length"> ({{ node.validation?.messages?.length }})</span></span>
+      <span class="cdm-step-meta" *ngIf="node.timestamp">{{ node.timestamp | date:'yyyy-MM-dd HH:mm:ss.SSS':'UTC' }} UTC</span>
+    </div>
+    <div *ngIf="node.detail" class="cdm-step-detail">{{ node.detail }}</div>
+    <ul *ngIf="expandedMessages.has(node.id) && node.validation?.messages?.length" class="cdm-validation-messages">
+      <li *ngFor="let message of node.validation?.messages">{{ message }}</li>
+    </ul>
+  </ng-template>
+
+  <!-- an ExecutionTypeEnum value with its meaning as caption and tooltip -->
+  <ng-template #executionType let-value let-meaning="meaning">
+    <code class="cdm-execution-type" [title]="meaning || ''">{{ value }}</code>
+    <span class="cdm-execution-type-meaning ms-1 small text-muted fst-italic" *ngIf="meaning">{{ meaning }}</span>
+  </ng-template>
+</div>

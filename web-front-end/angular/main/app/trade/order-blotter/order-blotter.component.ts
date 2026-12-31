@@ -6,6 +6,8 @@ import { PriceTick } from 'main/app/model/trade.model';
 import { OrderAdminService } from 'main/app/service/order-admin.service';
 import { TradeFeedService } from 'main/app/service/trade-feed.service';
 import { PriceSnapshotService } from 'main/app/service/price-snapshot.service';
+import { Router } from '@angular/router';
+import { cdmViewPath } from 'main/app/cdm/cdm-presentation';
 
 type OrderRow = OrderRecord & {
   marketPrice?: number;
@@ -33,7 +35,7 @@ export class OrderBlotterComponent implements OnChanges, OnDestroy {
   private readonly marketPriceAsOfByTicker = new Map<string, number>();
 
   private readonly baseColumns: ColDef<OrderRow>[] = [
-    { headerName: 'ORDER ID', field: 'orderId' },
+    { headerName: 'ORDER ID', field: 'orderId', minWidth: 130 }, // ids such as ord-013-0009 stay whole beside the CDM column
     { headerName: 'ORDER TYPE', field: 'orderType', width: 120 },
     { headerName: 'SECURITY', field: 'security' },
     { headerName: 'SIDE', field: 'side' },
@@ -79,6 +81,13 @@ export class OrderBlotterComponent implements OnChanges, OnDestroy {
       headerName: 'ACTION',
       colId: 'cancel',
       cellRenderer: () => '<button class="btn btn-outline-danger btn-sm">Cancel</button>'
+    },
+    {
+      // State 017: the order's FINOS CDM lineage (uses the row's cdmRef when present).
+      headerName: 'CDM',
+      colId: 'cdm',
+      minWidth: 80,
+      cellRenderer: () => '<button class="btn btn-link btn-sm p-0" title="Open the CDM lineage of this order">CDM</button>'
     }
   ];
 
@@ -87,7 +96,8 @@ export class OrderBlotterComponent implements OnChanges, OnDestroy {
   constructor(
     private orderAdminService: OrderAdminService,
     private tradeFeed: TradeFeedService,
-    private priceSnapshots: PriceSnapshotService
+    private priceSnapshots: PriceSnapshotService,
+    private router: Router
   ) {
     this.getRowId = this.getRowId.bind(this);
   }
@@ -115,6 +125,10 @@ export class OrderBlotterComponent implements OnChanges, OnDestroy {
   }
 
   onCellClicked(event: CellClickedEvent<OrderRow>): void {
+    if (event.colDef.colId === 'cdm' && event.data?.orderId) {
+      this.router.navigate(cdmViewPath('order', event.data.orderId, event.data.cdmRef));
+      return;
+    }
     if (event.colDef.colId !== 'cancel') {
       return;
     }

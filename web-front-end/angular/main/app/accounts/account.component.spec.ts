@@ -2,7 +2,8 @@ import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed, waitForAsync, tick, fakeAsync } from '@angular/core/testing';
 import { AccountService } from 'main/app/service/account.service';
 import { AccountComponent } from './account.component';
-import { MockAccountService } from 'main/app/test-utils/mocks.service';
+import { MockAccountService, MockUserService } from 'main/app/test-utils/mocks.service';
+import { UserService } from 'main/app/service/user.service';
 import { createAccount, sleep } from 'main/app/test-utils/utils';
 import { AgGridModule } from 'ag-grid-angular';
 import { ButtonCellRendererComponent } from './button-renderer.component';
@@ -21,6 +22,10 @@ describe('Account tests', () => {
           {
             provide: AccountService,
             useClass: MockAccountService
+          },
+          {
+            provide: UserService,
+            useClass: MockUserService
           }
         ],
         schemas: [CUSTOM_ELEMENTS_SCHEMA]
@@ -43,6 +48,14 @@ describe('Account tests', () => {
     expect(element.querySelector('#accountgrid .ag-root-wrapper')).toBeDefined();
     expect(element.querySelectorAll('#accountgrid .ag-center-cols-container .ag-row').length).toBe(5);
     expect(comp.onGridReady).toHaveBeenCalled();
+  });
+
+  it('shows the servicing subsidiary of each account', () => {
+    const column = comp.columnDefs.find((c) => c.field === 'servicingPartyName');
+    expect(column?.headerName).toBe('Serviced by');
+    const format = column!.valueFormatter as (p: any) => string;
+    expect(format({ value: 'TraderX NYC' })).toBe('TraderX NYC');
+    expect(format({ value: undefined })).toBe('—');
   });
 
   it('should fetch accounts list on init', async () => {

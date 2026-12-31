@@ -1,0 +1,13 @@
+@use 'cdm-common';
+
+.cdm-ref-plain { text-transform: none; letter-spacing: normal; }
+
+.cdm-home-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(480px, 1fr));
+  gap: 16px;
+}
+
+.cdm-position-trades-row > td { background: #f8f9fa; }
+.cdm-position-sum { font-size: 0.78rem; color: #495057; }
+.cdm-home-servicing-select { width: auto; min-width: 9rem; }

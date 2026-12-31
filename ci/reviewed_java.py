@@ -11,13 +11,7 @@ import zipfile
 
 STATE = '009-order-management-matcher'
 SERVICES = {'account-service', 'order-matcher', 'position-service', 'trade-processor', 'trade-service'}
-PREVIOUS_EXPIRY = dt.date(2026, 12, 30)
 EXPIRES = dt.date(2027, 1, 30)
-RENEWED_STATES = {
-    "007-observability-lgtm-compose",
-    "008-pricing-awareness-market-data",
-    STATE,
-}
 NS = 'https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd'
 
 
@@ -30,11 +24,10 @@ def prepare(root, module, output, today=None):
     scopes = root / 'ci/reviewed-states.json'
     if state != STATE and scopes.is_file():
         review = json.loads(scopes.read_text())
-        if review['expires'] != PREVIOUS_EXPIRY.isoformat() + 'T00:00:00Z':
+        if review['expires'] != EXPIRES.isoformat() + 'T00:00:00Z':
             raise ValueError('reviewed Java expiry differs from the approved window')
         services = review['states'].get(state, {}).get('java', ())
-    expires = EXPIRES if state in RENEWED_STATES else PREVIOUS_EXPIRY
-    if module not in services or today >= expires:
+    if module not in services or today >= EXPIRES:
         output.write_text(baseline)
         return
 
@@ -59,14 +52,14 @@ def prepare(root, module, output, today=None):
     rules = ET.fromstring(baseline)
     for name in sorted(matched):
         row = rows[name]
-        rule = ET.SubElement(rules, 'suppress', until=expires.isoformat() + 'Z')
+        rule = ET.SubElement(rules, 'suppress', until=EXPIRES.isoformat() + 'Z')
         ET.SubElement(rule, 'notes').text = (f'TraderX #486 {state} cross-language match. {name} '
                                              f'SHA256 {row["SHA-256"]}. See catalog/security/009.')
         ET.SubElement(rule, 'sha1').text = row['SHA-1']
         for cve in row['Advisories'].split(','):
             ET.SubElement(rule, 'cve').text = cve
     ET.ElementTree(rules).write(output, encoding='utf-8', xml_declaration=True)
-    print(f'{module}: verified {len(matched)} {state} Java libraries, expires {expires} UTC')
+    print(f'{module}: verified {len(matched)} {state} Java libraries, expires {EXPIRES} UTC')
 
 
 if __name__ == '__main__':

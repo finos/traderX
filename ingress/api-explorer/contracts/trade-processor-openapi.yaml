@@ -32,6 +32,10 @@ components:
         quantity:
           type: integer
           format: int32
+        orderId:
+          type: string
+          nullable: true
+          description: Optional (state 017). Order-matcher order id for an order fill; absent for direct trades.
     Position:
       type: object
       properties:
@@ -60,6 +64,15 @@ components:
         quantity:
           type: integer
           format: int32
+        orderId:
+          type: string
+          nullable: true
+          description: State 017. Order-matcher order id for an order fill, null for a direct trade. Always present on the wire (also on /accounts/<accountId>/trades and /trades/booked).
+          example: ord-013-0001
+        cdmRef:
+          type: string
+          nullable: true
+          description: Optional (state 017). Derived reference of the CDM TradeState, `cdm:trade:<id>`; not persisted.
     TradeBookingResult:
       type: object
       properties:

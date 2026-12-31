@@ -1,0 +1,830 @@
+[ {
+  "proposedEvent" : {
+    "eventDate" : "2026-10-29",
+    "effectiveDate" : "2026-10-29",
+    "instruction" : [ {
+      "primitiveInstruction" : {
+        "execution" : {
+          "product" : {
+            "economicTerms" : {
+              "payout" : [ {
+                "SettlementPayout" : {
+                  "payerReceiver" : {
+                    "payer" : "Party2",
+                    "receiver" : "Party1"
+                  },
+                  "settlementTerms" : {
+                    "settlementType" : "Physical",
+                    "transferSettlementType" : "DeliveryVersusPayment",
+                    "settlementCurrency" : {
+                      "value" : "USD"
+                    },
+                    "settlementDate" : {
+                      "adjustableOrRelativeDate" : {
+                        "relativeDate" : {
+                          "periodMultiplier" : 2,
+                          "period" : "D",
+                          "meta" : {
+                            "globalKey" : "86f2e42c"
+                          },
+                          "dayType" : "Business",
+                          "businessDayConvention" : "NONE",
+                          "dateRelativeTo" : {
+                            "externalReference" : "tradeDate"
+                          }
+                        }
+                      },
+                      "meta" : {
+                        "globalKey" : "86f2e42c"
+                      }
+                    },
+                    "securitySettlementCentre" : "SecuritySettlementCentre",
+                    "cashSettlementCentre" : "CashSettlementCentre",
+                    "meta" : {
+                      "globalKey" : "e97011f0"
+                    }
+                  },
+                  "meta" : {
+                    "globalKey" : "427e7d52"
+                  },
+                  "underlier" : {
+                    "Observable" : {
+                      "value" : {
+                        "Asset" : {
+                          "Instrument" : {
+                            "Security" : {
+                              "identifier" : [ {
+                                "identifier" : {
+                                  "value" : "IBM"
+                                },
+                                "identifierType" : "ExchangeCode"
+                              }, {
+                                "identifier" : {
+                                  "value" : "XXIMQIJLGP45",
+                                  "meta" : {
+                                    "scheme" : "https://traderx.finos.org/demo-identifier"
+                                  }
+                                },
+                                "identifierType" : "ISIN"
+                              }, {
+                                "identifier" : {
+                                  "value" : "BBG821ZC5JC3",
+                                  "meta" : {
+                                    "scheme" : "https://traderx.finos.org/demo-identifier"
+                                  }
+                                },
+                                "identifierType" : "FIGI"
+                              }, {
+                                "identifier" : {
+                                  "value" : "International Business Machines"
+                                },
+                                "identifierType" : "Name"
+                              } ],
+                              "assetType" : "Security",
+                              "securityType" : "Equity",
+                              "equityType" : {
+                                "equityType" : "Ordinary"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              } ]
+            },
+            "meta" : {
+              "globalKey" : "427e7d52"
+            }
+          },
+          "priceQuantity" : [ {
+            "price" : [ {
+              "value" : {
+                "value" : 181.250,
+                "unit" : {
+                  "currency" : {
+                    "value" : "USD"
+                  }
+                },
+                "perUnitOf" : {
+                  "financialUnit" : "Share"
+                },
+                "priceType" : "AssetPrice",
+                "priceExpression" : "AbsoluteTerms",
+                "derivedQuantity" : {
+                  "value" : 36250.000,
+                  "unit" : {
+                    "currency" : {
+                      "value" : "USD"
+                    }
+                  }
+                }
+              }
+            } ],
+            "quantity" : {
+              "value" : {
+                "value" : 200,
+                "unit" : {
+                  "financialUnit" : "Share"
+                }
+              }
+            },
+            "meta" : {
+              "globalKey" : "6c96a038"
+            }
+          } ],
+          "counterparty" : [ {
+            "role" : "Party1",
+            "partyReference" : {
+              "externalReference" : "traderx-nyc"
+            }
+          }, {
+            "role" : "Party2",
+            "partyReference" : {
+              "externalReference" : "22214"
+            }
+          } ],
+          "parties" : [ {
+            "partyId" : [ {
+              "identifier" : {
+                "value" : "traderx-nyc",
+                "meta" : {
+                  "scheme" : "https://traderx.finos.org/entity-id"
+                }
+              },
+              "meta" : {
+                "globalKey" : "aa47f255"
+              }
+            } ],
+            "name" : {
+              "value" : "TraderX NYC"
+            },
+            "meta" : {
+              "globalKey" : "43fcf637",
+              "externalKey" : "traderx-nyc"
+            }
+          }, {
+            "partyId" : [ {
+              "identifier" : {
+                "value" : "22214",
+                "meta" : {
+                  "scheme" : "https://traderx.finos.org/account-id"
+                }
+              },
+              "meta" : {
+                "globalKey" : "2d81395"
+              }
+            } ],
+            "name" : {
+              "value" : "Test Account 20"
+            },
+            "meta" : {
+              "globalKey" : "ca8123b4",
+              "externalKey" : "22214"
+            }
+          } ],
+          "partyRoles" : [ {
+            "partyReference" : {
+              "externalReference" : "traderx-nyc"
+            },
+            "role" : "Buyer"
+          }, {
+            "partyReference" : {
+              "externalReference" : "22214"
+            },
+            "role" : "Seller"
+          }, {
+            "partyReference" : {
+              "externalReference" : "22214"
+            },
+            "role" : "Client"
+          }, {
+            "partyReference" : {
+              "externalReference" : "traderx-nyc"
+            },
+            "role" : "ExecutingEntity"
+          }, {
+            "partyReference" : {
+              "externalReference" : "traderx-nyc"
+            },
+            "role" : "BookingParty"
+          } ],
+          "executionDetails" : {
+            "executionType" : "OffFacility",
+            "meta" : {
+              "globalKey" : "34596793"
+            }
+          },
+          "tradeDate" : {
+            "value" : "2026-10-29",
+            "meta" : {
+              "globalKey" : "3f529d",
+              "externalKey" : "tradeDate"
+            }
+          },
+          "tradeTime" : {
+            "value" : {
+              "time" : "15:00:00",
+              "location" : {
+                "value" : "UTC"
+              },
+              "meta" : {
+                "globalKey" : "6bc2c3a0"
+              }
+            },
+            "meta" : {
+              "globalKey" : "6bc2c3a0"
+            }
+          },
+          "tradeIdentifier" : [ {
+            "issuer" : {
+              "value" : "TraderX"
+            },
+            "assignedIdentifier" : [ {
+              "identifier" : {
+                "value" : "trd-017-0100",
+                "meta" : {
+                  "scheme" : "https://traderx.finos.org/trade-id"
+                }
+              }
+            } ],
+            "meta" : {
+              "globalKey" : "295eda75"
+            }
+          } ]
+        }
+      }
+    } ]
+  },
+  "timestamp" : [ {
+    "dateTime" : "2026-10-29T15:00:00Z",
+    "qualification" : "eventCreationDateTime"
+  } ],
+  "eventIdentifier" : [ {
+    "issuer" : {
+      "value" : "TraderX"
+    },
+    "assignedIdentifier" : [ {
+      "identifier" : {
+        "value" : "trd-017-0100",
+        "meta" : {
+          "scheme" : "https://traderx.finos.org/trade-id"
+        }
+      },
+      "version" : 1
+    } ],
+    "meta" : {
+      "globalKey" : "27c742c"
+    }
+  } ],
+  "action" : "New",
+  "meta" : {
+    "globalKey" : "c15a40f6",
+    "externalKey" : "trd-017-0100:proposed"
+  }
+}, {
+  "businessEvent" : {
+    "eventDate" : "2026-10-29",
+    "effectiveDate" : "2026-10-29",
+    "instruction" : [ {
+      "primitiveInstruction" : {
+        "execution" : {
+          "product" : {
+            "economicTerms" : {
+              "payout" : [ {
+                "SettlementPayout" : {
+                  "payerReceiver" : {
+                    "payer" : "Party2",
+                    "receiver" : "Party1"
+                  },
+                  "settlementTerms" : {
+                    "settlementType" : "Physical",
+                    "transferSettlementType" : "DeliveryVersusPayment",
+                    "settlementCurrency" : {
+                      "value" : "USD"
+                    },
+                    "settlementDate" : {
+                      "adjustableOrRelativeDate" : {
+                        "relativeDate" : {
+                          "periodMultiplier" : 2,
+                          "period" : "D",
+                          "meta" : {
+                            "globalKey" : "86f2e42c"
+                          },
+                          "dayType" : "Business",
+                          "businessDayConvention" : "NONE",
+                          "dateRelativeTo" : {
+                            "externalReference" : "tradeDate"
+                          }
+                        }
+                      },
+                      "meta" : {
+                        "globalKey" : "86f2e42c"
+                      }
+                    },
+                    "securitySettlementCentre" : "SecuritySettlementCentre",
+                    "cashSettlementCentre" : "CashSettlementCentre",
+                    "meta" : {
+                      "globalKey" : "e97011f0"
+                    }
+                  },
+                  "meta" : {
+                    "globalKey" : "427e7d52"
+                  },
+                  "underlier" : {
+                    "Observable" : {
+                      "value" : {
+                        "Asset" : {
+                          "Instrument" : {
+                            "Security" : {
+                              "identifier" : [ {
+                                "identifier" : {
+                                  "value" : "IBM"
+                                },
+                                "identifierType" : "ExchangeCode"
+                              }, {
+                                "identifier" : {
+                                  "value" : "XXIMQIJLGP45",
+                                  "meta" : {
+                                    "scheme" : "https://traderx.finos.org/demo-identifier"
+                                  }
+                                },
+                                "identifierType" : "ISIN"
+                              }, {
+                                "identifier" : {
+                                  "value" : "BBG821ZC5JC3",
+                                  "meta" : {
+                                    "scheme" : "https://traderx.finos.org/demo-identifier"
+                                  }
+                                },
+                                "identifierType" : "FIGI"
+                              }, {
+                                "identifier" : {
+                                  "value" : "International Business Machines"
+                                },
+                                "identifierType" : "Name"
+                              } ],
+                              "assetType" : "Security",
+                              "securityType" : "Equity",
+                              "equityType" : {
+                                "equityType" : "Ordinary"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              } ]
+            },
+            "meta" : {
+              "globalKey" : "427e7d52"
+            }
+          },
+          "priceQuantity" : [ {
+            "price" : [ {
+              "value" : {
+                "value" : 181.250,
+                "unit" : {
+                  "currency" : {
+                    "value" : "USD"
+                  }
+                },
+                "perUnitOf" : {
+                  "financialUnit" : "Share"
+                },
+                "priceType" : "AssetPrice",
+                "priceExpression" : "AbsoluteTerms",
+                "derivedQuantity" : {
+                  "value" : 36250.000,
+                  "unit" : {
+                    "currency" : {
+                      "value" : "USD"
+                    }
+                  }
+                }
+              }
+            } ],
+            "quantity" : {
+              "value" : {
+                "value" : 200,
+                "unit" : {
+                  "financialUnit" : "Share"
+                }
+              }
+            },
+            "meta" : {
+              "globalKey" : "6c96a038"
+            }
+          } ],
+          "counterparty" : [ {
+            "role" : "Party1",
+            "partyReference" : {
+              "externalReference" : "traderx-nyc"
+            }
+          }, {
+            "role" : "Party2",
+            "partyReference" : {
+              "externalReference" : "22214"
+            }
+          } ],
+          "parties" : [ {
+            "partyId" : [ {
+              "identifier" : {
+                "value" : "traderx-nyc",
+                "meta" : {
+                  "scheme" : "https://traderx.finos.org/entity-id"
+                }
+              },
+              "meta" : {
+                "globalKey" : "aa47f255"
+              }
+            } ],
+            "name" : {
+              "value" : "TraderX NYC"
+            },
+            "meta" : {
+              "globalKey" : "43fcf637",
+              "externalKey" : "traderx-nyc"
+            }
+          }, {
+            "partyId" : [ {
+              "identifier" : {
+                "value" : "22214",
+                "meta" : {
+                  "scheme" : "https://traderx.finos.org/account-id"
+                }
+              },
+              "meta" : {
+                "globalKey" : "2d81395"
+              }
+            } ],
+            "name" : {
+              "value" : "Test Account 20"
+            },
+            "meta" : {
+              "globalKey" : "ca8123b4",
+              "externalKey" : "22214"
+            }
+          } ],
+          "partyRoles" : [ {
+            "partyReference" : {
+              "externalReference" : "traderx-nyc"
+            },
+            "role" : "Buyer"
+          }, {
+            "partyReference" : {
+              "externalReference" : "22214"
+            },
+            "role" : "Seller"
+          }, {
+            "partyReference" : {
+              "externalReference" : "22214"
+            },
+            "role" : "Client"
+          }, {
+            "partyReference" : {
+              "externalReference" : "traderx-nyc"
+            },
+            "role" : "ExecutingEntity"
+          }, {
+            "partyReference" : {
+              "externalReference" : "traderx-nyc"
+            },
+            "role" : "BookingParty"
+          } ],
+          "executionDetails" : {
+            "executionType" : "OffFacility",
+            "meta" : {
+              "globalKey" : "34596793"
+            }
+          },
+          "tradeDate" : {
+            "value" : "2026-10-29",
+            "meta" : {
+              "globalKey" : "3f529d",
+              "externalKey" : "tradeDate"
+            }
+          },
+          "tradeTime" : {
+            "value" : {
+              "time" : "15:00:00",
+              "location" : {
+                "value" : "UTC"
+              },
+              "meta" : {
+                "globalKey" : "6bc2c3a0"
+              }
+            },
+            "meta" : {
+              "globalKey" : "6bc2c3a0"
+            }
+          },
+          "tradeIdentifier" : [ {
+            "issuer" : {
+              "value" : "TraderX"
+            },
+            "assignedIdentifier" : [ {
+              "identifier" : {
+                "value" : "trd-017-0100",
+                "meta" : {
+                  "scheme" : "https://traderx.finos.org/trade-id"
+                }
+              }
+            } ],
+            "meta" : {
+              "globalKey" : "295eda75"
+            }
+          } ]
+        }
+      }
+    } ],
+    "after" : [ {
+      "trade" : {
+        "product" : {
+          "economicTerms" : {
+            "payout" : [ {
+              "SettlementPayout" : {
+                "payerReceiver" : {
+                  "payer" : "Party2",
+                  "receiver" : "Party1"
+                },
+                "settlementTerms" : {
+                  "settlementType" : "Physical",
+                  "transferSettlementType" : "DeliveryVersusPayment",
+                  "settlementCurrency" : {
+                    "value" : "USD"
+                  },
+                  "settlementDate" : {
+                    "adjustableOrRelativeDate" : {
+                      "relativeDate" : {
+                        "periodMultiplier" : 2,
+                        "period" : "D",
+                        "meta" : {
+                          "globalKey" : "86f2e42c"
+                        },
+                        "dayType" : "Business",
+                        "businessDayConvention" : "NONE",
+                        "dateRelativeTo" : {
+                          "externalReference" : "tradeDate"
+                        }
+                      }
+                    },
+                    "meta" : {
+                      "globalKey" : "86f2e42c"
+                    }
+                  },
+                  "securitySettlementCentre" : "SecuritySettlementCentre",
+                  "cashSettlementCentre" : "CashSettlementCentre",
+                  "meta" : {
+                    "globalKey" : "e97011f0"
+                  }
+                },
+                "meta" : {
+                  "globalKey" : "427e7d52"
+                },
+                "underlier" : {
+                  "Observable" : {
+                    "value" : {
+                      "Asset" : {
+                        "Instrument" : {
+                          "Security" : {
+                            "identifier" : [ {
+                              "identifier" : {
+                                "value" : "IBM"
+                              },
+                              "identifierType" : "ExchangeCode"
+                            }, {
+                              "identifier" : {
+                                "value" : "XXIMQIJLGP45",
+                                "meta" : {
+                                  "scheme" : "https://traderx.finos.org/demo-identifier"
+                                }
+                              },
+                              "identifierType" : "ISIN"
+                            }, {
+                              "identifier" : {
+                                "value" : "BBG821ZC5JC3",
+                                "meta" : {
+                                  "scheme" : "https://traderx.finos.org/demo-identifier"
+                                }
+                              },
+                              "identifierType" : "FIGI"
+                            }, {
+                              "identifier" : {
+                                "value" : "International Business Machines"
+                              },
+                              "identifierType" : "Name"
+                            } ],
+                            "assetType" : "Security",
+                            "securityType" : "Equity",
+                            "equityType" : {
+                              "equityType" : "Ordinary"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            } ]
+          },
+          "meta" : {
+            "globalKey" : "427e7d52"
+          }
+        },
+        "tradeLot" : [ {
+          "priceQuantity" : [ {
+            "price" : [ {
+              "value" : {
+                "value" : 181.250,
+                "unit" : {
+                  "currency" : {
+                    "value" : "USD"
+                  }
+                },
+                "perUnitOf" : {
+                  "financialUnit" : "Share"
+                },
+                "priceType" : "AssetPrice",
+                "priceExpression" : "AbsoluteTerms",
+                "derivedQuantity" : {
+                  "value" : 36250.000,
+                  "unit" : {
+                    "currency" : {
+                      "value" : "USD"
+                    }
+                  }
+                }
+              }
+            } ],
+            "quantity" : {
+              "value" : {
+                "value" : 200,
+                "unit" : {
+                  "financialUnit" : "Share"
+                }
+              }
+            },
+            "meta" : {
+              "globalKey" : "6c96a038"
+            }
+          } ]
+        } ],
+        "counterparty" : [ {
+          "role" : "Party1",
+          "partyReference" : {
+            "externalReference" : "traderx-nyc"
+          }
+        }, {
+          "role" : "Party2",
+          "partyReference" : {
+            "externalReference" : "22214"
+          }
+        } ],
+        "tradeIdentifier" : [ {
+          "issuer" : {
+            "value" : "TraderX"
+          },
+          "assignedIdentifier" : [ {
+            "identifier" : {
+              "value" : "trd-017-0100",
+              "meta" : {
+                "scheme" : "https://traderx.finos.org/trade-id"
+              }
+            }
+          } ],
+          "meta" : {
+            "globalKey" : "295eda75"
+          }
+        } ],
+        "tradeDate" : {
+          "value" : "2026-10-29",
+          "meta" : {
+            "globalKey" : "3f529d",
+            "externalKey" : "tradeDate"
+          }
+        },
+        "party" : [ {
+          "partyId" : [ {
+            "identifier" : {
+              "value" : "traderx-nyc",
+              "meta" : {
+                "scheme" : "https://traderx.finos.org/entity-id"
+              }
+            },
+            "meta" : {
+              "globalKey" : "aa47f255"
+            }
+          } ],
+          "name" : {
+            "value" : "TraderX NYC"
+          },
+          "meta" : {
+            "globalKey" : "43fcf637",
+            "externalKey" : "traderx-nyc"
+          }
+        }, {
+          "partyId" : [ {
+            "identifier" : {
+              "value" : "22214",
+              "meta" : {
+                "scheme" : "https://traderx.finos.org/account-id"
+              }
+            },
+            "meta" : {
+              "globalKey" : "2d81395"
+            }
+          } ],
+          "name" : {
+            "value" : "Test Account 20"
+          },
+          "meta" : {
+            "globalKey" : "ca8123b4",
+            "externalKey" : "22214"
+          }
+        } ],
+        "partyRole" : [ {
+          "partyReference" : {
+            "externalReference" : "traderx-nyc"
+          },
+          "role" : "Buyer"
+        }, {
+          "partyReference" : {
+            "externalReference" : "22214"
+          },
+          "role" : "Seller"
+        }, {
+          "partyReference" : {
+            "externalReference" : "22214"
+          },
+          "role" : "Client"
+        }, {
+          "partyReference" : {
+            "externalReference" : "traderx-nyc"
+          },
+          "role" : "ExecutingEntity"
+        }, {
+          "partyReference" : {
+            "externalReference" : "traderx-nyc"
+          },
+          "role" : "BookingParty"
+        } ],
+        "executionDetails" : {
+          "executionType" : "OffFacility",
+          "meta" : {
+            "globalKey" : "34596793"
+          }
+        },
+        "meta" : {
+          "globalKey" : "82a542aa"
+        }
+      },
+      "state" : {
+        "positionState" : "Executed"
+      },
+      "meta" : {
+        "globalKey" : "16cb27b9"
+      }
+    } ],
+    "meta" : {
+      "globalKey" : "886f5113"
+    }
+  },
+  "previousWorkflowStep" : {
+    "globalReference" : "c15a40f6",
+    "externalReference" : "trd-017-0100:proposed"
+  },
+  "timestamp" : [ {
+    "dateTime" : "2026-10-29T15:00:00Z",
+    "qualification" : "executionDateTime"
+  } ],
+  "eventIdentifier" : [ {
+    "issuer" : {
+      "value" : "TraderX"
+    },
+    "assignedIdentifier" : [ {
+      "identifier" : {
+        "value" : "trd-017-0100",
+        "meta" : {
+          "scheme" : "https://traderx.finos.org/trade-id"
+        }
+      },
+      "version" : 1
+    } ],
+    "meta" : {
+      "globalKey" : "27c742c"
+    }
+  } ],
+  "action" : "New",
+  "workflowState" : {
+    "workflowStatus" : "Accepted"
+  },
+  "meta" : {
+    "globalKey" : "11a0ff03",
+    "externalKey" : "trd-017-0100:accepted"
+  }
+} ]

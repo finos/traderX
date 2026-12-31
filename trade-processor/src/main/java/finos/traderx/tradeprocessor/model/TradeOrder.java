@@ -13,6 +13,9 @@ public class TradeOrder {
   private Integer accountId;
   private TradeSide side;
 
+  /** Optional order-matcher order id (absent for direct trades). */
+  private String orderId;
+
   public TradeOrder() {}
 
   public TradeOrder(String id, int accountId, String security, TradeSide side, int quantity) {
@@ -77,5 +80,13 @@ public class TradeOrder {
 
   public void setSide(TradeSide side) {
     this.side = side;
+  }
+
+  public String getOrderId() {
+    return orderId;
+  }
+
+  public void setOrderId(String orderId) {
+    this.orderId = orderId;
   }
 }

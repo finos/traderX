@@ -8,5 +8,6 @@ export const environment: Environment = {
     positionsUrl:       `//${window.location.host}/position-service`,
     peopleUrl:          `//${window.location.host}/people-service`,
     orderMatcherUrl:    `//${window.location.host}/order-matcher`,
+    cdmServiceUrl:      `//${window.location.host}/cdm-service`,
     tradeFeedUrl:       `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/nats-ws`
 };

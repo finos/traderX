@@ -34,6 +34,14 @@ export class AccountComponent implements OnInit {
             flex: 2
         },
         {
+            headerName: 'Serviced by',
+            headerTooltip: 'TraderX subsidiary that services this client and trades with it as dealer (CDM account.servicingParty). Change it on the CDM tab.',
+            field: 'servicingPartyName',
+            valueFormatter: params => params.value ?? '—',
+            tooltipValueGetter: params => params.data?.servicingPartyRef ?? null,
+            flex: 2
+        },
+        {
             headerName: 'Update',
             cellRenderer: 'btnCellRenderer',
             cellRendererParams: {
