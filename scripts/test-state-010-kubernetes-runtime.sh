@@ -278,7 +278,7 @@ echo "[check] warm traffic for spring http_server metrics"
 curl -sS "${INGRESS_URL}/account-service/account/22214" >/dev/null
 curl -sS "${INGRESS_URL}/position-service/positions/22214" >/dev/null
 curl -sS "${INGRESS_URL}/trade-service/v3/api-docs" >/dev/null
-curl -sS "${INGRESS_URL}/trade-processor/health" >/dev/null
+curl -sS "${INGRESS_URL}/trade-processor/system/health" >/dev/null
 curl -sS "${INGRESS_URL}/order-matcher/orders/open-count" >/dev/null
 
 echo "[check] spring http_server metrics are queryable in prometheus"
