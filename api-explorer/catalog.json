@@ -1,6 +1,6 @@
 {
-  "generatedAtUtc": "2026-12-31T16:40:32.043Z",
-  "stateId": "011-tilt-kubernetes-dev-loop",
+  "generatedAtUtc": "2026-12-31T16:46:01.658Z",
+  "stateId": "012-platform-convergence-c3",
   "mountPath": "/api/docs",
   "pubSubInspectorEnabled": true,
   "services": [
