@@ -1,9 +1,9 @@
 # State 009 scanner decisions for issue #486
 
 TraderX maintainers own this review for `009-order-management-matcher`.
-See the [scope review](../486/README.md) for other states. Renewed Java and
-Grafana scopes in 007–009 expire at **2027-01-30 00:00 UTC**. The original
-2026-12-30 deadline remains in force elsewhere.
+See the [scope review](../486/README.md) for other states. The reviewed Java and
+Grafana scopes expire at **2027-01-30 00:00 UTC**. See the linked review
+for the 010–014 and 017 artifact checks.
 
 On December 31, 2026, the generated builds from main at `a013336ac`
 matched all 16 entries in [java-evidence.csv](java-evidence.csv) by SHA-256
