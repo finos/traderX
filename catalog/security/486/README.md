@@ -8,7 +8,17 @@ scanner evidence, expiry decision and Node follow-up.
 After #546, 48 jobs failed in 10 workflows across eight generated snapshots.
 The [additional scopes](reviewed-states.json) cover those states and services
 only. Merge and regeneration are required. The Java and Grafana rules expire
-at **2026-12-30 00:00 UTC**, together with the [009 review](../009/README.md).
+at **2026-12-30 00:00 UTC** except for the limited renewals described
+in the [009 review](../009/README.md) and below.
+
+On 2026-12-31 both generated 007 and 008 linux/amd64 Grafana recipes
+were rebuilt from main at a013336ac. Both matched the [reviewed recipe,
+base, binary SHA-256 and embedded Tempo revision](../state-009-grafana-fixed-findings.json).
+Trivy 0.77.0 reported only CVE-2026-21728 and CVE-2026-28377 at HIGH
+or above. Each fix was the merge base when compared with the embedded
+revision. Extend these two matches through 2027-01-30 00:00 UTC exclusively
+for 007 published and 008 local scans. Published digests still require
+artifact verification. The other scopes keep their original deadlines.
 Recheck upstream mappings and remove the rules when scans clear. Any renewal
 requires new evidence and review. The Sail change does not depend on exceptions.
 
