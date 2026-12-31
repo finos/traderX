@@ -1,14 +1,12 @@
 # Functional Testing Guide
 
-State: `006-messaging-nats-replacement`
+State: `007-observability-lgtm-compose`
 
 This guide captures intended functional behavior for this generated snapshot branch.
 
 ## What Should Work
 
-- Builds on state `004` and preserves containerized ingress runtime behavior.
-- Replaces Socket.IO trade-feed with NATS broker for backend and browser streaming.
-- Preserves baseline user-visible behavior while changing messaging transport.
+- Generated code snapshot for TraderX state transition.
 
 ## Suggested Functional Validation
 
@@ -20,14 +18,14 @@ This guide captures intended functional behavior for this generated snapshot bra
 ## Smoke Test Commands
 
 ```bash
-./scripts/test-state-006-messaging-nats-replacement.sh
+./scripts/test-state-007-observability-lgtm-compose.sh
 ```
 
 ## Canonical References
 
-- Spec pack: `specs/006-messaging-nats-replacement`
+- Spec pack: `specs/007-observability-lgtm-compose`
 - Runtime guide: [RUN_FROM_CLONE.md](./RUN_FROM_CLONE.md)
 - Snapshot learning guide: [LEARNING.md](./LEARNING.md)
 - Snapshot metadata: [STATE.md](./STATE.md)
 - Canonical Getting Started (main): https://github.com/finos/traderX/blob/main/docs/spec-kit/getting-started-with-traderx.md
-- Canonical SpecKit docs (source commit): https://github.com/finos/traderX/tree/a013336ac156859eedaf20d6cfa263baaf7dae99/docs/spec-kit
+- Canonical SpecKit docs (source commit): https://github.com/finos/traderX/tree/643711d72883c3e5886c4f6a71680ac3b0cdd7cf/docs/spec-kit

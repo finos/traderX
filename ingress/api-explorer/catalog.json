@@ -1,6 +1,6 @@
 {
-  "generatedAtUtc": "2026-12-29T15:11:18.284Z",
-  "stateId": "006-messaging-nats-replacement",
+  "generatedAtUtc": "2026-12-31T13:54:56.345Z",
+  "stateId": "007-observability-lgtm-compose",
   "mountPath": "/api/docs",
   "pubSubInspectorEnabled": true,
   "services": [

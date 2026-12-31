@@ -3,6 +3,7 @@ plugins {
   id 'org.springframework.boot' version '4.0.8'
   id 'io.spring.dependency-management' version '1.1.7'
 }
+ext['opentelemetry.version'] = '1.69.1'
 
 ext['jackson-bom.version'] = '3.1.7'
 ext['jackson-2-bom.version'] = '2.21.7'
@@ -22,6 +23,10 @@ repositories {
 
 dependencies {
   implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+  implementation 'org.springframework.boot:spring-boot-starter-actuator'
+  implementation 'org.springframework.boot:spring-boot-starter-opentelemetry'
+  constraints { implementation 'io.opentelemetry.semconv:opentelemetry-semconv:1.45.0' }
+  runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
   implementation 'org.springframework.boot:spring-boot-starter-jdbc'
   implementation 'org.postgresql:postgresql:42.7.12'
   implementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:3.0.3'

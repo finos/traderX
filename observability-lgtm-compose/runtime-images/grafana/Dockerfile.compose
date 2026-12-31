@@ -1,0 +1,4 @@
+FROM grafana/grafana:12.4.18-ubuntu@sha256:e93ebb3ad6f7100bd54838cf65a7be2d27cf29e56829baafdb9119e2e43f8f58
+USER root
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+USER 472
