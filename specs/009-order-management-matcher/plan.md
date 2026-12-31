@@ -54,3 +54,8 @@ Java calculation with Rust and an agent-oriented language where available.
 Record verification scope and reproducibility separately from workflow
 evidence. Keep this experiment out of the generated application and its CI
 toolchain requirements.
+
+Also try a Rattle executable with a minimal prelude and embedded examples where the
+standard library will not fit. Report these checks separately from the
+line protocol. Check a separate AnTT theorem for the split arithmetic
+and distinguish its mathematical assumptions from program verification.

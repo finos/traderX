@@ -69,8 +69,9 @@ check the unbounded Python oracle. The 009 calculation is identical at
 
 At 2,147,483,647 shares the addition in `(remaining + 1) / 2` overflows
 a Java `int`. The minimum guard gives 1 instead of 1,073,741,824. The
-probe does not establish whether an order of that size reaches the live
-matcher. A service change needs separate input validation and booking tests.
+[Java fixture](java/README.md) also reproduced the result on the first
+price tick of a limit order with mocked dependencies. Live order entry
+and booking still need separate checks.
 
 **Try to fool the check.** Change the threshold comparison to inclusive,
 round down, or return one share on a split. In separate Rust builds these
@@ -85,13 +86,12 @@ the business rule used in the proof.
   Verified Rust adds a check for every in-domain pair. MoonBit demonstrates
   a portable rule behind a small adapter. These runs do not rank build
   speed, reviewer effort or agent productivity.
-- Rattle remains a research candidate. At [revision 3237c14](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md)
-  its documented source bootstrap uses 32 GiB and takes four to six hours
-  on 12 cores. This run had a 16 GiB limit, so no Rattle proof was run.
-  Its [trust model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md)
-  calls for reviewed inputs and careful handling of assumptions and caches.
-  Try a standalone, proof-enabled program on an isolated x86-64 Linux
-  builder before considering any integration.
+- [Rattle and AnTT](rattle/README.md) separate the cost of trying the
+  language from the cost of its full compiler. The [documented bootstrap](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md#building-from-source)
+  uses 32 GiB and takes four to six hours on 12 cores. On a 16 GiB host
+  the Stage 0 compiler with an empty prelude produced a program that
+  passed 4,104 embedded checks. AnTT checked a separate arithmetic model.
+  Proving the program's contract still needs a proof-enabled build.
 - For a maintenance trial, use fresh agents with the same prompt, budgets
   and independent checks. Ask them to repair a seeded error, then measure
   retries, reviewer interventions and whether the change survives regeneration.
@@ -100,3 +100,37 @@ the business rule used in the proof.
   on a real implementation and test partial fills, cancellation, transaction
   rollback and delivery separately. See the workflow work in
   [PR #555](https://github.com/finos/traderX/pull/555).
+
+## What would change at monorepo scale?
+
+**How much of the rule can the type express?** A small experiment with
+TypeScript 5.8.3 in strict mode used the [009 request type](https://github.com/finos/traderX/blob/543daac8e156933c575fcd97d1a7bc1712043421/web-front-end/angular/main/app/model/order.model.ts#L19-L26).
+The compiler accepted a LIMIT request with no price. The
+[order ticket](https://github.com/finos/traderX/blob/543daac8e156933c575fcd97d1a7bc1712043421/web-front-end/angular/main/app/trade/order-ticket/order-ticket.component.ts#L92-L108)
+already checks this at runtime. In a scratch type check, the variant below
+rejected the missing price and accepted both a priced LIMIT and a MARKET
+without a price. It still accepted zero. Input validation remains essential.
+
+```ts
+type Request = Omit<OrderCreateRequest, 'orderType' | 'limitPrice'> & (
+  | { orderType: 'MARKET', limitPrice?: number }
+  | { orderType: 'LIMIT', limitPrice: number }
+)
+```
+
+Try to predict who has to review a change and which tests must run. Compare
+the prediction against the build graph and the result of a full run.
+
+| Exercise | What to observe |
+| --- | --- |
+| Change the fill policy while someone edits the blotter | Can both contributors build, test, run and merge independently? Record time to the first relevant test, unrelated rebuilds and any collisions in ports, data or generated files. |
+| Add a STOP price to an order | Can the type represent a STOP order without a price? Where is malformed input rejected? Count edits to handwritten contracts, code, migrations and tests separately from regenerated files. |
+| Change an event shared by several services | Test old and new producers and consumers together. Record which teams need to coordinate, which builds rerun and whether any change requires a simultaneous rollout. |
+
+Repeat with multiple concurrent pull requests on the same runner budget.
+Track queue time, time to merge, review cycles, conflicts and regressions.
+A shorter function alone cannot tell us whether a team can ship faster.
+For application performance, replay the same order mix and arrival rates
+through each running stack. Compare correctly booked orders per second,
+tail latency to a visible position, errors, CPU and memory at equal load.
+Do not use this lab's process timings as a substitute.
