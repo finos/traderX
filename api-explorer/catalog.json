@@ -1,6 +1,6 @@
 {
-  "generatedAtUtc": "2026-12-31T16:34:43.333Z",
-  "stateId": "010-kubernetes-runtime",
+  "generatedAtUtc": "2026-12-31T16:40:32.043Z",
+  "stateId": "011-tilt-kubernetes-dev-loop",
   "mountPath": "/api/docs",
   "pubSubInspectorEnabled": true,
   "services": [
