@@ -45,3 +45,12 @@ Own regression assertions in state 009, with a JSON-lines lifecycle/observation 
 ## Live disk maintenance
 
 Use an isolated source branch and the existing operator SSH workflow. Recover space with supported journal vacuum and protected image deletion. Apply retention using an auditable runtime override derived from canonical policy; do not change generated state packs on the host. Preserve the previous runtime configuration for rollback.
+
+## Optional matcher research exercise (#561)
+
+Use a source-local test under `tests/matcher-lab/` with reviewed fixtures,
+an independent arithmetic oracle and a common line protocol. Compare the 009
+Java calculation with Rust and an agent-oriented language where available.
+Record verification scope and reproducibility separately from workflow
+evidence. Keep this experiment out of the generated application and its CI
+toolchain requirements.

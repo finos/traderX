@@ -1,0 +1,5 @@
+options(
+  link: {
+    "js": { "exports": ["fill"], "format": "esm" },
+  },
+)
