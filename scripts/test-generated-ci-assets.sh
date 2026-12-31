@@ -342,6 +342,20 @@ for mapping in '005-postgres-database-replacement:postgres-database-replacement'
   if [[ "${state}" == "017-cdm-lifecycle-mapping" ]]; then
     jq -e '.modules.gradle | index("cdm-service") != null' "${local_target}/ci/state-metadata.json" >/dev/null
     jq -e '.modules.node | index("trade-feed") == null' "${local_target}/ci/state-metadata.json" >/dev/null
+    python3 - "${local_target}/.github/dotnet-cve-ignore-list.xml" <<'PYTHON'
+import sys
+import xml.etree.ElementTree as ET
+
+rules = ET.parse(sys.argv[1]).findall("./{*}suppress[{*}sha1]")
+review = [rule for rule in rules if rule.findtext("{*}notes", "").startswith("State 017:")]
+assert len(review) == 6
+for rule in review:
+    assert rule.get("until") == "2027-01-30Z"
+    expected = {"CVE-2007-6357"} if "AccessControl.dll" in rule.findtext("{*}notes") else {"CVE-2020-22475", "CVE-2022-39349"}
+    assert {c.text for c in rule.findall("{*}cve")} == expected
+PYTHON
+  else
+    cmp "${ROOT}/.github/dotnet-cve-ignore-list.xml" "${local_target}/.github/dotnet-cve-ignore-list.xml"
   fi
   jq -e --arg path "${runtime}/docker-compose.yml" '.runtime.kind == "compose" and .runtime.path == $path' "${local_target}/ci/state-metadata.json" >/dev/null
   grep -q 'Runtime Image Security (build only)' "${local_target}/.github/workflows/security.yml"
