@@ -135,6 +135,7 @@ class GrafanaScope(unittest.TestCase):
             if state[:3] not in ('007', '012'):
                 self.assertIsNone(policy)
                 continue
+            self.assertEqual(policy['expires'], '2026-12-30T00:00:00Z')
             self.assertIsNone(runtime.reviewed_grafana(self.root, state, 'local'))
             ns = 'c1' if state.startswith('007-') else 'c3'
             repo = 'ghcr.io/finos/traderx-' + ns + '/grafana'
@@ -186,7 +187,7 @@ class GrafanaScope(unittest.TestCase):
             policy = self.bind(root=self.root)
         self.assertEqual(policy['fixed_findings'], {k: v['fix'] for k, v in self.proof['fixes'].items()})
         self.assertEqual(policy['source_commit'], self.proof['revision'])
-        self.assertEqual(policy['expires'], '2026-12-30T00:00:00Z')
+        self.assertEqual(policy['expires'], '2027-01-30T00:00:00Z')
         index = self.record['index_image']
         finding = dict(Target=self.proof['binary'], Type='gobinary', Severity='HIGH',
                        PkgName='github.com/grafana/tempo', InstalledVersion=self.proof['version'])

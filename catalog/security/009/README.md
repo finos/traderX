@@ -1,7 +1,17 @@
 # State 009 scanner decisions for issue #486
 
 TraderX maintainers own this review for `009-order-management-matcher`.
-See the [separate scope review](../486/README.md) for other states. Both rules expire at **2026-12-30 00:00 UTC**.
+See the [separate scope review](../486/README.md) for other states. The original review expired at **2026-12-30 00:00 UTC**. The 009-only
+Grafana renewal ends **2027-01-30 00:00 UTC**. Shared Grafana scopes keep
+the original deadline.
+
+On 2026-12-31 a local linux/amd64 rebuild of the generated 009 recipe at
+main (a013336ac) matched the recipe and executable hashes below. Trivy
+0.77.0 reported only the two HIGH Tempo findings below at HIGH or above.
+GitHub compare returned each fix as the merge base against the embedded
+Tempo revision. A fresh published image still requires its own runtime
+evidence. The 13.4.1 Ubuntu candidate served the provisioned dashboards
+but introduced additional HIGH findings in bundled plugins.
 Remove them earlier when upstream matching is corrected or the affected
 dependencies change. Recheck the advisories and artifacts before any renewal.
 
