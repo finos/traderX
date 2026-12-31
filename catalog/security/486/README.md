@@ -7,9 +7,29 @@ scanner evidence, expiry decision and Node follow-up.
 
 After #546, 48 jobs failed in 10 workflows across eight generated snapshots.
 The [additional scopes](reviewed-states.json) cover those states and services
-only. Merge and regeneration are required. The Java and Grafana rules expire
-at **2026-12-30 00:00 UTC** except for the limited renewals described
-in the [009 review](../009/README.md) and below.
+only. Merge and regeneration are required. The exact Java and Grafana decisions for the states in this table and
+[009](../009/README.md) expire **2027-01-30 00:00 UTC**.
+
+## December 31, 2026 recheck
+
+From main at `643711d72`, I regenerated 010, 011, 012, 013, 014 and 017.
+Each of the 31 reviewed boot JARs contained all 16 reviewed libraries with
+matching SHA-1 and SHA-256. Dependency-Check 13.1.0 with a fresh NVD update
+and no suppressions reproduced four primary dependencies and 12 grouped
+dependencies. Expanding the grouped hashes yielded the exact 20 pairs in
+[the evidence](../009/java-evidence.csv). GitHub advisories identify Python,
+Go, .NET, C++ and npm implementations, outside these Java artifacts.
+
+All six linux/amd64 Grafana rebuilds matched the reviewed recipe and executable
+hash. Trivy 0.77.0 reported only CVE-2026-21728 and CVE-2026-28377 at HIGH
+or above. GitHub compare confirmed both fix commits were ancestors of the
+embedded Tempo revision (337 and 218 commits ahead respectively). Only 012
+uses the published-image review among these six. Verify its new digest again
+after publication. The other five reviews are local only.
+
+Sail is outside these exceptions. Its frozen lock moves js-yaml to 3.15.3
+and 4.3.3 and ws to 8.23.4. Clean install and both workspace builds passed
+at the pinned upstream commit, with zero high or critical findings.
 
 On 2026-12-31 both generated 007 and 008 linux/amd64 Grafana recipes
 were rebuilt from main at a013336ac. Both matched the [reviewed recipe,

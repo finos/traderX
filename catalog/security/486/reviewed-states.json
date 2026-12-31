@@ -1,7 +1,7 @@
 {
   "issue": "https://github.com/finos/traderX/issues/486",
   "approval": "Additional scopes for the exact catalog/security/009 evidence. Effective only on merge and regeneration.",
-  "expires": "2026-12-30T00:00:00Z",
+  "expires": "2027-01-30T00:00:00Z",
   "states": {
     "007-observability-lgtm-compose": {
       "java": [

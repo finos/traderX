@@ -25,7 +25,7 @@ class JavaScope(unittest.TestCase):
     def test_additional_scopes_match_all_and_only_reviewed_reports(self):
         extra = EVIDENCE.parent / '486'
         scopes = json.loads((extra / 'reviewed-states.json').read_text())
-        self.assertEqual(scopes['expires'], java.PREVIOUS_EXPIRY.isoformat() + 'T00:00:00Z')
+        self.assertEqual(scopes['expires'], java.EXPIRES.isoformat() + 'T00:00:00Z')
         with (extra / 'java-comparison.csv').open() as source:
             reports = {(r['State'], r['Service']) for r in csv.DictReader(source)
                        if r['Matches 009 visible hashes and advisories'] == 'True'}
@@ -89,8 +89,7 @@ class JavaScope(unittest.TestCase):
                 java.prepare(root, 'account-service', output, TODAY)
                 self.assertEqual(len(ET.parse(output).getroot()), 1)
                 java.prepare(root, 'account-service', output, dt.date(2026, 12, 31))
-                expected = 1 if name[:3] in {'007', '008'} else 0
-                self.assertEqual(len(ET.parse(output).getroot()), expected, name)
+                self.assertEqual(len(ET.parse(output).getroot()), 1, name)
                 java.prepare(root, 'account-service', output, java.EXPIRES)
                 self.assertEqual(len(ET.parse(output).getroot()), 0)
             state.write_text('{"stateId":"other"}')
@@ -135,15 +134,14 @@ class GrafanaScope(unittest.TestCase):
         (ci / 'state-009-grafana-fixed-findings.json').write_text(json.dumps(self.policy))
         for state in json.loads(scopes)['states']:
             policy = runtime.reviewed_grafana(self.root, state, 'published')
-            if state.startswith('008-'):
+            if json.loads(scopes)['states'][state]['grafana']['mode'] == 'local':
                 local = runtime.reviewed_grafana(self.root, state, 'local')
                 self.assertEqual(local['expires'], '2027-01-30T00:00:00Z')
                 self.assertNotIn('repository', local)
             if state[:3] not in ('007', '012'):
                 self.assertIsNone(policy)
                 continue
-            expected = '2027-01-30' if state.startswith('007-') else '2026-12-30'
-            self.assertEqual(policy['expires'], expected + 'T00:00:00Z')
+            self.assertEqual(policy['expires'], '2027-01-30T00:00:00Z')
             self.assertIsNone(runtime.reviewed_grafana(self.root, state, 'local'))
             ns = 'c1' if state.startswith('007-') else 'c3'
             repo = 'ghcr.io/finos/traderx-' + ns + '/grafana'
