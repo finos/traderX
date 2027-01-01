@@ -3,7 +3,7 @@
 if [[ "${TRADERX_K8S_SMOKE_READINESS_LOADED:-0}" == "1" ]]; then
   return 0
 fi
-export TRADERX_K8S_SMOKE_READINESS_LOADED=1
+TRADERX_K8S_SMOKE_READINESS_LOADED=1
 
 traderx_k8s_smoke_ready_timeout() {
   if [[ -n "${TRADERX_SMOKE_READY_TIMEOUT:-}" ]]; then
@@ -68,8 +68,8 @@ traderx_wait_for_traderx_ingress_readiness() {
     "account-service|${ingress_url}/account-service/actuator/health|200"
     "account-lookup|${ingress_url}/account-service/account/22214|200"
     "position-service|${ingress_url}/position-service/health/ready|200"
-    "trade-service|${ingress_url}/trade-service/health|200"
-    "trade-processor|${ingress_url}/trade-processor/health|200"
+    "trade-service|${ingress_url}/trade-service/system/health|200"
+    "trade-processor|${ingress_url}/trade-processor/system/health|200"
     "price-publisher|${ingress_url}/price-publisher/health|200"
     "order-matcher|${ingress_url}/order-matcher/health|200"
     "grafana|${ingress_url}/grafana/api/health|200"
