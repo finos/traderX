@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 from decimal import Decimal, ROUND_HALF_UP
+import http.client
 import http.server
 import json
 from pathlib import Path
 import signal
+import socket
 import sys
 import tempfile
 import threading
 import unittest
+import urllib.request
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +22,7 @@ sys.path.insert(0, str(ROOT / "specs/009-order-management-matcher/tests/conforma
 
 import state009_evolution_baseline as baseline  # noqa: E402
 import workflow_conformance as wf  # noqa: E402
+import workflow_reference_adapter as wf_adapter  # noqa: E402
 
 
 def round_price(val: object, mode: str = ROUND_HALF_UP) -> Decimal:
@@ -56,10 +60,29 @@ class ContractSimulatorAdapter:
         outer = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+            disable_nagle_algorithm = True
+            timeout = 60
+
             def log_message(self, *_args: object) -> None:
                 pass
 
+            def handle(self) -> None:
+                try:
+                    super().handle()
+                except (ConnectionResetError, BrokenPipeError, TimeoutError):
+                    self.close_connection = True
+
             def do_GET(self) -> None:
+                wf_adapter.sync_handler_connection_policy(self)
+                try:
+                    _ = wf_adapter.read_http_request_body(
+                        self.headers, self.rfile, request_version=self.request_version
+                    )
+                except ValueError as err:
+                    self.close_connection = True
+                    self._json(400, {"error": str(err)})
+                    return
                 path = self.path.split("?", 1)[0]
                 if path == "/metrics":
                     lines = [
@@ -69,11 +92,7 @@ class ContractSimulatorAdapter:
                         "traderx_order_match_latency_seconds_sum 0",
                     ]
                     raw = ("\n".join(lines) + "\n").encode("utf-8")
-                    self.send_response(200)
-                    self.send_header("Content-Type", "text/plain")
-                    self.send_header("Content-Length", str(len(raw)))
-                    self.end_headers()
-                    self.wfile.write(raw)
+                    self._send_bytes(200, "text/plain", raw)
                     return
                 if path.startswith("/orders/"):
                     oid = path.rsplit("/", 1)[-1]
@@ -85,13 +104,21 @@ class ContractSimulatorAdapter:
                         self._json(200, order)
                     return
                 if path.startswith("/positions/"):
-                    acc = int(path.rsplit("/", 1)[-1])
+                    raw_acc = path.rsplit("/", 1)[-1]
+                    if not raw_acc.isascii() or not raw_acc.isdigit():
+                        self._json(400, {"error": "invalid account id"})
+                        return
+                    acc = int(raw_acc)
                     with outer.lock:
                         rows = [p for (a, _), p in outer.positions.items() if a == acc]
                     self._json(200, rows)
                     return
                 if path.startswith("/trades/"):
-                    acc = int(path.rsplit("/", 1)[-1])
+                    raw_acc = path.rsplit("/", 1)[-1]
+                    if not raw_acc.isascii() or not raw_acc.isdigit():
+                        self._json(400, {"error": "invalid account id"})
+                        return
+                    acc = int(raw_acc)
                     with outer.lock:
                         rows = [t for t in outer.trades if t["accountId"] == acc]
                     self._json(200, rows)
@@ -99,8 +126,18 @@ class ContractSimulatorAdapter:
                 self._json(404, {"error": "not found"})
 
             def do_POST(self) -> None:
-                length = int(self.headers.get("Content-Length", "0"))
-                body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+                wf_adapter.sync_handler_connection_policy(self)
+                try:
+                    raw_body = wf_adapter.read_http_request_body(
+                        self.headers, self.rfile, request_version=self.request_version
+                    )
+                    body = json.loads(raw_body.decode("utf-8") or "{}")
+                    if not isinstance(body, dict):
+                        raise ValueError("expected JSON object body")
+                except (ValueError, UnicodeDecodeError) as err:
+                    self.close_connection = True
+                    self._json(400, {"error": str(err)})
+                    return
                 path = self.path.split("?", 1)[0]
 
                 if path == "/orders":
@@ -123,15 +160,21 @@ class ContractSimulatorAdapter:
                     return
                 self._json(404, {"error": "not found"})
 
-            def _json(self, code: int, obj: object) -> None:
-                raw = json.dumps(obj).encode("utf-8")
+            def _send_bytes(self, code: int, content_type: str, raw: bytes) -> None:
                 self.send_response(code)
-                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Type", content_type)
                 self.send_header("Content-Length", str(len(raw)))
+                if self.close_connection:
+                    self.send_header("Connection", "close")
+                elif self.request_version == "HTTP/1.0":
+                    self.send_header("Connection", "keep-alive")
                 self.end_headers()
                 self.wfile.write(raw)
 
-        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+            def _json(self, code: int, obj: object) -> None:
+                self._send_bytes(code, "application/json", json.dumps(obj).encode("utf-8"))
+
+        self.server = wf_adapter.GatewayHTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
         base = f"http://127.0.0.1:{self.server.server_port}"
         return {"order_base_url": base, "trade_base_url": base, "position_base_url": base}
@@ -552,6 +595,242 @@ class WorkflowConformanceAndDefectDetectionTests(unittest.TestCase):
     def test_detects_missing_websocket_ui_delivery(self) -> None:
         with self.assertRaisesRegex(AssertionError, "Angular UI NATS WebSocket"):
             self._run_with_defect("drop_ws_ui_events")
+
+
+class SupportAndFaultGatewayChunkedTests(unittest.TestCase):
+    """Verify RFC 9112 chunked POST forwarding, keep-alive framing, re-entrancy, and fault draining."""
+
+    def setUp(self) -> None:
+        self.received_payloads: list[bytes] = []
+        self.payload_lock = threading.Lock()
+        self.reentrant_callbacks = False
+        outer = self
+
+        class UpstreamTradeStub(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+            disable_nagle_algorithm = True
+            timeout = 60
+
+            def log_message(self, *_args: object) -> None:
+                pass
+
+            def handle(self) -> None:
+                try:
+                    super().handle()
+                except (ConnectionResetError, BrokenPipeError, TimeoutError):
+                    self.close_connection = True
+
+            def do_POST(self) -> None:
+                wf_adapter.sync_handler_connection_policy(self)
+                raw = wf_adapter.read_http_request_body(
+                    self.headers, self.rfile, request_version=self.request_version
+                )
+                parsed = json.loads(raw.decode("utf-8"))
+                if outer.reentrant_callbacks:
+                    gw_base = f"http://127.0.0.1:{outer.gateway.server_port}"
+                    for cb_path in (
+                        f"/stocks/{parsed['security']}",
+                        f"/account/{parsed['accountId']}",
+                        f"/prices/{parsed['security']}",
+                    ):
+                        with urllib.request.urlopen(f"{gw_base}{cb_path}", timeout=5) as cb_resp:
+                            _ = cb_resp.read()
+                            assert cb_resp.status == 200
+                with outer.payload_lock:
+                    outer.received_payloads.append(raw)
+                resp = json.dumps({"booked": True, "echo": parsed}).encode("utf-8")
+                self.send_response(201)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(resp)))
+                if self.close_connection:
+                    self.send_header("Connection", "close")
+                self.end_headers()
+                self.wfile.write(resp)
+
+        self.upstream = wf_adapter.GatewayHTTPServer(("127.0.0.1", 0), UpstreamTradeStub)
+        self.gateway = wf_adapter.GatewayHTTPServer(("127.0.0.1", 0), wf_adapter.SupportAndFaultGateway)
+        self.gateway.prices = {"IBM": 101.25}
+        self.gateway.reject_submissions = False
+        self.gateway.real_trade_url = f"http://127.0.0.1:{self.upstream.server_port}"
+        threading.Thread(target=self.upstream.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+        threading.Thread(target=self.gateway.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+
+    def tearDown(self) -> None:
+        self.gateway.shutdown()
+        self.gateway.server_close()
+        self.upstream.shutdown()
+        self.upstream.server_close()
+
+    @staticmethod
+    def _encode_chunks(parts: list[bytes], ext: str = "", trailer: bytes = b"") -> bytes:
+        buf = bytearray()
+        for idx, part in enumerate(parts):
+            suffix = f" ; {ext}".encode("ascii") if (ext and idx == 0) else b""
+            buf.extend(f"{len(part):x}".encode("ascii") + suffix + b"\r\n" + part + b"\r\n")
+        buf.extend(b"0\r\n" + trailer + b"\r\n")
+        return bytes(buf)
+
+    @staticmethod
+    def _send_raw_and_read_eof(port: int, raw_req: bytes) -> bytes:
+        chunks: list[bytes] = []
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as sock:
+            sock.sendall(raw_req)
+            while True:
+                piece = sock.recv(4096)
+                if not piece:
+                    break
+                chunks.append(piece)
+        return b"".join(chunks)
+
+    def test_forwards_chunked_post_without_content_length_and_preserves_keep_alive(self) -> None:
+        conn = http.client.HTTPConnection("127.0.0.1", self.gateway.server_port, timeout=5)
+        try:
+            order_1 = json.dumps({"security": "IBM", "quantity": 10, "accountId": 22214, "side": "Buy"}).encode("utf-8")
+            chunked_1 = self._encode_chunks(
+                [order_1[:14], order_1[14:33], order_1[33:]],
+                ext='meta = "a;b"',
+                trailer=b"X-Trace: 1\r\n",
+            )
+            conn.putrequest("POST", "/trade")
+            conn.putheader("Transfer-Encoding", "Chunked")
+            conn.putheader("Content-Type", "application/json")
+            conn.endheaders()
+            conn.send(chunked_1)
+            resp_1 = conn.getresponse()
+            body_1 = json.loads(resp_1.read().decode("utf-8"))
+            self.assertEqual(resp_1.status, 201)
+            self.assertTrue(body_1["booked"])
+            self.assertEqual(body_1["echo"]["quantity"], 10)
+
+            # Reuse exact same HTTP/1.1 keep-alive socket across outage toggle & recovery
+            self.gateway.reject_submissions = True
+            order_blocked = json.dumps({"security": "IBM", "quantity": 5, "accountId": 22214, "side": "Sell"}).encode("utf-8")
+            conn.putrequest("POST", "/trade/")
+            conn.putheader("Transfer-Encoding", "chunked")
+            conn.putheader("Content-Type", "application/json")
+            conn.endheaders()
+            conn.send(self._encode_chunks([order_blocked[:10], order_blocked[10:]]))
+            resp_503 = conn.getresponse()
+            _ = resp_503.read()
+            self.assertEqual(resp_503.status, 503)
+
+            self.gateway.reject_submissions = False
+            order_2 = json.dumps({"security": "IBM", "quantity": 25, "accountId": 11413, "side": "Sell"}).encode("utf-8")
+            conn.putrequest("POST", "/trade/")
+            conn.putheader("Transfer-Encoding", "chunked")
+            conn.putheader("Connection", "TE, close")
+            conn.putheader("Content-Type", "application/json")
+            conn.endheaders()
+            conn.send(self._encode_chunks([order_2]))
+            resp_2 = conn.getresponse()
+            body_2 = json.loads(resp_2.read().decode("utf-8"))
+            self.assertEqual(resp_2.status, 201)
+            self.assertEqual(resp_2.getheader("Connection"), "close")
+            self.assertEqual(body_2["echo"]["quantity"], 25)
+            self.assertEqual(len(self.received_payloads), 2)
+        finally:
+            conn.close()
+
+    def test_handles_expect_100_continue_across_outage_and_recovery(self) -> None:
+        order = json.dumps({"security": "IBM", "quantity": 1, "accountId": 22214, "side": "Buy"}).encode("utf-8")
+        headers_head = (
+            b"POST /trade/ HTTP/1.1\r\n"
+            b"Host: 127.0.0.1\r\n"
+            b"Expect: 100-continue\r\n"
+            b"Transfer-Encoding: chunked\r\n"
+            b"Content-Type: application/json\r\n\r\n"
+        )
+        with socket.create_connection(("127.0.0.1", self.gateway.server_port), timeout=5) as sock:
+            self.gateway.reject_submissions = True
+            sock.sendall(headers_head)
+            self.assertIn(b"100 Continue", sock.recv(64))
+            sock.sendall(self._encode_chunks([order[:12], order[12:]]))
+            self.assertIn(b"HTTP/1.1 503", sock.recv(4096))
+
+            self.gateway.reject_submissions = False
+            close_head = headers_head[:-2] + b"Connection: close\r\n\r\n"
+            sock.sendall(close_head)
+            self.assertIn(b"100 Continue", sock.recv(64))
+            sock.sendall(self._encode_chunks([order[:12], order[12:]]))
+            chunks: list[bytes] = []
+            while True:
+                piece = sock.recv(4096)
+                if not piece:
+                    break
+                chunks.append(piece)
+        full_resp = b"".join(chunks)
+        self.assertIn(b"HTTP/1.1 201", full_resp)
+        self.assertEqual(len(self.received_payloads), 1)
+
+    def test_concurrent_four_client_reentrant_chunked_keep_alive_load(self) -> None:
+        self.reentrant_callbacks = True
+        errors: list[str] = []
+
+        def worker(worker_id: int) -> None:
+            conn = http.client.HTTPConnection("127.0.0.1", self.gateway.server_port, timeout=10)
+            try:
+                for seq in range(25):
+                    qty = worker_id * 100 + seq + 1
+                    payload = json.dumps(
+                        {"security": "IBM", "quantity": qty, "accountId": 22214, "side": "Buy"}
+                    ).encode("utf-8")
+                    conn.putrequest("POST", "/trade/")
+                    conn.putheader("Transfer-Encoding", "chunked")
+                    conn.putheader("Content-Type", "application/json")
+                    conn.endheaders()
+                    conn.send(self._encode_chunks([payload[:18], payload[18:]]))
+                    resp = conn.getresponse()
+                    parsed = json.loads(resp.read().decode("utf-8"))
+                    if resp.status != 201 or parsed.get("echo", {}).get("quantity") != qty:
+                        errors.append(f"worker={worker_id} seq={seq} status={resp.status}")
+                        return
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"worker={worker_id} exc={exc}")
+            finally:
+                conn.close()
+
+        threads = [threading.Thread(target=worker, args=(idx,)) for idx in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=15)
+        self.assertEqual(errors, [])
+        self.assertEqual(len(self.received_payloads), 100)
+
+    def test_rejects_ambiguous_or_malformed_chunk_framing_cleanly(self) -> None:
+        bad_requests = [
+            # Conflicting Transfer-Encoding and Content-Length (RFC 9112 section 6.1)
+            b"POST /trade/ HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: chunked\r\nContent-Length: 2\r\n\r\n2\r\n{}\r\n0\r\n\r\n",
+            # Empty Transfer-Encoding header + Content-Length smuggling attempt
+            b"POST /trade/ HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: \r\nContent-Length: 2\r\n\r\n{}",
+            # HTTP/1.0 with Transfer-Encoding (RFC 9112 section 6.1)
+            b"POST /trade/ HTTP/1.0\r\nHost: 127.0.0.1\r\nTransfer-Encoding: chunked\r\n\r\n2\r\n{}\r\n0\r\n\r\n",
+            # Bare CR inside chunk size line (RFC 9112 section 2.2)
+            b"POST /trade/ HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: chunked\r\n\r\n2;ext=a\rb\r\n{}\r\n0\r\n\r\n",
+            # Non-RFC Python int(..., 16) prefix 0x
+            b"POST /trade/ HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: chunked\r\n\r\n0x2\r\n{}\r\n0\r\n\r\n",
+            # Signed chunk length
+            b"POST /trade/ HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: chunked\r\n\r\n+2\r\n{}\r\n0\r\n\r\n",
+            # Missing CRLF after chunk payload
+            b"POST /trade/ HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: chunked\r\n\r\n2\r\n{}XX0\r\n\r\n",
+        ]
+        for raw_req in bad_requests:
+            resp = self._send_raw_and_read_eof(self.gateway.server_port, raw_req)
+            self.assertIn(b" 400 ", resp)
+            self.assertIn(b"Connection: close", resp)
+        self.assertEqual(len(self.received_payloads), 0)
+
+        # Also verify ContractSimulatorAdapter returns 400 + Connection: close (not disconnect) on malformed framing
+        sim = ContractSimulatorAdapter("none")
+        sim.prepare()
+        try:
+            urls = sim.start()
+            sim_port = int(urls["order_base_url"].rsplit(":", 1)[1])
+            sim_resp = self._send_raw_and_read_eof(sim_port, bad_requests[0].replace(b"/trade/", b"/orders"))
+            self.assertIn(b"HTTP/1.1 400", sim_resp)
+            self.assertIn(b"Connection: close", sim_resp)
+        finally:
+            sim.cleanup()
 
 
 if __name__ == "__main__":

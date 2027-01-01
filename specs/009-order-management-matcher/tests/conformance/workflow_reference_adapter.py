@@ -37,6 +37,7 @@ NODE_GATEWAY_JS = r"""
 const http = require('node:http');
 const state = { prices: {}, reject: false, tradeUrl: process.env.REAL_TRADE_URL };
 function send(res, code, obj) {
+  if (res.writableEnded || res.destroyed) return;
   const b = Buffer.from(JSON.stringify(obj));
   res.writeHead(code, { 'Content-Type': 'application/json', 'Content-Length': b.length });
   res.end(b);
@@ -44,44 +45,59 @@ function send(res, code, obj) {
 http.createServer((req, res) => {
   const url = (req.url || '/').split('?')[0];
   let chunks = [];
+  req.on('error', () => { if (!res.destroyed) res.destroy(); });
+  res.on('error', () => {});
   req.on('data', c => chunks.push(c));
   req.on('end', () => {
     const raw = Buffer.concat(chunks);
     if (req.method === 'GET' && url === '/__health') return send(res, 200, { ok: true });
     if (req.method === 'POST' && url === '/__control') {
-      const msg = JSON.parse(raw.toString('utf8') || '{}');
+      let msg = {};
+      try {
+        msg = JSON.parse(raw.toString('utf8') || '{}');
+      } catch (err) {
+        return send(res, 400, { error: String(err) });
+      }
       if (msg.prices) Object.assign(state.prices, msg.prices);
       if (typeof msg.reject === 'boolean') state.reject = msg.reject;
       return send(res, 200, state);
     }
     if (req.method === 'GET' && url.startsWith('/stocks/')) {
-      const t = url.split('/').pop().toUpperCase();
+      const t = url.slice('/stocks/'.length).trim().toUpperCase();
+      if (!t || t.includes('/')) return send(res, 400, { error: 'invalid ticker' });
       return send(res, 200, { ticker: t, companyName: t + ' Corp' });
     }
     if (req.method === 'GET' && url.startsWith('/account/')) {
-      const id = Number(url.split('/').pop());
+      const rawId = url.slice('/account/'.length).trim();
+      if (!/^\d+$/.test(rawId)) return send(res, 400, { error: 'invalid account id' });
+      const id = Number(rawId);
       return send(res, 200, { id, displayName: 'Account ' + id });
     }
     if (req.method === 'GET' && url.startsWith('/prices/')) {
-      const t = url.split('/').pop().toUpperCase();
+      const t = url.slice('/prices/'.length).trim().toUpperCase();
+      if (!t || t.includes('/')) return send(res, 400, { error: 'invalid ticker' });
       if (!(t in state.prices)) return send(res, 404, { error: 'quote unavailable' });
       return send(res, 200, { ticker: t, price: Number(state.prices[t]) });
     }
-    if (req.method === 'POST' && url.startsWith('/trade')) {
+    if (req.method === 'POST' && (url === '/trade' || url === '/trade/')) {
       if (state.reject) return send(res, 503, { error: 'injected trade-service outage' });
       const target = new URL('/trade/', state.tradeUrl);
+      const inCt = req.headers['content-type'] || 'application/json';
       const upstream = http.request(target, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Content-Length': raw.length },
+        timeout: 10000,
+        headers: { 'Content-Type': inCt, 'Content-Length': raw.length },
       }, upRes => {
         const upChunks = [];
         upRes.on('data', d => upChunks.push(d));
         upRes.on('end', () => {
           const body = Buffer.concat(upChunks);
-          res.writeHead(upRes.statusCode || 502, { 'Content-Type': 'application/json', 'Content-Length': body.length });
+          const outCt = upRes.headers['content-type'] || 'application/json';
+          res.writeHead(upRes.statusCode || 502, { 'Content-Type': outCt, 'Content-Length': body.length });
           res.end(body);
         });
       });
+      upstream.on('timeout', () => upstream.destroy(new Error('upstream timeout')));
       upstream.on('error', err => send(res, 502, { error: String(err) }));
       upstream.end(raw);
       return;
@@ -428,73 +444,213 @@ class NatsWebSocketUiMonitor:
             self.sock = None
 
 
+MAX_GATEWAY_BODY_BYTES = 16 * 1024 * 1024
+_MAX_CHUNK_HEADER_LINE = 65536
+_MAX_TRAILER_LINES = 64
+_HEX_DIGITS = frozenset(b"0123456789abcdefABCDEF")
+
+
+def _read_exact(rfile: object, size: int) -> bytes:
+    if size <= 0:
+        return b""
+    buf = bytearray()
+    while len(buf) < size:
+        piece = rfile.read(size - len(buf))
+        if not piece:
+            raise ValueError(f"truncated HTTP body (expected {size} bytes, got {len(buf)})")
+        buf.extend(piece)
+    return bytes(buf)
+
+
+class GatewayHTTPServer(http.server.ThreadingHTTPServer):
+    """High-backlog, non-blocking HTTP/1.1 server for re-entrant matcher <-> trade-service calls."""
+
+    daemon_threads = True
+    block_on_close = False
+    request_queue_size = 128
+
+
+def read_http_request_body(
+    headers: object,
+    rfile: object,
+    max_bytes: int = MAX_GATEWAY_BODY_BYTES,
+    request_version: str = "HTTP/1.1",
+) -> bytes:
+    """Decode an HTTP request body supporting both Content-Length and RFC 9112 chunked framing."""
+    raw_te_values = headers.get_all("Transfer-Encoding") or []
+    if raw_te_values:
+        if request_version < "HTTP/1.1":
+            raise ValueError("Transfer-Encoding is not permitted in HTTP/1.0 requests")
+        if headers.get("Content-Length") is not None:
+            raise ValueError("conflicting Transfer-Encoding and Content-Length headers")
+        codings = [c.strip(" \t").lower() for raw_te in raw_te_values for c in raw_te.split(",") if c.strip(" \t")]
+        if codings != ["chunked"]:
+            raise ValueError(f"unsupported Transfer-Encoding: {','.join(codings) or '<empty>'}")
+        out = bytearray()
+        while True:
+            line = rfile.readline(_MAX_CHUNK_HEADER_LINE + 1)
+            if not line or len(line) > _MAX_CHUNK_HEADER_LINE or not line.endswith(b"\r\n") or b"\r" in line[:-2]:
+                raise ValueError("malformed or truncated chunk size line")
+            size_token = line[:-2].split(b";", 1)[0].strip(b" \t")
+            if not size_token or not all(b in _HEX_DIGITS for b in size_token):
+                raise ValueError("invalid hexadecimal chunk size")
+            chunk_size = int(size_token, 16)
+            if len(out) + chunk_size > max_bytes:
+                raise ValueError(f"chunked request body exceeds {max_bytes} bytes")
+            if chunk_size == 0:
+                for _ in range(_MAX_TRAILER_LINES + 1):
+                    trailer = rfile.readline(_MAX_CHUNK_HEADER_LINE + 1)
+                    if (
+                        not trailer
+                        or len(trailer) > _MAX_CHUNK_HEADER_LINE
+                        or not trailer.endswith(b"\r\n")
+                        or b"\r" in trailer[:-2]
+                    ):
+                        raise ValueError("malformed or truncated chunk trailer")
+                    if trailer == b"\r\n":
+                        return bytes(out)
+                raise ValueError("chunk trailer count exceeded limit")
+            out.extend(_read_exact(rfile, chunk_size))
+            if _read_exact(rfile, 2) != b"\r\n":
+                raise ValueError("chunk payload missing trailing CRLF")
+
+    cl_values = headers.get_all("Content-Length") or []
+    if not cl_values:
+        return b""
+    distinct = {v.strip(" \t") for v in cl_values}
+    if len(distinct) != 1:
+        raise ValueError("conflicting duplicate Content-Length headers")
+    cl_token = next(iter(distinct))
+    if not cl_token or not cl_token.isascii() or not cl_token.isdigit():
+        raise ValueError("invalid Content-Length header")
+    length = int(cl_token)
+    if length > max_bytes:
+        raise ValueError(f"request body exceeds {max_bytes} bytes")
+    return _read_exact(rfile, length)
+
+
+def sync_handler_connection_policy(handler: http.server.BaseHTTPRequestHandler) -> None:
+    """Honor multi-token Connection headers (e.g. 'Connection: TE, close') per RFC 9110 section 7.6.1."""
+    tokens = {
+        tok.strip(" \t").lower()
+        for raw_conn in (handler.headers.get_all("Connection") or [])
+        for tok in raw_conn.split(",")
+        if tok.strip(" \t")
+    }
+    if "close" in tokens:
+        handler.close_connection = True
+
+
 class SupportAndFaultGateway(http.server.BaseHTTPRequestHandler):
-    """Localhost-only support & fault gateway used when host Java 21 runs directly."""
+    """Localhost-only HTTP/1.1 support & fault gateway used when host Java 21 runs directly."""
+
+    protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
+    timeout = 60
 
     def log_message(self, *_args: object) -> None:
         pass
 
+    def handle(self) -> None:
+        try:
+            super().handle()
+        except (ConnectionResetError, BrokenPipeError, TimeoutError):
+            self.close_connection = True
+
     def do_GET(self) -> None:
+        sync_handler_connection_policy(self)
+        try:
+            _ = read_http_request_body(self.headers, self.rfile, request_version=self.request_version)
+        except ValueError as err:
+            self.close_connection = True
+            self._json(400, {"error": str(err)})
+            return
         path = self.path.split("?", 1)[0]
+        if path == "/__health":
+            self._json(200, {"ok": True})
+            return
         if path.startswith("/stocks/"):
-            ticker = path.rsplit("/", 1)[-1].upper()
+            ticker = path[len("/stocks/"):].strip().upper()
+            if not ticker or "/" in ticker:
+                self._json(400, {"error": "invalid ticker"})
+                return
             self._json(200, {"ticker": ticker, "companyName": f"{ticker} Corp"})
             return
         if path.startswith("/account/"):
-            acc_id = int(path.rsplit("/", 1)[-1])
+            raw_id = path[len("/account/"):].strip()
+            if not raw_id.isascii() or not raw_id.isdigit():
+                self._json(400, {"error": "invalid account id"})
+                return
+            acc_id = int(raw_id)
             self._json(200, {"id": acc_id, "displayName": f"Account {acc_id}"})
             return
         if path.startswith("/prices/"):
-            ticker = path.rsplit("/", 1)[-1].upper()
+            ticker = path[len("/prices/"):].strip().upper()
+            if not ticker or "/" in ticker:
+                self._json(400, {"error": "invalid ticker"})
+                return
             price = self.server.prices.get(ticker)
             if price is None:
                 self._json(404, {"error": "quote unavailable"})
             else:
                 self._json(200, {"ticker": ticker, "price": float(price)})
             return
-        self._json(404, {"error": "unknown route"})
+        self._json(404, {"error": f"unknown route {path}"})
 
     def do_POST(self) -> None:
-        length = int(self.headers.get("Content-Length", "0"))
-        raw = self.rfile.read(length)
+        sync_handler_connection_policy(self)
+        try:
+            raw = read_http_request_body(self.headers, self.rfile, request_version=self.request_version)
+        except ValueError as err:
+            self.close_connection = True
+            self._json(400, {"error": str(err)})
+            return
+        path = self.path.split("?", 1)[0]
+        if path not in {"/trade", "/trade/"}:
+            self._json(404, {"error": f"unknown route {path}"})
+            return
         if self.server.reject_submissions:
             self._json(503, {"error": "injected trade-service outage"})
             return
+        content_type = self.headers.get("Content-Type") or "application/json"
         req = urllib.request.Request(
             f"{self.server.real_trade_url.rstrip('/')}/trade/",
             method="POST",
             data=raw,
-            headers={"Content-Type": "application/json"},
+            headers={
+                "Content-Type": content_type,
+                "Content-Length": str(len(raw)),
+            },
         )
         try:
             with urllib.request.urlopen(req, timeout=10) as resp:
                 body = resp.read()
-                self.send_response(resp.status)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
+                resp_ct = resp.headers.get("Content-Type") or "application/json"
+                self._send_bytes(resp.status, resp_ct, body)
         except urllib.error.HTTPError as err:
             try:
                 body = err.read()
                 code = err.code
+                err_ct = err.headers.get("Content-Type") or "application/json"
             finally:
                 err.close()
-            self.send_response(code)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+            self._send_bytes(code, err_ct, body)
         except (urllib.error.URLError, OSError) as err:
             self._json(502, {"error": str(err)})
 
-    def _json(self, code: int, payload: dict[str, object]) -> None:
-        encoded = json.dumps(payload).encode("utf-8")
+    def _send_bytes(self, code: int, content_type: str, body: bytes) -> None:
         self.send_response(code)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(encoded)))
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        if self.close_connection:
+            self.send_header("Connection", "close")
+        elif self.request_version == "HTTP/1.0":
+            self.send_header("Connection", "keep-alive")
         self.end_headers()
-        self.wfile.write(encoded)
+        self.wfile.write(body)
+
+    def _json(self, code: int, payload: dict[str, object]) -> None:
+        self._send_bytes(code, "application/json", json.dumps(payload).encode("utf-8"))
 
 
 class WorkflowReferenceAdapter:
@@ -645,7 +801,7 @@ class WorkflowReferenceAdapter:
             raise RuntimeError("prepare must precede start")
 
         if not self.use_container_jre:
-            self.gateway = http.server.ThreadingHTTPServer(("127.0.0.1", 0), SupportAndFaultGateway)
+            self.gateway = GatewayHTTPServer(("127.0.0.1", 0), SupportAndFaultGateway)
             self.gateway.prices = {}
             self.gateway.reject_submissions = False
 

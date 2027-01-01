@@ -90,7 +90,7 @@ All `8/8` live end-to-end checks passed against the generated `009` artefacts (`
 7. **Realtime NATS TCP + Angular UI NATS WebSocket delivery**: Verified live message delivery across `/orders`, `/accounts/22214/orders`, `/accounts/22214/trades`, and `/accounts/22214/positions` over both NATS TCP and an RFC 6455 WebSocket subscriber speaking `TradeFeedService`'s exact `CONNECT` / `SUB` wire framing.
 8. **Telemetry counters and external observer timing**: Verified `traderx_order_events_total` across `create`, `partial_fill`, `fill`, `cancel`, `reject`, and `force_fill`, `traderx_messagebus_connected == 1.0`, and external black-box order-to-position latency alongside `traderx_order_match_latency_seconds_sum == 0.0`.
 
-Fast CI regression tests (`python3 -W error scripts/test-state009-evolution-baseline.py`, `12/12` tests in `~9 s`, zero Docker daemon required) inject synthetic defects into the workflow runner to verify fail-closed detection of missing trades, duplicate bookings, cancelled-remainder leaks, dropped `accountID` aliases, `ROUND_DOWN` truncation drift, vacuous pre-DB drops, uncommitted rollback event leaks, and broken WebSocket UI feeds.
+Fast CI regression tests (`python3 -W error scripts/test-state009-evolution-baseline.py`, zero Docker daemon required) inject synthetic defects into the workflow runner to verify fail-closed detection of missing trades, duplicate bookings, cancelled-remainder leaks, dropped `accountID` aliases, `ROUND_DOWN` truncation drift, vacuous pre-DB drops, uncommitted rollback event leaks, and broken WebSocket UI feeds.
 
 ---
 
