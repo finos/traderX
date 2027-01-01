@@ -96,3 +96,41 @@ and migration repeatability require a real process/runtime restart. Lifecycle
 operations and resources are implementation-owned; test expectations stay here in
 state 009. An explicitly incompatible replacement must document its divergence
 instead of claiming this conformance result.
+
+## End-to-end trading workflow conformance (`workflow_conformance.py`)
+
+While `run.py` verifies durable-order upgrades, restart preservation, and
+`MARKET` `force-fill` rejection against the order service boundary, evolution
+candidates for `#554` (`009`, `State A`, and `State B`) also share a separate
+cross-service workflow check covering the `Order -> Fill -> Trade -> Position`
+contract:
+
+```bash
+python3 specs/009-order-management-matcher/tests/conformance/workflow_conformance.py \
+  --adapter python3 specs/009-order-management-matcher/tests/conformance/workflow_reference_adapter.py \
+  --target-root generated/code/target-generated
+```
+
+`workflow_conformance.py` uses the same line-delimited JSON stdio adapter model
+(`contract_version: 1` with operations `prepare`, `start`, `emit_price_tick`,
+`set_trade_fault`, `get_rollback_count`, `inject_unbookable_trade`,
+`drain_events`, and `cleanup`) and verifies:
+
+- partial fill (`>= 1000` half-fill policy) books exactly one trade and updates
+  the account position, and cancelling the remainder preserves the booked
+  quantity across subsequent market ticks;
+- sub-threshold fills (`< 1000`), `Sell`-side `LIMIT` inequality (out-of-the-money
+  stays `NEW`; in-the-money books negative delta), queued `MARKET` tick-fills,
+  and `HALF_UP` 3-decimal weighted-average cost basis;
+- direct `/trade/` submissions preserve `HALF_UP` 3-decimal price rounding and
+  legacy `accountID` field compatibility alongside `accountId`;
+- downstream trade-submission failures leave open orders unconsumed and recover
+  cleanly when downstream booking resumes;
+- PostgreSQL booking rollbacks (foreign-key rejection inside `trade-processor`
+  via `NatsEnvelope<TradeOrder>`) increment `pg_stat_database.xact_rollback`,
+  persist zero rows, suppress `afterCommit` NATS/WebSocket push events, and keep
+  the processor subscription healthy for subsequent trades;
+- REST validation (`400` / `404`), NATS TCP + Angular UI NATS WebSocket push
+  parity (`/orders`, `/accounts/{accountId}/orders`,
+  `/accounts/{accountId}/trades`, `/accounts/{accountId}/positions`), and
+  external observer latency measurement.

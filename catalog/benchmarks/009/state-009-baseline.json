@@ -1,0 +1,873 @@
+{
+  "schema_version": 1,
+  "issue": 554,
+  "candidate": "009",
+  "state_id": "009-order-management-matcher",
+  "recorded_at_utc": "2026-12-30T00:21:56Z",
+  "source_commit": "a013336ac156859eedaf20d6cfa263baaf7dae99",
+  "generated_snapshot": {
+    "file_count": 565,
+    "total_source_bytes": 8159479,
+    "workspace_tree_sha256": "da4ec6bb626a6080c3bc2534579ffaa32241bde599c1b46c1e012c64e770ffc5",
+    "application_code_tree_sha256": "6b348e4ed579dd7ea1ed6b24c88dadb5be5f61d053b3074ad7f89df341578ca4",
+    "application_file_count": 461
+  },
+  "published_branch_comparison": {
+    "available": true,
+    "git_ref": "origin/code/generated-state-009-order-management-matcher",
+    "snapshot_commit": "543daac8e156933c575fcd97d1a7bc1712043421",
+    "snapshot_subject": "snapshot: 009-order-management-matcher generated from 854fa46898b642eaf8f520f6e423e267a2171552",
+    "published_file_count": 467,
+    "generated_workspace_file_count": 565,
+    "only_in_published_snapshot": [
+      ".traderx-state/state.json",
+      "ci/local-security-status.json"
+    ],
+    "unpruned_workspace_only_count": 100,
+    "application_source_diffs": [],
+    "conformance_pack_diffs": [
+      "conformance/state-009/README.md"
+    ],
+    "metadata_or_lockfile_diffs": [
+      ".gitignore",
+      "AGENTS.md",
+      "ARCHITECTURE.md",
+      "CONTRIBUTING.md",
+      "FUNCTIONAL_TESTING.md",
+      "LEARNING.md",
+      "README.md",
+      "RUN_FROM_CLONE.md",
+      "STATE.md",
+      "docs/README.md",
+      "docs/learning/README.md",
+      "docs/learning/component-diagram.md",
+      "docs/learning/component-list.md",
+      "docs/learning/software-architecture.md",
+      "docs/learning/system-design.md",
+      "ingress/api-explorer/catalog.json",
+      "price-publisher/package-lock.json",
+      "scripts/start-grafana-traderx-dashboards.sh",
+      "scripts/start-state-009-order-management-matcher-generated.sh",
+      "scripts/status-state-009-order-management-matcher-generated.sh",
+      "scripts/stop-state-009-order-management-matcher-generated.sh",
+      "scripts/test-api-explorer-pubsub-inspector.sh",
+      "scripts/test-messaging-008-pricing-awareness-market-data.sh",
+      "scripts/test-messaging-009-order-management-matcher.sh",
+      "scripts/test-order-create-pubsub-smoke.sh",
+      "scripts/test-order-matcher-regression.sh",
+      "scripts/test-realtime-order-stream-overlay.sh",
+      "scripts/test-state-009-order-management-matcher.sh",
+      "scripts/test-web-angular-baseline-ux-contract.sh",
+      "start-env.sh",
+      "test-env.sh",
+      "web-front-end/angular/main/assets/state-ui.json"
+    ]
+  },
+  "hardware": {
+    "os": "Darwin",
+    "os_release": "27.2.0",
+    "architecture": "arm64",
+    "cpu_model": "Apple M2",
+    "logical_cpus": 8,
+    "memory_gib": 16.0,
+    "container_runtime_limits": {
+      "docker_cpus": 8,
+      "docker_memory_gib": 7.82,
+      "compose_resource_limit_directives": 0
+    }
+  },
+  "toolchains": {
+    "java": {
+      "available": false,
+      "executable": "java",
+      "version": null,
+      "reason": "The operation couldn\u2019t be completed. Unable to locate a Java Runtime."
+    },
+    "gradle": {
+      "available": false,
+      "version": null,
+      "reason": "binary_not_on_path"
+    },
+    "node": {
+      "available": true,
+      "executable": "node",
+      "version": "v25.6.1",
+      "reason": null
+    },
+    "npm": {
+      "available": true,
+      "executable": "npm",
+      "version": "11.9.0",
+      "reason": null
+    },
+    "python3": {
+      "available": true,
+      "executable": "python3.14",
+      "version": "Python 3.14.7",
+      "reason": null
+    },
+    "dotnet": {
+      "available": false,
+      "version": null,
+      "reason": "binary_not_on_path"
+    },
+    "docker": {
+      "available": true,
+      "executable": "docker",
+      "version": "Docker version 29.4.0, build 9d7ad9f",
+      "reason": null,
+      "daemon_ready": true,
+      "daemon_info": "29.4.0|overlayfs|linux/aarch64|cpus=8|mem=8394457088"
+    },
+    "rustc": {
+      "available": true,
+      "executable": "rustc",
+      "version": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+      "reason": null
+    },
+    "cargo": {
+      "available": true,
+      "executable": "cargo",
+      "version": "cargo 1.100.0 (3acc79c0c 2026-11-05)",
+      "reason": null
+    },
+    "jq": {
+      "available": true,
+      "executable": "jq",
+      "version": "jq-1.7.1-apple",
+      "reason": null
+    },
+    "rg": {
+      "available": true,
+      "executable": "rg",
+      "version": "ripgrep 14.1.1 (rev 4649aa9700)",
+      "reason": null
+    }
+  },
+  "inventory": {
+    "generated_nonempty_loc": {
+      "application": {
+        "java": 4436,
+        "sql": 191,
+        "csharp": 176,
+        "typescript_javascript": 4975
+      },
+      "test": {
+        "java": 554,
+        "sql": 175,
+        "python": 1725,
+        "typescript_javascript": 728,
+        "shell": 7029,
+        "contracts_and_config": 18
+      },
+      "build_and_config": {
+        "build_and_packaging": 665,
+        "contracts_and_config": 8002,
+        "shell": 878,
+        "python": 1705
+      }
+    },
+    "handwritten_009_inputs_loc": {
+      "spec_009_pack_loc": 12750,
+      "state_009_generator_scripts_loc": 2142
+    },
+    "openapi_completeness": [
+      {
+        "path": "account-service/openapi.yaml",
+        "lines": 75,
+        "operations": 8,
+        "request_bodies": 0,
+        "content_blocks": 0,
+        "has_components_schemas": false,
+        "schema_ref_count": 0,
+        "client_codegen_ready": false
+      },
+      {
+        "path": "order-matcher/openapi.yaml",
+        "lines": 53,
+        "operations": 5,
+        "request_bodies": 0,
+        "content_blocks": 0,
+        "has_components_schemas": false,
+        "schema_ref_count": 0,
+        "client_codegen_ready": false
+      },
+      {
+        "path": "people-service/openapi.yaml",
+        "lines": 109,
+        "operations": 3,
+        "request_bodies": 0,
+        "content_blocks": 2,
+        "has_components_schemas": true,
+        "schema_ref_count": 3,
+        "client_codegen_ready": true
+      },
+      {
+        "path": "position-service/openapi.yaml",
+        "lines": 59,
+        "operations": 6,
+        "request_bodies": 0,
+        "content_blocks": 0,
+        "has_components_schemas": false,
+        "schema_ref_count": 0,
+        "client_codegen_ready": false
+      },
+      {
+        "path": "reference-data/openapi.yaml",
+        "lines": 67,
+        "operations": 3,
+        "request_bodies": 0,
+        "content_blocks": 3,
+        "has_components_schemas": true,
+        "schema_ref_count": 3,
+        "client_codegen_ready": true
+      },
+      {
+        "path": "trade-processor/openapi.yaml",
+        "lines": 69,
+        "operations": 2,
+        "request_bodies": 0,
+        "content_blocks": 0,
+        "has_components_schemas": true,
+        "schema_ref_count": 2,
+        "client_codegen_ready": false
+      },
+      {
+        "path": "trade-service/openapi.yaml",
+        "lines": 62,
+        "operations": 1,
+        "request_bodies": 1,
+        "content_blocks": 2,
+        "has_components_schemas": true,
+        "schema_ref_count": 2,
+        "client_codegen_ready": true
+      }
+    ],
+    "services_missing_openapi_spec": [
+      "price-publisher"
+    ],
+    "verified_code_findings": {
+      "unused_h2_gradle_launcher_in_state_metadata": true,
+      "gradle_modules_recompiled_inside_dockerfile_compose": [
+        "account-service",
+        "order-matcher",
+        "position-service",
+        "trade-processor",
+        "trade-service"
+      ],
+      "trade_order_rounding_and_alias": {
+        "trade_service_has_accountID_json_alias": true,
+        "trade_processor_has_accountID_json_alias": false,
+        "trade_service_half_up_scale_3": true,
+        "trade_processor_half_up_scale_3": true
+      },
+      "person_contract_projection": {
+        "csharp_person_fields": [
+          "LogonId",
+          "FullName",
+          "Email",
+          "EmployeeId",
+          "Department",
+          "PhotoUrl"
+        ],
+        "java_account_service_person_fields": [
+          "logonId",
+          "fullName",
+          "email",
+          "department",
+          "photoUrl"
+        ],
+        "omitted_in_java_consumer": [
+          "EmployeeId"
+        ]
+      },
+      "matcher_latency_histogram_hardcoded_zero": true,
+      "create_order_duplicate_nats_publish": true,
+      "try_auto_fill_pre_lock_quantity_race": true,
+      "submit_trade_omits_execution_price": true,
+      "trade_service_overwrites_price_via_refetch": true,
+      "raw_rest_template_instantiation": true
+    },
+    "seed_data": {
+      "sql_seeded_accounts": 7,
+      "sql_seeded_account_users": 18,
+      "sql_seeded_trades": 4,
+      "sql_seeded_positions": 4,
+      "java_seeded_orders": 7,
+      "people_directory_entries": 10,
+      "snapshot_price_quotes": 20,
+      "reference_data_sp500_rows": 505
+    },
+    "dockerfile_and_compose_image_pins": {
+      "account-service/Dockerfile": [
+        "eclipse-temurin:21-jre-noble@sha256:24993b031606539deb2743c4623a63285995177fcabbf8f99378a241dddab5f7"
+      ],
+      "account-service/Dockerfile.compose": [
+        "eclipse-temurin:21-jdk-noble@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630",
+        "eclipse-temurin:21-jre-noble@sha256:24993b031606539deb2743c4623a63285995177fcabbf8f99378a241dddab5f7"
+      ],
+      "database/Dockerfile.compose": [
+        "golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa",
+        "postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93"
+      ],
+      "ingress/Dockerfile.compose": [
+        "nginx:alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865"
+      ],
+      "order-management-matcher/docker-compose.yml": [
+        "nats:2.14.11-scratch@sha256:e8189cd87edf1ba6729298689caa54b709c8f466f2efcab08adc426fb85e9c89",
+        "otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0",
+        "timberio/vector:0.61.0-distroless-static@sha256:6901c28cc86ed3d41880198dad12ba7b6df83efdf9c61c0c175d23980689a16f"
+      ],
+      "order-management-matcher/runtime-images/blackbox-exporter/Dockerfile.compose": [
+        "golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa",
+        "prom/blackbox-exporter:v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13"
+      ],
+      "order-management-matcher/runtime-images/grafana/Dockerfile.compose": [
+        "grafana/grafana:12.4.18-ubuntu@sha256:e93ebb3ad6f7100bd54838cf65a7be2d27cf29e56829baafdb9119e2e43f8f58"
+      ],
+      "order-management-matcher/runtime-images/loki/Dockerfile.compose": [
+        "golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa",
+        "grafana/loki:3.7.9@sha256:0db216b630ae1f348a1584c67f3cead8b4c1fc839169a39501db664744158e28"
+      ],
+      "order-management-matcher/runtime-images/prometheus/Dockerfile.compose": [
+        "golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa",
+        "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
+      ],
+      "order-management-matcher/runtime-images/tempo/Dockerfile.compose": [
+        "golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa",
+        "grafana/tempo:3.1.1@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044"
+      ],
+      "order-matcher/Dockerfile": [
+        "eclipse-temurin:21-jre-noble@sha256:24993b031606539deb2743c4623a63285995177fcabbf8f99378a241dddab5f7"
+      ],
+      "order-matcher/Dockerfile.compose": [
+        "eclipse-temurin:21-jdk-noble@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630",
+        "eclipse-temurin:21-jre-noble@sha256:24993b031606539deb2743c4623a63285995177fcabbf8f99378a241dddab5f7"
+      ],
+      "people-service/Dockerfile.compose": [
+        "mcr.microsoft.com/dotnet/sdk:9.0-noble@sha256:eeaa543fc683baaae7389e83786f749add545f68cd2fecff19212f23a3bec58f",
+        "mcr.microsoft.com/dotnet/aspnet:9.0-noble@sha256:d3c3622111a4f6b380975634fb20dd18b5ecf9b230731017e5eb49ddd765db64"
+      ],
+      "position-service/Dockerfile": [
+        "eclipse-temurin:21-jre-noble@sha256:24993b031606539deb2743c4623a63285995177fcabbf8f99378a241dddab5f7"
+      ],
+      "position-service/Dockerfile.compose": [
+        "eclipse-temurin:21-jdk-noble@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630",
+        "eclipse-temurin:21-jre-noble@sha256:24993b031606539deb2743c4623a63285995177fcabbf8f99378a241dddab5f7"
+      ],
+      "price-publisher/Dockerfile.compose": [
+        "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
+        "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f"
+      ],
+      "reference-data/Dockerfile.compose": [
+        "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
+        "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f"
+      ],
+      "trade-processor/Dockerfile": [
+        "eclipse-temurin:21-jre-noble@sha256:24993b031606539deb2743c4623a63285995177fcabbf8f99378a241dddab5f7"
+      ],
+      "trade-processor/Dockerfile.compose": [
+        "eclipse-temurin:21-jdk-noble@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630",
+        "eclipse-temurin:21-jre-noble@sha256:24993b031606539deb2743c4623a63285995177fcabbf8f99378a241dddab5f7"
+      ],
+      "trade-service/Dockerfile": [
+        "eclipse-temurin:21-jre-noble@sha256:24993b031606539deb2743c4623a63285995177fcabbf8f99378a241dddab5f7"
+      ],
+      "trade-service/Dockerfile.compose": [
+        "eclipse-temurin:21-jdk-noble@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630",
+        "eclipse-temurin:21-jre-noble@sha256:24993b031606539deb2743c4623a63285995177fcabbf8f99378a241dddab5f7"
+      ],
+      "web-front-end/angular/Dockerfile": [
+        "node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202"
+      ],
+      "web-front-end/angular/Dockerfile.compose": [
+        "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
+        "nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8"
+      ],
+      "web-front-end/angular/Dockerfile.prod": [
+        "node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f",
+        "nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8"
+      ]
+    },
+    "dependency_lock_digests": {
+      "price-publisher/package-lock.json": "669eeb83448f2fea505bfc76019cf2f1072ab98aa860cbce1512b0109b5bb963",
+      "reference-data/package-lock.json": "53366c5d66e299ac3a2a84e5d3a5c3170e15b1291d7b45ea5f625256583c6205",
+      "web-front-end/angular/package-lock.json": "67782c2e5608edcce957e23cc3d3c9c25fea91da36b5fdeea35632492a10a45f",
+      "account-service/gradle/wrapper/gradle-wrapper.properties": "eb9bbe99457d938ce090dc9ab678a3db2e5b9f12d19453e54b138988f824321c",
+      "database/gradle/wrapper/gradle-wrapper.properties": "eb9bbe99457d938ce090dc9ab678a3db2e5b9f12d19453e54b138988f824321c",
+      "order-matcher/gradle/wrapper/gradle-wrapper.properties": "eb9bbe99457d938ce090dc9ab678a3db2e5b9f12d19453e54b138988f824321c",
+      "position-service/gradle/wrapper/gradle-wrapper.properties": "eb9bbe99457d938ce090dc9ab678a3db2e5b9f12d19453e54b138988f824321c",
+      "trade-processor/gradle/wrapper/gradle-wrapper.properties": "eb9bbe99457d938ce090dc9ab678a3db2e5b9f12d19453e54b138988f824321c",
+      "trade-service/gradle/wrapper/gradle-wrapper.properties": "eb9bbe99457d938ce090dc9ab678a3db2e5b9f12d19453e54b138988f824321c",
+      "account-service/build.gradle": "86804a4db7cb966c527cd87ff1e4bc6a4bd6aa97cd47d8020152593c19fbaced",
+      "database/build.gradle": "5a9e5a9ea905b80f2c0a6a1d87884ac133385e9e982190198ee73346fd085ae8",
+      "order-matcher/build.gradle": "ad41367f019bf57dbe70700c8007f1d878e60c931e4a60b72eca4701d1d820b1",
+      "position-service/build.gradle": "ade9bb24feb6c45a6c492dd16e6c4f056646cdd30432d75373417080d7cc2af3",
+      "trade-processor/build.gradle": "1332dd3d27d4619d1bd2a4f96c8d99162eecb7514a99e34c60ad0ceb6f4d7c9d",
+      "trade-service/build.gradle": "214303431a2de6c20ad77629ecc717270abf5895b6f2baedfa64cf5aa9852a35",
+      "people-service/PeopleService.WebApi/PeopleService.WebApi.csproj": "fb83f8424f09e6003d68c965086c50ad4b4ed030ca6023d13329ef7bd8c419eb"
+    },
+    "lockfile_coverage": {
+      "npm_package_locks_present": true,
+      "gradle_dependency_lockfiles_present": false,
+      "nuget_packages_lock_present": false,
+      "cargo_lock_present": false
+    }
+  },
+  "phases": {
+    "state_generation": {
+      "status": "measured",
+      "command": "TRADERX_SKIP_LOCKFILE_REFRESH=1 bash pipeline/generate-state.sh 009-order-management-matcher",
+      "cache_condition": "skip_lockfile_refresh=1",
+      "summary": {
+        "trials": 2,
+        "raw_seconds": [
+          42.084,
+          38.713
+        ],
+        "min_seconds": 38.713,
+        "median_seconds": 40.398,
+        "mean_seconds": 40.398,
+        "stdev_seconds": 2.383
+      },
+      "failures": []
+    },
+    "node_build_and_test": {
+      "status": "measured",
+      "modules": {
+        "reference-data": {
+          "has_unit_test_script": false,
+          "verification_command": "npm run build",
+          "clean_install_and_verify": {
+            "trials": 1,
+            "raw_seconds": [
+              3.94
+            ],
+            "min_seconds": 3.94,
+            "median_seconds": 3.94,
+            "mean_seconds": 3.94,
+            "stdev_seconds": 0.0
+          },
+          "warm_no_change_verify": {
+            "trials": 3,
+            "raw_seconds": [
+              1.601,
+              1.563,
+              1.729
+            ],
+            "min_seconds": 1.563,
+            "median_seconds": 1.601,
+            "mean_seconds": 1.631,
+            "stdev_seconds": 0.087
+          },
+          "single_file_edit_verify": {
+            "trials": 1,
+            "raw_seconds": [
+              1.57
+            ],
+            "min_seconds": 1.57,
+            "median_seconds": 1.57,
+            "mean_seconds": 1.57,
+            "stdev_seconds": 0.0
+          },
+          "failures": []
+        },
+        "price-publisher": {
+          "has_unit_test_script": true,
+          "verification_command": "npm test",
+          "clean_install_and_verify": {
+            "trials": 1,
+            "raw_seconds": [
+              1.228
+            ],
+            "min_seconds": 1.228,
+            "median_seconds": 1.228,
+            "mean_seconds": 1.228,
+            "stdev_seconds": 0.0
+          },
+          "warm_no_change_verify": {
+            "trials": 3,
+            "raw_seconds": [
+              0.557,
+              0.545,
+              0.548
+            ],
+            "min_seconds": 0.545,
+            "median_seconds": 0.548,
+            "mean_seconds": 0.55,
+            "stdev_seconds": 0.006
+          },
+          "single_file_edit_verify": {
+            "trials": 1,
+            "raw_seconds": [
+              0.54
+            ],
+            "min_seconds": 0.54,
+            "median_seconds": 0.54,
+            "mean_seconds": 0.54,
+            "stdev_seconds": 0.0
+          },
+          "failures": []
+        },
+        "web-front-end/angular": {
+          "status": "unmeasured_optional_ui",
+          "headless_chrome_available": false,
+          "planned_commands": {
+            "build": "npm --prefix web-front-end/angular run build",
+            "test_ci": "npm --prefix web-front-end/angular run test:ci"
+          },
+          "reason": "Angular UI remains unchanged across 009, State A, and State B; headless Karma/Chrome skipped in backend baseline loop"
+        }
+      }
+    },
+    "java_build_and_test": {
+      "status": "measured",
+      "execution_mode": "containerized_temurin_21",
+      "gradle_layout": "isolated_per_service_wrappers",
+      "dependency_prime_seconds": 7.87,
+      "all_six_gradle_modules_sequential_clean_build_seconds": 53.438,
+      "per_module_clean_build_seconds": {
+        "account-service": 6.674,
+        "database": 4.281,
+        "order-matcher": 12.886,
+        "position-service": 6.695,
+        "trade-processor": 13.621,
+        "trade-service": 9.279
+      },
+      "order_matcher_clean_test": {
+        "trials": 1,
+        "raw_seconds": [
+          15.268
+        ],
+        "min_seconds": 15.268,
+        "median_seconds": 15.268,
+        "mean_seconds": 15.268,
+        "stdev_seconds": 0.0
+      },
+      "order_matcher_warm_no_change_test": {
+        "trials": 3,
+        "raw_seconds": [
+          5.547,
+          4.592,
+          4.917
+        ],
+        "min_seconds": 4.592,
+        "median_seconds": 4.917,
+        "mean_seconds": 5.018,
+        "stdev_seconds": 0.485
+      },
+      "order_matcher_comment_only_edit_test": {
+        "trials": 3,
+        "raw_seconds": [
+          5.776,
+          6.746,
+          6.362
+        ],
+        "min_seconds": 5.776,
+        "median_seconds": 6.362,
+        "mean_seconds": 6.295,
+        "stdev_seconds": 0.489
+      },
+      "order_matcher_single_edit_time_to_first_test": {
+        "trials": 3,
+        "raw_seconds": [
+          12.451,
+          14.123,
+          12.915
+        ],
+        "min_seconds": 12.451,
+        "median_seconds": 12.915,
+        "mean_seconds": 13.163,
+        "stdev_seconds": 0.863
+      },
+      "gradle_task_outcomes": {
+        "clean_test": {
+          "total_tasks": 8,
+          "outcome_counts": {
+            "EXECUTED": 8,
+            "UP-TO-DATE": 0,
+            "FROM-CACHE": 0,
+            "SKIPPED": 0,
+            "NO-SOURCE": 0
+          },
+          "tasks": [
+            {
+              "task": ":clean",
+              "outcome": "EXECUTED"
+            },
+            {
+              "task": ":compileJava",
+              "outcome": "EXECUTED"
+            },
+            {
+              "task": ":processResources",
+              "outcome": "EXECUTED"
+            },
+            {
+              "task": ":classes",
+              "outcome": "EXECUTED"
+            },
+            {
+              "task": ":compileTestJava",
+              "outcome": "EXECUTED"
+            },
+            {
+              "task": ":processTestResources",
+              "outcome": "EXECUTED"
+            },
+            {
+              "task": ":testClasses",
+              "outcome": "EXECUTED"
+            },
+            {
+              "task": ":test",
+              "outcome": "EXECUTED"
+            }
+          ]
+        },
+        "warm_no_change_test": {
+          "total_tasks": 7,
+          "outcome_counts": {
+            "EXECUTED": 0,
+            "UP-TO-DATE": 7,
+            "FROM-CACHE": 0,
+            "SKIPPED": 0,
+            "NO-SOURCE": 0
+          },
+          "tasks": [
+            {
+              "task": ":compileJava",
+              "outcome": "UP-TO-DATE"
+            },
+            {
+              "task": ":processResources",
+              "outcome": "UP-TO-DATE"
+            },
+            {
+              "task": ":classes",
+              "outcome": "UP-TO-DATE"
+            },
+            {
+              "task": ":compileTestJava",
+              "outcome": "UP-TO-DATE"
+            },
+            {
+              "task": ":processTestResources",
+              "outcome": "UP-TO-DATE"
+            },
+            {
+              "task": ":testClasses",
+              "outcome": "UP-TO-DATE"
+            },
+            {
+              "task": ":test",
+              "outcome": "UP-TO-DATE"
+            }
+          ]
+        },
+        "matcher_comment_only_edit_test": {
+          "total_tasks": 7,
+          "outcome_counts": {
+            "EXECUTED": 2,
+            "UP-TO-DATE": 5,
+            "FROM-CACHE": 0,
+            "SKIPPED": 0,
+            "NO-SOURCE": 0
+          },
+          "tasks": [
+            {
+              "task": ":compileJava",
+              "outcome": "EXECUTED"
+            },
+            {
+              "task": ":processResources",
+              "outcome": "UP-TO-DATE"
+            },
+            {
+              "task": ":classes",
+              "outcome": "EXECUTED"
+            },
+            {
+              "task": ":compileTestJava",
+              "outcome": "UP-TO-DATE"
+            },
+            {
+              "task": ":processTestResources",
+              "outcome": "UP-TO-DATE"
+            },
+            {
+              "task": ":testClasses",
+              "outcome": "UP-TO-DATE"
+            },
+            {
+              "task": ":test",
+              "outcome": "UP-TO-DATE"
+            }
+          ]
+        },
+        "matcher_bytecode_edit_test": {
+          "total_tasks": 7,
+          "outcome_counts": {
+            "EXECUTED": 5,
+            "UP-TO-DATE": 2,
+            "FROM-CACHE": 0,
+            "SKIPPED": 0,
+            "NO-SOURCE": 0
+          },
+          "tasks": [
+            {
+              "task": ":compileJava",
+              "outcome": "EXECUTED"
+            },
+            {
+              "task": ":processResources",
+              "outcome": "UP-TO-DATE"
+            },
+            {
+              "task": ":classes",
+              "outcome": "EXECUTED"
+            },
+            {
+              "task": ":compileTestJava",
+              "outcome": "EXECUTED"
+            },
+            {
+              "task": ":processTestResources",
+              "outcome": "UP-TO-DATE"
+            },
+            {
+              "task": ":testClasses",
+              "outcome": "EXECUTED"
+            },
+            {
+              "task": ":test",
+              "outcome": "EXECUTED"
+            }
+          ]
+        }
+      },
+      "failures": []
+    },
+    "dotnet_build_and_test": {
+      "status": "measured",
+      "execution_mode": "containerized_dotnet_9_sdk",
+      "has_test_project": false,
+      "clean_build_seconds": 5.219,
+      "warm_no_change_build_seconds": 0.848,
+      "failures": []
+    },
+    "rust_build_and_test": {
+      "status": "not_applicable",
+      "reason": "no_cargo_workspace"
+    },
+    "container_packaging": {
+      "status": "measured",
+      "order_matcher_cold_image_build_seconds": 89.983,
+      "order_matcher_cached_image_build_seconds": 1.792,
+      "order_matcher_image_build_seconds": 1.792,
+      "order_matcher_image_uncompressed_mib": 178.95
+    },
+    "disk_footprint": {
+      "generated_target_total_mib": 425.21,
+      "generated_source_without_caches_mib": 7.78,
+      "generated_node_modules_mib": 92.22,
+      "generated_gradle_build_outputs_mib": 322.16,
+      "generated_dotnet_and_node_build_outputs_mib": 3.05,
+      "generated_cargo_target_mib": 0.0,
+      "git_object_pack_mib": 10.31
+    },
+    "runtime_and_external_latency": {
+      "status": "measured",
+      "missing": [],
+      "durable_order_conformance_run_py": {
+        "exit_code": 0,
+        "fresh": "PASS",
+        "legacy": "PASS"
+      },
+      "workflow_conformance_py": {
+        "checks_passed": "8/8",
+        "ws_ui_delivery_verified": true,
+        "db_rollback_after_commit_suppressed": true,
+        "create_order_nats_publish_count": 2,
+        "internal_histogram_sum_seconds": 0.0,
+        "internal_histogram_reports_zero": true
+      },
+      "four_service_core_startup_seconds": 19.825,
+      "external_order_to_position_latency": {
+        "warmup_samples": 3,
+        "warmup_ms": [
+          1280.89,
+          130.227,
+          40.667
+        ],
+        "samples_requested": 15,
+        "samples_completed": 15,
+        "error_count": 0,
+        "error_rate": 0.0,
+        "poll_interval_ms": 1.0,
+        "raw_ms": [
+          28.094,
+          29.69,
+          30.541,
+          28.441,
+          37.414,
+          28.16,
+          31.66,
+          27.687,
+          26.617,
+          30.401,
+          32.104,
+          27.166,
+          30.346,
+          24.471,
+          23.39
+        ],
+        "min_ms": 23.39,
+        "p50_ms": 28.441,
+        "p95_ms": 32.104,
+        "p99_ms": 37.414,
+        "max_ms": 37.414,
+        "stdev_ms": 3.366
+      },
+      "per_service_container_resources": [
+        {
+          "service": "nats",
+          "image": "nats:2.10-alpine",
+          "cpu": "0.08%",
+          "memory_mib": 7.24
+        },
+        {
+          "service": "order-matcher",
+          "image": "eclipse-temurin:21-jre-noble",
+          "cpu": "0.30%",
+          "memory_mib": 408.9
+        },
+        {
+          "service": "position-service",
+          "image": "eclipse-temurin:21-jre-noble",
+          "cpu": "0.64%",
+          "memory_mib": 277.5
+        },
+        {
+          "service": "postgres",
+          "image": "postgres:16-alpine",
+          "cpu": "0.17%",
+          "memory_mib": 63.37
+        },
+        {
+          "service": "trade-processor",
+          "image": "eclipse-temurin:21-jre-noble",
+          "cpu": "0.79%",
+          "memory_mib": 393.3
+        },
+        {
+          "service": "trade-service",
+          "image": "eclipse-temurin:21-jre-noble",
+          "cpu": "0.89%",
+          "memory_mib": 342.7
+        }
+      ],
+      "entrypoint": "python3 specs/009-order-management-matcher/tests/conformance/workflow_conformance.py --adapter python3 specs/009-order-management-matcher/tests/conformance/workflow_reference_adapter.py --target-root generated/code/target-generated"
+    }
+  }
+}
