@@ -731,6 +731,29 @@ class SupportAndFaultGatewayChunkedTests(unittest.TestCase):
         finally:
             conn.close()
 
+    @staticmethod
+    def _read_framed_http_response(reader: object) -> tuple[int, bytes, bytes]:
+        header_lines: list[bytes] = []
+        while True:
+            line = reader.readline(8192)
+            if not line:
+                raise AssertionError("unexpected EOF while reading HTTP response headers")
+            header_lines.append(line)
+            if line == b"\r\n":
+                break
+        raw_headers = b"".join(header_lines)
+        status_parts = header_lines[0].decode("iso-8859-1").split(" ", 2)
+        status = int(status_parts[1])
+        if 100 <= status < 200 or status in {204, 304}:
+            return status, raw_headers, b""
+        content_length = 0
+        for hline in header_lines[1:]:
+            if hline.lower().startswith(b"content-length:"):
+                content_length = int(hline.split(b":", 1)[1].strip())
+                break
+        body = wf_adapter._read_exact(reader, content_length) if content_length > 0 else b""
+        return status, raw_headers, body
+
     def test_handles_expect_100_continue_across_outage_and_recovery(self) -> None:
         order = json.dumps({"security": "IBM", "quantity": 1, "accountId": 22214, "side": "Buy"}).encode("utf-8")
         headers_head = (
@@ -741,25 +764,27 @@ class SupportAndFaultGatewayChunkedTests(unittest.TestCase):
             b"Content-Type: application/json\r\n\r\n"
         )
         with socket.create_connection(("127.0.0.1", self.gateway.server_port), timeout=5) as sock:
-            self.gateway.reject_submissions = True
-            sock.sendall(headers_head)
-            self.assertIn(b"100 Continue", sock.recv(64))
-            sock.sendall(self._encode_chunks([order[:12], order[12:]]))
-            self.assertIn(b"HTTP/1.1 503", sock.recv(4096))
+            with sock.makefile("rb") as reader:
+                self.gateway.reject_submissions = True
+                sock.sendall(headers_head)
+                status_100_a, _, _ = self._read_framed_http_response(reader)
+                self.assertEqual(status_100_a, 100)
+                sock.sendall(self._encode_chunks([order[:12], order[12:]]))
+                status_503, _, body_503 = self._read_framed_http_response(reader)
+                self.assertEqual(status_503, 503)
+                self.assertEqual(json.loads(body_503.decode("utf-8"))["error"], "injected trade-service outage")
 
-            self.gateway.reject_submissions = False
-            close_head = headers_head[:-2] + b"Connection: close\r\n\r\n"
-            sock.sendall(close_head)
-            self.assertIn(b"100 Continue", sock.recv(64))
-            sock.sendall(self._encode_chunks([order[:12], order[12:]]))
-            chunks: list[bytes] = []
-            while True:
-                piece = sock.recv(4096)
-                if not piece:
-                    break
-                chunks.append(piece)
-        full_resp = b"".join(chunks)
-        self.assertIn(b"HTTP/1.1 201", full_resp)
+                self.gateway.reject_submissions = False
+                close_head = headers_head[:-2] + b"Connection: close\r\n\r\n"
+                sock.sendall(close_head)
+                status_100_b, _, _ = self._read_framed_http_response(reader)
+                self.assertEqual(status_100_b, 100)
+                sock.sendall(self._encode_chunks([order[:12], order[12:]]))
+                status_201, headers_201, body_201 = self._read_framed_http_response(reader)
+                self.assertEqual(status_201, 201)
+                self.assertIn(b"connection: close\r\n", headers_201.lower())
+                self.assertTrue(json.loads(body_201.decode("utf-8"))["booked"])
+                self.assertEqual(reader.read(1), b"")
         self.assertEqual(len(self.received_payloads), 1)
 
     def test_concurrent_four_client_reentrant_chunked_keep_alive_load(self) -> None:
