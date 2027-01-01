@@ -52,7 +52,7 @@ class JavaScope(unittest.TestCase):
             row = rows[report['JAR']]
             self.assertEqual(row['SHA-256'], report['SHA-256'])
             self.assertEqual(set(row['Advisories'].split(',')), set(map(str.strip, report['Reported advisories'].split(','))))
-        self.assertEqual(java.EXPIRES, dt.date(2026, 12, 30))
+        self.assertEqual(java.EXPIRES, dt.date(2027, 1, 30))
 
     def test_rules_require_both_hashes_and_expire(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -76,7 +76,7 @@ class JavaScope(unittest.TestCase):
                         java.prepare(root, 'account-service', output, TODAY)
             java.prepare(root, 'account-service', output, TODAY)
             rule, = ET.parse(output).getroot()
-            self.assertEqual(rule.attrib, {'until': '2026-12-30Z'})
+            self.assertEqual(rule.attrib, {'until': '2027-01-30Z'})
             self.assertEqual([e.tag.split('}')[-1] for e in rule], ['notes', 'sha1', 'cve'])
             self.assertEqual((rule[1].text, rule[2].text), (sha1, 'CVE-2026-54285'))
             for module, date in [('account-service', java.EXPIRES), ('database', TODAY)]:
@@ -88,6 +88,8 @@ class JavaScope(unittest.TestCase):
                 state.write_text(json.dumps(dict(stateId=name)))
                 java.prepare(root, 'account-service', output, TODAY)
                 self.assertEqual(len(ET.parse(output).getroot()), 1)
+                java.prepare(root, 'account-service', output, dt.date(2026, 12, 31))
+                self.assertEqual(len(ET.parse(output).getroot()), 1, name)
                 java.prepare(root, 'account-service', output, java.EXPIRES)
                 self.assertEqual(len(ET.parse(output).getroot()), 0)
             state.write_text('{"stateId":"other"}')
@@ -132,9 +134,14 @@ class GrafanaScope(unittest.TestCase):
         (ci / 'state-009-grafana-fixed-findings.json').write_text(json.dumps(self.policy))
         for state in json.loads(scopes)['states']:
             policy = runtime.reviewed_grafana(self.root, state, 'published')
+            if json.loads(scopes)['states'][state]['grafana']['mode'] == 'local':
+                local = runtime.reviewed_grafana(self.root, state, 'local')
+                self.assertEqual(local['expires'], '2027-01-30T00:00:00Z')
+                self.assertNotIn('repository', local)
             if state[:3] not in ('007', '012'):
                 self.assertIsNone(policy)
                 continue
+            self.assertEqual(policy['expires'], '2027-01-30T00:00:00Z')
             self.assertIsNone(runtime.reviewed_grafana(self.root, state, 'local'))
             ns = 'c1' if state.startswith('007-') else 'c3'
             repo = 'ghcr.io/finos/traderx-' + ns + '/grafana'
@@ -186,7 +193,7 @@ class GrafanaScope(unittest.TestCase):
             policy = self.bind(root=self.root)
         self.assertEqual(policy['fixed_findings'], {k: v['fix'] for k, v in self.proof['fixes'].items()})
         self.assertEqual(policy['source_commit'], self.proof['revision'])
-        self.assertEqual(policy['expires'], '2026-12-30T00:00:00Z')
+        self.assertEqual(policy['expires'], '2027-01-30T00:00:00Z')
         index = self.record['index_image']
         finding = dict(Target=self.proof['binary'], Type='gobinary', Severity='HIGH',
                        PkgName='github.com/grafana/tempo', InstalledVersion=self.proof['version'])

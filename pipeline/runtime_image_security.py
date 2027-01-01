@@ -249,9 +249,10 @@ def reviewed_grafana(root, state, mode):
     if not scope or scope['mode'] != mode:
         return None
     if (base['schema_version'] != 2 or base['issue'] != review['issue']
-            or base['expires'] != review['expires'] or 'image' in base):
+            or base['shared_scope_expires'] != review['expires'] or 'image' in base):
         raise ValueError('Grafana review differs from shared evidence')
-    policy = dict(base, state=state, recipe=scope['recipe'], approval=review['approval'])
+    policy = dict(base, state=state, recipe=scope['recipe'], approval=review['approval'],
+                  expires=review['expires'])
     if mode == 'published':
         policy.update(key=scope['key'], repository=scope['repository'])
     else:

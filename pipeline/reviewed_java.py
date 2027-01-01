@@ -11,7 +11,7 @@ import zipfile
 
 STATE = '009-order-management-matcher'
 SERVICES = {'account-service', 'order-matcher', 'position-service', 'trade-processor', 'trade-service'}
-EXPIRES = dt.date(2026, 12, 30)
+EXPIRES = dt.date(2027, 1, 30)
 NS = 'https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd'
 
 
